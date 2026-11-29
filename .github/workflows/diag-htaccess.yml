@@ -35,11 +35,20 @@ jobs:
             cd ../pp;
             get .output/server/index.mjs -o remote-index.mjs;
             bye" 2>&1 | grep -v FTP_PASSWORD || true
-          echo "--- manifeste référencé par index.mjs distant ---"
-          grep -oE '_tanstack-start-manifest_v-[A-Za-z0-9_-]+\.mjs' remote-index.mjs | sort -u || true
-          echo "--- manifeste du build local CI ---"
-          ls .output/server | grep tanstack-start-manifest || true
-          echo "--- assets nommés dans le manifeste local CI (route/clients) ---"
-          for m in .output/server/_tanstack-start-manifest_v-*.mjs; do grep -oE 'clients\.index-[A-Za-z0-9_-]+\.js' "$m" | sort -u | head -3; done || true
+          echo "--- fichiers publics distants (clients.index / route) ---"
+          lftp -e "
+            set ftp:ssl-force true;
+            set ftp:ssl-protect-data true;
+            set ssl:verify-certificate no;
+            set ftp:passive-mode true;
+            set net:timeout 30;
+            open -u '$FTP_USER','$FTP_PASSWORD' ftp://$FTP_HOST:21;
+            cd ../pp/.output/public/assets;
+            cls -1 | grep -E '^(clients\.index|route-)' | head -20;
+            cls -1 | wc -l;
+            bye" 2>&1 | grep -v FTP_PASSWORD || true
+          echo "--- local CI : nombre de fichiers assets et clients.index ---"
+          ls .output/public/assets | wc -l
+          ls .output/public/assets | grep -E '^(clients\.index|route-)' | head -20 || true
           echo "--- taille distante / locale ---"
           wc -c remote-index.mjs .output/server/index.mjs 2>/dev/null || true
