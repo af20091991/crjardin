@@ -35,7 +35,10 @@ jobs:
             cd ../pp;
             get .output/server/index.mjs -o remote-index.mjs;
             bye" 2>&1 | grep -v FTP_PASSWORD || true
-          echo "--- références aux scripts dans index.mjs distant ---"
-          grep -oE 'assets/[A-Za-z0-9._-]+\.js' remote-index.mjs | sort -u | head -20 || true
+          echo "--- ancien build (route-B4 / index-Dy1) présent dans index.mjs distant ? ---"
+          grep -c 'route-B4pGSh2T' remote-index.mjs || true
+          grep -c 'index-Dy1TMAU5' remote-index.mjs || true
+          echo "--- nouveaux noms (build local CI) présents dans index.mjs distant ? ---"
+          for f in $(ls .output/public/assets 2>/dev/null | grep -E '^index-.*\.js$|^route-.*\.js$' | head -5); do echo "$f: $(grep -c "${f%.js}" remote-index.mjs || true)"; done
           echo "--- taille distante / locale ---"
           wc -c remote-index.mjs .output/server/index.mjs 2>/dev/null || true
