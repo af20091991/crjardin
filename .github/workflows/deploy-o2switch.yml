@@ -49,27 +49,27 @@ jobs:
             set net:max-retries 3;
             set cmd:fail-exit true;
             open -u '$FTP_USER','$FTP_PASSWORD' ftp://$FTP_HOST:21;
-            mirror -R --verbose --parallel=2 --only-newer .output/ ${FTP_DIR:-/};
+            mirror -R --verbose --parallel=2 .output/ ${FTP_DIR:-/};
             mkdir -p ${FTP_DIR:-/}/tmp;
             put restart.txt -o ${FTP_DIR:-/}/tmp/restart.txt;
             bye"
-      - name: Vérifier que l'application répond avec les bons fichiers
+      - name: Vérifier que le site sert le build qui vient d'être envoyé
         env:
           PP_URL: https://pp.delagraineaujardin.com
         run: |
           for i in $(seq 1 12); do
-            page=$(curl -s -m 30 "$PP_URL/clients" || true)
-            js=$(echo "$page" | grep -o '/assets/[^"]*\.js' | head -1)
-            if [ -n "$js" ]; then
-              type=$(curl -s -o /dev/null -m 30 -w '%{content_type}' "$PP_URL$js" || true)
-              case "$type" in
-                *javascript*) echo "OK : $js ($type)"; exit 0 ;;
-              esac
-              echo "Essai $i : $js renvoie $type"
-            else
+            page=$(curl -s -m 30 -H 'Cache-Control: no-cache' "$PP_URL/clients?v=$(date +%s)" || true)
+            served=$(echo "$page" | grep -o '/assets/[^"]*\.js' | sort -u)
+            if [ -z "$served" ]; then
               echo "Essai $i : pas de script trouvé dans la page"
+            else
+              missing=0
+              for js in $served; do
+                if [ ! -f ".output/public$js" ]; then missing=1; echo "Essai $i : $js absent du build local"; fi
+              done
+              if [ "$missing" -eq 0 ]; then echo "OK : le site sert le build envoyé ($(echo $served | tr ' ' ','))"; exit 0; fi
             fi
             sleep 10
           done
-          echo "Échec : l'application ne sert pas les bons fichiers après déploiement"
+          echo "Échec : le site sert encore une ancienne version (redémarrage ou cache à vérifier)"
           exit 1
