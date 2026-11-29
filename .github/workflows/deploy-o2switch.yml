@@ -54,6 +54,9 @@ jobs:
             mirror -R --verbose --parallel=2 .output/ .output;
             mkdir -p tmp;
             put restart.txt -o tmp/restart.txt;
+            cd ..;
+            mkdir -p tmp;
+            put restart.txt -o tmp/restart.txt;
             bye"
       - name: Vérifier que le site sert le build qui vient d'être envoyé
         env:
