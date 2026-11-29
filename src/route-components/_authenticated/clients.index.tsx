@@ -26,6 +26,7 @@ import { getClientActivityStatus, type ClientActivityStatus } from "@/lib/client
 import { findSuspectClients } from "@/lib/client-cleanup";
 import { listFavoriteClientIds, toggleFavoriteClient } from "@/lib/client-favorites";
 import { listClients, type Client } from "@/lib/clients";
+import { supabase } from "@/integrations/supabase/client";
 import { formatEuro, listEntries } from "@/lib/pilot";
 import { usePilotYear } from "@/lib/pilot-mode";
 import { hourlyRate, saleRateEligible } from "@/lib/pilot-sale-time";
@@ -84,7 +85,19 @@ function ClientsPage() {
     queryFn: () => listEntries(),
     enabled: canView,
   });
+  const premiumQuery = useQuery({
+    queryKey: ["client-premium-enabled-ids"],
+    queryFn: async (): Promise<string[]> => {
+      const { data, error } = await supabase
+        .from("client_premium")
+        .select("client_id")
+        .eq("enabled", true);
+      if (error) throw new Error(`Impossible de charger les comptes Premium : ${error.message}`);
+      return (data ?? []).map((row) => row.client_id);
+    },
+  });
   const favorites = useMemo(() => new Set(favoritesQuery.data ?? []), [favoritesQuery.data]);
+  const premiumIds = useMemo(() => new Set(premiumQuery.data ?? []), [premiumQuery.data]);
 
   const favoriteMutation = useMutation({
     mutationFn: ({ id, value }: { id: string; value: boolean }) => toggleFavoriteClient(id, value),
@@ -203,6 +216,7 @@ function ClientsPage() {
           })} €/h`
         : undefined,
     isFavorite: favorites.has(row.client.id),
+    isPremium: premiumIds.has(row.client.id),
   }));
 
   const suspects = useMemo(() => findSuspectClients(clientsQuery.data ?? []), [clientsQuery.data]);
