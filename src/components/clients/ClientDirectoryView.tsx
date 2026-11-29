@@ -17,6 +17,7 @@ export interface ClientDirectoryRow {
   phone?: string | null;
   statusLabel: string;
   statusClassName: string;
+  isPremium?: boolean;
   activityLabel: string;
   contractType?: string | null;
   caLabel?: string;
@@ -76,6 +77,17 @@ export function ClientDirectoryView({
   );
 }
 
+function PremiumBadge() {
+  return (
+    <Badge
+      variant="outline"
+      className="h-5 border-amber-200 bg-amber-50 px-1.5 text-[10px] text-amber-800"
+    >
+      Premium
+    </Badge>
+  );
+}
+
 /** Toute la carte ouvre la fiche, sauf les boutons et liens qu'elle contient (favori, téléphone, adresse). */
 function useOpenClientOnCardClick(clientId: string) {
   const navigate = useNavigate();
@@ -123,6 +135,7 @@ function DirectoryRow({
             <Badge variant="outline" className={cn("h-5 px-1.5 text-[10px]", row.statusClassName)}>
               {row.statusLabel}
             </Badge>
+            {row.isPremium && <PremiumBadge />}
             {row.contractType && <span>{row.contractType}</span>}
           </div>
         </div>
@@ -185,6 +198,7 @@ function MobileDirectoryRow({
             <Badge variant="outline" className={cn("h-5 px-1.5 text-[10px]", row.statusClassName)}>
               {row.statusLabel}
             </Badge>
+            {row.isPremium && <PremiumBadge />}
             {row.contractType && (
               <Badge variant="secondary" className="h-5 px-1.5 text-[10px]">
                 {row.contractType}
