@@ -1,4 +1,4 @@
-name: Diagnostic état .output (lecture seule)
+name: Diagnostic contenu serveur (lecture seule)
 
 on:
   workflow_dispatch:
@@ -7,13 +7,19 @@ permissions:
   contents: read
 
 jobs:
-  state:
+  content:
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 8
     steps:
+      - uses: actions/checkout@v4
       - name: Installer lftp
         run: sudo apt-get update -qq && sudo apt-get install -y -qq lftp
-      - name: Lire .htaccess et dossier tmp
+      - name: Build local
+        run: |
+          npm ci --ignore-scripts >/dev/null 2>&1 || true
+          npm run build >/dev/null 2>&1 || true
+          ls .output/public/assets | grep -E '^(route-|index-)' | head -10 || true
+      - name: Récupérer index.mjs serveur et comparer
         env:
           FTP_HOST: ${{ secrets.FTP_HOST }}
           FTP_USER: ${{ secrets.FTP_USER }}
@@ -26,10 +32,10 @@ jobs:
             set ftp:passive-mode true;
             set net:timeout 30;
             open -u '$FTP_USER','$FTP_PASSWORD' ftp://$FTP_HOST:21;
-            echo '=== .htaccess ==='; cat .htaccess;
-            echo '=== ls -l .htaccess* ==='; cls -l --date .htaccess*;
-            echo '=== pp/tmp ==='; cls -l --date ../pp/tmp/;
-            echo '=== pp/.output/server ==='; cls -l --date ../pp/.output/server/ | head -30;
-            echo '=== pp/.output/public/assets (route/clients) ==='; cls -l --date ../pp/.output/public/assets/ | grep -iE 'route-|clients' | head -20;
-            echo '=== assets présents dans build servi ancien ==='; cls -l --date ../pp.delagraineaujardin.com/.output/public/assets/ 2>/dev/null | grep -i 'route-B4' | head -3;
-            bye" 2>&1 | grep -v 'FTP_PASSWORD'
+            cd ../pp;
+            get .output/server/index.mjs -o remote-index.mjs;
+            bye" 2>&1 | grep -v FTP_PASSWORD || true
+          echo "--- références aux scripts dans index.mjs distant ---"
+          grep -oE 'assets/[A-Za-z0-9._-]+\.js' remote-index.mjs | sort -u | head -20 || true
+          echo "--- taille distante / locale ---"
+          wc -c remote-index.mjs .output/server/index.mjs 2>/dev/null || true
