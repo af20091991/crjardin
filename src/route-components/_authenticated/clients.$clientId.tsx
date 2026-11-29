@@ -384,18 +384,20 @@ function ClientDetail() {
           </Button>
         </div>
 
+        {client.share_token && (
+          <ShareLinkCard
+            clientId={client.id}
+            token={client.share_token}
+            copied={copied}
+            setCopied={setCopied}
+          />
+        )}
+
         <details className="group rounded-xl border bg-card p-3.5">
           <summary className="cursor-pointer list-none text-sm font-medium">
             Outils et historique
           </summary>
           <div className="mt-4 space-y-4">
-            <ShareLinkCard
-              clientId={client.id}
-              token={client.share_token}
-              copied={copied}
-              setCopied={setCopied}
-            />
-
             <ClientChangeLog clientId={client.id} />
 
             <Button
