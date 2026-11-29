@@ -35,10 +35,11 @@ jobs:
             cd ../pp;
             get .output/server/index.mjs -o remote-index.mjs;
             bye" 2>&1 | grep -v FTP_PASSWORD || true
-          echo "--- ancien build (route-B4 / index-Dy1) présent dans index.mjs distant ? ---"
-          grep -c 'route-B4pGSh2T' remote-index.mjs || true
-          grep -c 'index-Dy1TMAU5' remote-index.mjs || true
-          echo "--- nouveaux noms (build local CI) présents dans index.mjs distant ? ---"
-          for f in $(ls .output/public/assets 2>/dev/null | grep -E '^index-.*\.js$|^route-.*\.js$' | head -5); do echo "$f: $(grep -c "${f%.js}" remote-index.mjs || true)"; done
+          echo "--- manifeste référencé par index.mjs distant ---"
+          grep -oE '_tanstack-start-manifest_v-[A-Za-z0-9_-]+\.mjs' remote-index.mjs | sort -u || true
+          echo "--- manifeste du build local CI ---"
+          ls .output/server | grep tanstack-start-manifest || true
+          echo "--- assets nommés dans le manifeste local CI (route/clients) ---"
+          for m in .output/server/_tanstack-start-manifest_v-*.mjs; do grep -oE 'clients\.index-[A-Za-z0-9_-]+\.js' "$m" | sort -u | head -3; done || true
           echo "--- taille distante / locale ---"
           wc -c remote-index.mjs .output/server/index.mjs 2>/dev/null || true
