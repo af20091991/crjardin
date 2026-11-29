@@ -1,0 +1,54 @@
+name: Correction .htaccess O2switch (manuel)
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  fix:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Installer lftp
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq lftp
+      - name: Retirer l'ancien bloc Passenger du .htaccess du sous-domaine
+        env:
+          FTP_HOST: ${{ secrets.FTP_HOST }}
+          FTP_USER: ${{ secrets.FTP_USER }}
+          FTP_PASSWORD: ${{ secrets.FTP_PASSWORD }}
+        run: |
+          set -e
+          lftp -e "
+            set ftp:ssl-force true;
+            set ftp:ssl-protect-data true;
+            set ssl:verify-certificate no;
+            set ftp:passive-mode true;
+            set net:timeout 30;
+            set cmd:fail-exit true;
+            open -u '$FTP_USER','$FTP_PASSWORD' ftp://$FTP_HOST:21;
+            get .htaccess -o original.htaccess;
+            bye"
+          test -s original.htaccess
+          # Supprime seulement le PREMIER bloc CLOUDLINUX (l'ancienne application).
+          awk '
+            /CLOUDLINUX PASSENGER CONFIGURATION BEGIN/ && !done { skipping=1 }
+            !skipping { print }
+            /CLOUDLINUX PASSENGER CONFIGURATION END/ && skipping { skipping=0; done=1 }
+          ' original.htaccess > cleaned.htaccess
+          echo "--- contenu final ---"; cat cleaned.htaccess
+          grep -q 'PassengerAppRoot "/home/foan8002/pp"' cleaned.htaccess
+          ! grep -q 'pp.delagraineaujardin.com"' cleaned.htaccess
+          lftp -e "
+            set ftp:ssl-force true;
+            set ftp:ssl-protect-data true;
+            set ssl:verify-certificate no;
+            set ftp:passive-mode true;
+            set net:timeout 30;
+            set cmd:fail-exit true;
+            open -u '$FTP_USER','$FTP_PASSWORD' ftp://$FTP_HOST:21;
+            put original.htaccess -o .htaccess.bak-avant-correction;
+            put cleaned.htaccess -o .htaccess;
+            bye"
+          echo "OK : .htaccess corrigé, sauvegarde : .htaccess.bak-avant-correction"
