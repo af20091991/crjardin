@@ -1,4 +1,4 @@
-name: Diagnostic état .htaccess (lecture seule)
+name: Diagnostic état .output (lecture seule)
 
 on:
   workflow_dispatch:
@@ -29,5 +29,7 @@ jobs:
             echo '=== .htaccess ==='; cat .htaccess;
             echo '=== ls -l .htaccess* ==='; cls -l --date .htaccess*;
             echo '=== pp/tmp ==='; cls -l --date ../pp/tmp/;
-            echo '=== tmp racine ==='; cls -l --date tmp/;
+            echo '=== pp/.output/server ==='; cls -l --date ../pp/.output/server/ | head -30;
+            echo '=== pp/.output/public/assets (route/clients) ==='; cls -l --date ../pp/.output/public/assets/ | grep -iE 'route-|clients' | head -20;
+            echo '=== assets présents dans build servi ancien ==='; cls -l --date ../pp.delagraineaujardin.com/.output/public/assets/ 2>/dev/null | grep -i 'route-B4' | head -3;
             bye" 2>&1 | grep -v 'FTP_PASSWORD'
