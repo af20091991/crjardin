@@ -49,10 +49,11 @@ jobs:
             set net:max-retries 3;
             set cmd:fail-exit true;
             open -u '$FTP_USER','$FTP_PASSWORD' ftp://$FTP_HOST:21;
-            mkdir -p ../pp/.output;
-            mirror -R --verbose --parallel=2 .output/ ../pp/.output;
-            mkdir -p ../pp/tmp;
-            put restart.txt -o ../pp/tmp/restart.txt;
+            cd ../pp;
+            mkdir -p .output;
+            mirror -R --verbose --parallel=2 .output/ .output;
+            mkdir -p tmp;
+            put restart.txt -o tmp/restart.txt;
             bye"
       - name: Vérifier que le site sert le build qui vient d'être envoyé
         env:
