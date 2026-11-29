@@ -36,12 +36,13 @@ import { Route as AuthenticatedParcMaterielIndexRouteImport } from './routes/_au
 import { Route as AuthenticatedInterventionsIndexRouteImport } from './routes/_authenticated/interventions.index'
 import { Route as AuthenticatedFichesIndexRouteImport } from './routes/_authenticated/fiches.index'
 import { Route as AuthenticatedClientsIndexRouteImport } from './routes/_authenticated/clients.index'
+import { Route as ApiPublicRappelsInterventionsRouteImport } from './routes/api/public/rappels-interventions'
 import { Route as ApiPublicRadarQuotidienRouteImport } from './routes/api/public/radar-quotidien'
 import { Route as ApiPublicPushDispatchRouteImport } from './routes/api/public/push-dispatch'
 import { Route as ApiPublicPpFullBackupRouteImport } from './routes/api/public/pp-full-backup'
 import { Route as ApiPublicPpCaBackupRouteImport } from './routes/api/public/pp-ca-backup'
-import { Route as ApiPublicEmailOpenRouteImport } from './routes/api/public/email-open'
 import { Route as ApiPublicEmailUnsubscribeRouteImport } from './routes/api/public/email-unsubscribe'
+import { Route as ApiPublicEmailOpenRouteImport } from './routes/api/public/email-open'
 import { Route as ApiPublicDevTimeRouteImport } from './routes/api/public/dev-time'
 import { Route as ApiPublicBrevoWebhookRouteImport } from './routes/api/public/brevo-webhook'
 import { Route as ApiPublicApRemindersRouteImport } from './routes/api/public/ap-reminders'
@@ -234,6 +235,12 @@ const AuthenticatedClientsIndexRoute =
     path: '/clients/',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
+const ApiPublicRappelsInterventionsRoute =
+  ApiPublicRappelsInterventionsRouteImport.update({
+    id: '/api/public/rappels-interventions',
+    path: '/api/public/rappels-interventions',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiPublicRadarQuotidienRoute = ApiPublicRadarQuotidienRouteImport.update({
   id: '/api/public/radar-quotidien',
   path: '/api/public/radar-quotidien',
@@ -254,14 +261,15 @@ const ApiPublicPpCaBackupRoute = ApiPublicPpCaBackupRouteImport.update({
   path: '/api/public/pp-ca-backup',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiPublicEmailUnsubscribeRoute =
+  ApiPublicEmailUnsubscribeRouteImport.update({
+    id: '/api/public/email-unsubscribe',
+    path: '/api/public/email-unsubscribe',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiPublicEmailOpenRoute = ApiPublicEmailOpenRouteImport.update({
   id: '/api/public/email-open',
   path: '/api/public/email-open',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const ApiPublicEmailUnsubscribeRoute = ApiPublicEmailUnsubscribeRouteImport.update({
-  id: '/api/public/email-unsubscribe',
-  path: '/api/public/email-unsubscribe',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiPublicDevTimeRoute = ApiPublicDevTimeRouteImport.update({
@@ -630,6 +638,7 @@ export interface FileRoutesByFullPath {
   '/api/public/pp-full-backup': typeof ApiPublicPpFullBackupRoute
   '/api/public/push-dispatch': typeof ApiPublicPushDispatchRoute
   '/api/public/radar-quotidien': typeof ApiPublicRadarQuotidienRoute
+  '/api/public/rappels-interventions': typeof ApiPublicRappelsInterventionsRoute
   '/clients/': typeof AuthenticatedClientsIndexRoute
   '/fiches/': typeof AuthenticatedFichesIndexRoute
   '/interventions/': typeof AuthenticatedInterventionsIndexRoute
@@ -713,6 +722,7 @@ export interface FileRoutesByTo {
   '/api/public/pp-full-backup': typeof ApiPublicPpFullBackupRoute
   '/api/public/push-dispatch': typeof ApiPublicPushDispatchRoute
   '/api/public/radar-quotidien': typeof ApiPublicRadarQuotidienRoute
+  '/api/public/rappels-interventions': typeof ApiPublicRappelsInterventionsRoute
   '/clients': typeof AuthenticatedClientsIndexRoute
   '/fiches': typeof AuthenticatedFichesIndexRoute
   '/interventions': typeof AuthenticatedInterventionsIndexRoute
@@ -800,6 +810,7 @@ export interface FileRoutesById {
   '/api/public/pp-full-backup': typeof ApiPublicPpFullBackupRoute
   '/api/public/push-dispatch': typeof ApiPublicPushDispatchRoute
   '/api/public/radar-quotidien': typeof ApiPublicRadarQuotidienRoute
+  '/api/public/rappels-interventions': typeof ApiPublicRappelsInterventionsRoute
   '/_authenticated/clients/': typeof AuthenticatedClientsIndexRoute
   '/_authenticated/fiches/': typeof AuthenticatedFichesIndexRoute
   '/_authenticated/interventions/': typeof AuthenticatedInterventionsIndexRoute
@@ -887,6 +898,7 @@ export interface FileRouteTypes {
     | '/api/public/pp-full-backup'
     | '/api/public/push-dispatch'
     | '/api/public/radar-quotidien'
+    | '/api/public/rappels-interventions'
     | '/clients/'
     | '/fiches/'
     | '/interventions/'
@@ -970,6 +982,7 @@ export interface FileRouteTypes {
     | '/api/public/pp-full-backup'
     | '/api/public/push-dispatch'
     | '/api/public/radar-quotidien'
+    | '/api/public/rappels-interventions'
     | '/clients'
     | '/fiches'
     | '/interventions'
@@ -1056,6 +1069,7 @@ export interface FileRouteTypes {
     | '/api/public/pp-full-backup'
     | '/api/public/push-dispatch'
     | '/api/public/radar-quotidien'
+    | '/api/public/rappels-interventions'
     | '/_authenticated/clients/'
     | '/_authenticated/fiches/'
     | '/_authenticated/interventions/'
@@ -1091,6 +1105,7 @@ export interface RootRouteChildren {
   ApiPublicPpFullBackupRoute: typeof ApiPublicPpFullBackupRoute
   ApiPublicPushDispatchRoute: typeof ApiPublicPushDispatchRoute
   ApiPublicRadarQuotidienRoute: typeof ApiPublicRadarQuotidienRoute
+  ApiPublicRappelsInterventionsRoute: typeof ApiPublicRappelsInterventionsRoute
   LovableEmailTransactionalPreviewRoute: typeof LovableEmailTransactionalPreviewRoute
 }
 
@@ -1285,6 +1300,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedClientsIndexRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/api/public/rappels-interventions': {
+      id: '/api/public/rappels-interventions'
+      path: '/api/public/rappels-interventions'
+      fullPath: '/api/public/rappels-interventions'
+      preLoaderRoute: typeof ApiPublicRappelsInterventionsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/radar-quotidien': {
       id: '/api/public/radar-quotidien'
       path: '/api/public/radar-quotidien'
@@ -1313,18 +1335,18 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicPpCaBackupRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/api/public/email-open': {
-      id: '/api/public/email-open'
-      path: '/api/public/email-open'
-      fullPath: '/api/public/email-open'
-      preLoaderRoute: typeof ApiPublicEmailOpenRouteImport
-      parentRoute: typeof rootRouteImport
-    }
     '/api/public/email-unsubscribe': {
       id: '/api/public/email-unsubscribe'
       path: '/api/public/email-unsubscribe'
       fullPath: '/api/public/email-unsubscribe'
       preLoaderRoute: typeof ApiPublicEmailUnsubscribeRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/public/email-open': {
+      id: '/api/public/email-open'
+      path: '/api/public/email-open'
+      fullPath: '/api/public/email-open'
+      preLoaderRoute: typeof ApiPublicEmailOpenRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/public/dev-time': {
@@ -1873,6 +1895,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiPublicPpFullBackupRoute: ApiPublicPpFullBackupRoute,
   ApiPublicPushDispatchRoute: ApiPublicPushDispatchRoute,
   ApiPublicRadarQuotidienRoute: ApiPublicRadarQuotidienRoute,
+  ApiPublicRappelsInterventionsRoute: ApiPublicRappelsInterventionsRoute,
   LovableEmailTransactionalPreviewRoute: LovableEmailTransactionalPreviewRoute,
 }
 export const routeTree = rootRouteImport
