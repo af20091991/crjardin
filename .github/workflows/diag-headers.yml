@@ -1,0 +1,21 @@
+name: Diagnostic en-têtes (lecture seule)
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  headers:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: En-têtes de réponse du site
+        run: |
+          for u in "https://pp.delagraineaujardin.com/clients" "https://pp.delagraineaujardin.com/" ; do
+            echo "=== $u ==="
+            curl -sI -m 30 -H 'Cache-Control: no-cache' "$u" | grep -iE "^(HTTP|server|x-powered|cf-cache-status|age|cache-control|x-litespeed|x-cache|last-modified|set-cookie: *$)" 
+            echo "--- scripts servis ---"
+            curl -s -m 30 -H 'Cache-Control: no-cache' "$u" | grep -o '/assets/[^"]*\.js' | sort -u | head -8
+          done
