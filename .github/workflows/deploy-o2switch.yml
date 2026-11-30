@@ -24,7 +24,6 @@ jobs:
 
       - name: Construire l'application
         env:
-          VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
         run: bun run build
 
       - name: Installer lftp
