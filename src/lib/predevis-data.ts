@@ -313,6 +313,8 @@ async function writePostesAndLines(
         position: poste.index,
         title: poste.title ?? `Poste ${poste.index}`,
         description_lines: poste.descriptionLines,
+        mentions: poste.mentions,
+        remises: poste.remises,
         detection: "auto",
         review_status: "a_verifier",
         subtotal_ht:
@@ -446,6 +448,10 @@ export type StoredPoste = {
   /** Thème principal de travaux, choisi ou suggéré. */
   theme?: string | null;
   secondary_themes?: string[] | null;
+  /** Mentions complémentaires du poste, telles que lues dans le devis. */
+  mentions?: string[] | null;
+  /** Remises annoncées dans le devis pour ce poste (libellé d'origine et taux). */
+  remises?: Array<{ percent: number | null; label: string }> | null;
 };
 
 export type StoredQuoteLine = Omit<StoredLine, "kind"> & {
@@ -489,7 +495,7 @@ export async function loadQuoteDetail(quoteId: string): Promise<QuoteDetail> {
     db()
       .from("predevis_postes")
       .select(
-        "id, position, title, review_status, subtotal_ht, client_block, sst_cost_ht, theme, secondary_themes",
+        "id, position, title, review_status, subtotal_ht, client_block, sst_cost_ht, theme, secondary_themes, mentions, remises",
       )
       .eq("quote_id", quoteId)
       .order("position"),

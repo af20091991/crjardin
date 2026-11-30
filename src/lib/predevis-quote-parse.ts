@@ -36,10 +36,20 @@ export type QuoteRow = {
   continued: boolean; // une suite de désignation a été ajoutée
 };
 
+/** Remise annoncée dans le devis (ex. « Remise de 20% sur le poste … »), gardée mot pour mot. */
+export type QuoteRemise = {
+  percent: number | null;
+  label: string;
+};
+
 export type QuotePoste = {
   index: number;
   title: string | null;
   descriptionLines: string[];
+  /** Mentions complémentaires du poste (ex. « Surface: 165m² »), gardées telles quelles. */
+  mentions: string[];
+  /** Remises annoncées pour le poste. Le montant est calculé ailleurs, à partir des lignes. */
+  remises: QuoteRemise[];
   rows: QuoteRow[];
   subtotalHt: number | null;
   sumHt: number;
@@ -168,6 +178,20 @@ export function cleanReference(raw: string): string | null {
   return cleaned.replace(/\s*\(\d+\)$/, "").trim() || null;
 }
 
+/** Ligne de remise : « Remise … 20% » (le pourcentage est lu, le texte est conservé tel quel). */
+const REMISE_RE = /\bremise\b.*?(\d+(?:[.,]\d+)?)\s*%/i;
+/** Mention « libellé : valeur » lue après une ligne (ex. « Surface: 165m² »). */
+const LABEL_VALUE_RE = /^[^:]{2,40}:\s*\S/;
+/** Détails de poste qui ne sont jamais une partie de l'intitulé. */
+const MENTION_START_RE =
+  /^(épaisseur|surface|équivalent|hauteur|largeur|profondeur|volume|dimensions?|quantité|remarque|note)\b/i;
+
+export function remiseOfText(text: string): QuoteRemise | null {
+  const m = text.match(REMISE_RE);
+  if (!m) return null;
+  return { percent: Number(m[1].replace(",", ".")), label: text };
+}
+
 function isMo(ref: string | null, designation: string): boolean {
   return /^MO\d*$/i.test(ref ?? "") || /^main[- ]?d[' ]?oeuvre/i.test(designation.trim());
 }
@@ -177,8 +201,11 @@ function roundCents(n: number): number {
 }
 
 /** Titre : lignes de la page 1 écrites dans la police la plus grande (ex. « DEVIS D'AMÉNAGEMENT … »). */
-export function quoteTitle(words: PdfWord[]): string | null {
-  const sized = words.filter((w) => w.page === 1 && w.size != null);
+export function quoteTitle(words: PdfWord[], aboveY?: number): string | null {
+  // Avec l'en-tête du tableau connu, seul le texte situé au-dessus de lui peut être le titre.
+  const sized = words.filter(
+    (w) => w.page === 1 && w.size != null && (aboveY == null || w.y < aboveY - 2),
+  );
   if (sized.length === 0) return null;
   const max = Math.max(...sized.map((w) => w.size as number));
   const titleWords = sized.filter((w) => (w.size as number) >= max - 0.5);
@@ -203,8 +230,11 @@ const INFO_TEXT_RE =
 export function pickTitle(groups: string[][]): string | null {
   const candidates = groups
     .map((g) => {
-      const cut = g.findIndex((t) => t.trim().endsWith(":"));
-      return (cut >= 0 ? g.slice(0, cut + 1) : g).join(" ").replace(/\s+/g, " ").trim();
+      // Un détail (épaisseur, surface…) en gras après l'intitulé n'en fait pas partie.
+      const start = g.findIndex((t) => MENTION_START_RE.test(t.trim()));
+      const head = start >= 0 ? g.slice(0, start) : g;
+      const cut = head.findIndex((t) => t.trim().endsWith(":"));
+      return (cut >= 0 ? head.slice(0, cut + 1) : head).join(" ").replace(/\s+/g, " ").trim();
     })
     .filter(
       (t) =>
@@ -223,10 +253,9 @@ export function parseQuote(words: PdfWord[]): QuoteParse {
   const firstLines = groupLines(words);
   let cols = findColumns(firstLines);
   const warnings: string[] = [];
-  const title = quoteTitle(words);
   if (!cols) {
     return {
-      title,
+      title: quoteTitle(words),
       devisNumber: null,
       postes: [],
       orphanText: [],
@@ -241,6 +270,8 @@ export function parseQuote(words: PdfWord[]): QuoteParse {
         l.words.some((w) => w.str === "Référence") && l.words.some((w) => w.str === "Désignation"),
     )?.y ?? 0;
   const lines = groupLines(words.filter((w) => !(w.page === 1 && w.y < headerY - 2)));
+  // Le titre du devis est en tête de page 1, au-dessus du tableau.
+  const title = quoteTitle(words, headerY);
 
   const fullText = firstLines.map((l) => l.words.map((w) => w.str).join(" ")).join("\n");
   const devisNumber = fullText.match(/DEVIS N° (\S+)/)?.[1] ?? null;
@@ -253,16 +284,24 @@ export function parseQuote(words: PdfWord[]): QuoteParse {
   let inBold = false;
   let current: QuotePoste | null = null;
   let lastRow: QuoteRow | null = null;
+  /** Remises lues avant les lignes du poste en cours : rattachées à l'ouverture du poste. */
+  let pendingRemises: QuoteRemise[] = [];
+  /** Dernière remise lue : une ligne en gras qui suit la complète (« … sur le poste » / « végétaux … »). */
+  let lastRemise: QuoteRemise | null = null;
   let inClause = false;
   let position = 0;
   let stop = false;
 
   const openPoste = () => {
     const title = pickTitle(boldGroups);
+    // Les lignes de l'intitulé ne se répètent pas dans les détails du poste.
+    const details = title ? pending.filter((t) => !title.includes(t)) : [...pending];
     current = {
       index: postes.length + 1,
       title,
-      descriptionLines: [...pending],
+      descriptionLines: details,
+      mentions: [],
+      remises: pendingRemises,
       rows: [],
       subtotalHt: null,
       sumHt: 0,
@@ -273,6 +312,7 @@ export function parseQuote(words: PdfWord[]): QuoteParse {
     };
     postes.push(current);
     pending = [];
+    pendingRemises = [];
     boldGroups = [];
     inBold = false;
   };
@@ -326,7 +366,9 @@ export function parseQuote(words: PdfWord[]): QuoteParse {
       }
       current = null;
       lastRow = null;
+      lastRemise = null;
       pending = [];
+      pendingRemises = [];
       boldGroups = [];
       inBold = false;
       continue;
@@ -341,6 +383,7 @@ export function parseQuote(words: PdfWord[]): QuoteParse {
     if (isRow) {
       if (!current) openPoste();
       const poste: QuotePoste = current!;
+      lastRemise = null;
       const ht = num(cells.ht);
       const refRaw = cells.ref || null;
       const ref = refRaw ? cleanReference(refRaw) : null;
@@ -365,7 +408,26 @@ export function parseQuote(words: PdfWord[]): QuoteParse {
     // Texte sans montant
     const text = [cells.ref, cells.designation].filter(Boolean).join(" ").trim();
     if (!text) continue;
+    // Remise : jamais une désignation de ligne, même si elle suit immédiatement une ligne.
+    if (lastRemise && line.words.every((w) => w.bold)) {
+      lastRemise.label = `${lastRemise.label} ${text}`;
+      continue;
+    }
+    const remise = remiseOfText(text);
+    if (remise) {
+      if (current) (current as QuotePoste).remises.push(remise);
+      else pendingRemises.push(remise);
+      lastRemise = remise;
+      continue;
+    }
     if (lastRow) {
+      // Après une ligne : un titre en gras ou un « libellé : valeur » est une mention du poste ;
+      // le reste est la suite de la désignation.
+      const isBoldText = line.words.every((w) => w.bold);
+      if ((isBoldText || LABEL_VALUE_RE.test(text)) && current) {
+        (current as QuotePoste).mentions.push(text);
+        continue;
+      }
       lastRow.designation = `${lastRow.designation} ${text}`.trim();
       lastRow.continued = true;
       continue;

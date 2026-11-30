@@ -505,6 +505,8 @@ function QuoteDetailView({ quoteId, onBack }: { quoteId: string; onBack: () => v
         fin: finsByPoste.get(p.id)!,
         sst: sstOf(p.id) || null,
         clientText: p.client_block ?? "",
+        mentions: p.mentions ?? [],
+        remises: p.remises ?? [],
         rows: lines.map((l) => {
           const fourniture = l.line_kind === "fourniture";
           const prestation = fourniture && isPrestation(l);

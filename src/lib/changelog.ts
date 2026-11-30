@@ -23,6 +23,17 @@ export const THEME_LABELS: ChangeTheme[] = [
 // Historique des évolutions de l'application — du plus récent au plus ancien.
 export const CHANGELOG: ChangeEntry[] = [
   {
+    date: "2026-11-30",
+    version: "2.8.20",
+    theme: "Général",
+    title: "Pré-devis : mentions, remises et noms repris tels quels",
+    details: [
+      "Les mentions complémentaires du devis (surface, volume, épaisseur…) sont reprises dans le poste, et non plus ajoutées à la désignation des fournitures.",
+      "Le nom du devis et celui de chaque poste sont repris mot pour mot ; un détail en gras n'entre plus dans l'intitulé.",
+      "Les remises sont affichées en évidence dans le devis compilé par postes, avec le libellé d'origine, le taux et le montant total remisé HT.",
+    ],
+  },
+  {
     date: "2026-11-28",
     version: "2.8.19",
     theme: "Clients",
