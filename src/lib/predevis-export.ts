@@ -3,6 +3,11 @@
 // Chaque valeur est un bouton « copier » (sans symbole €, virgule décimale) ; la ligne et le poste se copient en un clic.
 
 import type { ChantierFinance, PosteFinance } from "@/lib/predevis-finance";
+import {
+  posteRemiseTotal,
+  remiseMatchesPercent,
+  type PosteRemiseTotal,
+} from "@/lib/predevis-remise";
 
 export type ExportRow = {
   ref: string | null;
@@ -29,6 +34,10 @@ export type ExportPoste = {
   fin: PosteFinance;
   sst: number | null;
   clientText: string;
+  /** Mentions complémentaires du poste, mot pour mot. */
+  mentions?: string[];
+  /** Remises annoncées dans le devis pour le poste (libellé d'origine et taux). */
+  remises?: Array<{ percent: number | null; label: string }>;
 };
 
 export type ExportQuote = {
@@ -105,9 +114,33 @@ function tile(label: string, raw: string, display: string): string {
   return `<div class="tile"><p>${esc(label)}</p><p class="val">${raw === "" ? `<span class="muted">—</span>` : cp(raw, label, display)}</p></div>`;
 }
 
+/** Bandeau de remise, visible du client : libellé d'origine, taux et montant total remisé HT. */
+function remiseHtml(p: ExportPoste, total: PosteRemiseTotal | null): string {
+  const remises = p.remises ?? [];
+  if (remises.length === 0 && total == null) return "";
+  const labels = remises.map((r) => {
+    const ok = total != null && remiseMatchesPercent(r.percent, total);
+    return `<p class="remise-label">${esc(r.label)}${ok || r.percent == null ? "" : ` <span class="flag">(taux à vérifier)</span>`}</p>`;
+  });
+  if (total == null) {
+    return `<div class="remise-banner"><div class="remise-head">Remise sur ce poste</div>${labels.join("")}<p class="muted">Montant non calculable : quantités ou prix unitaires manquants.</p></div>`;
+  }
+  const partial = total.partial
+    ? ` <span class="flag">(calcul partiel : certaines lignes sans quantité ou PU)</span>`
+    : "";
+  return `<div class="remise-banner">
+  <div class="remise-head">Remise appliquée sur ce poste</div>
+  ${labels.join("")}
+  <p class="remise-total">Montant total remisé : <strong>${cp(exportAmount(total.amountHt), `montant remisé, poste ${p.index}`, shown(total.amountHt))} HT</strong>
+  <span class="muted">soit ${esc(total.percent.toFixed(2).replace(".", ","))} % sur ${esc(shown(total.baseHt))} HT avant remise</span>${partial}</p>
+</div>`;
+}
+
 function posteHtml(p: ExportPoste): string {
   const label = `poste ${p.index}`;
   const f = p.fin;
+  const remiseTotal = posteRemiseTotal(p.rows);
+  const mentions = p.mentions ?? [];
   const taux = f.tauxMargeAvecSst ?? f.tauxMarge;
   const recap: [string, string, string][] = [
     ["PV HT", exportAmount(f.pvHt), shown(f.pvHt)],
@@ -123,8 +156,10 @@ function posteHtml(p: ExportPoste): string {
   <header>
     <h2>Poste ${p.index} — ${cp(p.title, `titre du ${label}`, p.title || "sans nom")}</h2>
     <p class="themes">${p.themes.map((t) => `<span class="theme">${esc(t)}</span>`).join("") || `<span class="muted">Sans thème</span>`}</p>
+    ${mentions.length > 0 ? `<ul class="mentions">${mentions.map((m) => `<li>${esc(m)}</li>`).join("")}</ul>` : ""}
     <button type="button" class="cp poste-all" data-copy="${esc(posteTsv(p))}">Copier le poste (tableau)</button>
   </header>
+  ${remiseHtml(p, remiseTotal)}
   <div class="scroll"><table>
     <thead><tr><th>Réf.</th><th>Désignation</th><th>Qté</th><th>PAU HT</th><th>PU HT</th><th>HT</th><th>TTC</th><th>Rattachement</th><th></th></tr></thead>
     <tbody>${p.rows.map((r) => rowHtml(r, label)).join("\n")}</tbody>
@@ -142,8 +177,8 @@ function posteHtml(p: ExportPoste): string {
 }
 
 const CSS = `
-:root{--fg:#1c1f23;--muted:#6b7280;--line:#e5e7eb;--accent:#1d4ed8;--bg:#fff;--warn:#b45309;--soft:#f5f7fa}
-@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){--fg:#e8eaed;--muted:#9aa0a6;--line:#2e333a;--accent:#8ab4f8;--bg:#15171a;--warn:#fbbf24;--soft:#1e2126}}
+:root{--fg:#1c1f23;--muted:#6b7280;--line:#e5e7eb;--accent:#1d4ed8;--bg:#fff;--warn:#b45309;--soft:#f5f7fa;--remise:#15803d;--remise-bg:#ecfdf3}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){--fg:#e8eaed;--muted:#9aa0a6;--line:#2e333a;--accent:#8ab4f8;--bg:#15171a;--warn:#fbbf24;--soft:#1e2126;--remise:#4ade80;--remise-bg:#0f2a1b}}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--fg);font:14px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif;padding:24px max(16px,env(safe-area-inset-left,0px)) 48px}
 main{max-width:1180px;margin:0 auto}
@@ -181,6 +216,12 @@ button.cp:hover{border-color:var(--accent)}
 button.cp.row,button.cp.poste-all{font-size:12px;white-space:nowrap}
 button.cp.poste-all{margin-top:4px}
 td.act{text-align:right}
+.mentions{margin:6px 0 0;padding-left:18px;color:var(--muted);font-size:13px}
+.remise-banner{border:2px solid var(--remise);background:var(--remise-bg);border-radius:10px;padding:10px 14px;margin:0 0 12px}
+.remise-head{font-weight:700;color:var(--remise);text-transform:uppercase;letter-spacing:.04em;font-size:12px;margin-bottom:4px}
+.remise-label{margin:0 0 4px;font-weight:600}
+.remise-total{margin:6px 0 0;font-size:15px}
+.remise-total strong{color:var(--remise)}
 .toast{position:fixed;bottom:16px;left:50%;transform:translateX(-50%);background:var(--fg);color:var(--bg);padding:8px 14px;border-radius:8px;opacity:0;transition:opacity .2s;pointer-events:none}
 .toast.on{opacity:1}
 @media (max-width:760px){.grid{grid-template-columns:1fr}}
@@ -217,8 +258,13 @@ const SCRIPT = `
 /** Document HTML autonome du devis, prêt à ouvrir, copier et imprimer en PDF. */
 export function buildQuoteExportHtml(q: ExportQuote): string {
   const c = q.chantier;
+  const remiseChantier = q.postes.reduce<number | null>((s, p) => {
+    const t = posteRemiseTotal(p.rows);
+    return t == null ? s : (s ?? 0) + t.amountHt;
+  }, null);
   const tiles: [string, number | null, string][] = [
     ["PV HT", c.pvHt, "PV HT"],
+    ["Remise totale HT", remiseChantier, "remise totale"],
     ["PV TTC", null, ""],
     ["Coût d'achat HT", c.prixAchatHt, "coût d'achat"],
     ["Marge nette HT", c.margeHt, "marge nette"],

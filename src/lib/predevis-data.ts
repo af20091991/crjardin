@@ -31,7 +31,8 @@ import {
 } from "./predevis-lines";
 import { posteFinance, type PosteFinance } from "./predevis-finance";
 
-import type { QuoteParse } from "./predevis-quote-parse";
+import type { QuoteParse, QuoteRow } from "./predevis-quote-parse";
+import { posteRemiseInfo } from "./predevis-remise";
 import { clientBlock } from "./predevis-client-block";
 import {
   manualLineFields,
@@ -280,6 +281,23 @@ export async function saveQuoteDraft(args: {
   }
 }
 
+/** Remise à écrire dans le texte client : montants saisis à l'import prioritaires sur ceux du PDF. */
+function remiseClientOf(
+  poste: QuoteParse["postes"][number],
+  rows: Array<{ key: string; row: QuoteRow }>,
+  manual: ManualValues,
+): { labels: string[]; amountHt: number } | null {
+  const info = posteRemiseInfo(
+    poste.remises,
+    rows.map(({ key, row }) => ({
+      quantity: manual[key]?.quantity ?? row.quantity,
+      pu: manual[key]?.pu ?? row.pu,
+      ht: manual[key]?.ht ?? row.ht,
+    })),
+  );
+  return info?.total ? { labels: info.labels, amountHt: info.total.amountHt } : null;
+}
+
 async function writePostesAndLines(
   quoteId: string,
   parse: QuoteParse,
@@ -313,6 +331,8 @@ async function writePostesAndLines(
         position: poste.index,
         title: poste.title ?? `Poste ${poste.index}`,
         description_lines: poste.descriptionLines,
+        mentions: poste.mentions,
+        remises: poste.remises,
         detection: "auto",
         review_status: "a_verifier",
         subtotal_ht:
@@ -328,6 +348,7 @@ async function writePostesAndLines(
             quantity: manual[key]?.quantity ?? row.quantity,
             unit: match.productId ? (unitById.get(match.productId) ?? null) : null,
           })),
+          remiseClientOf(poste, rows, manual),
         ),
       })
       .select("id")
@@ -446,6 +467,10 @@ export type StoredPoste = {
   /** Thème principal de travaux, choisi ou suggéré. */
   theme?: string | null;
   secondary_themes?: string[] | null;
+  /** Mentions complémentaires du poste, telles que lues dans le devis. */
+  mentions?: string[] | null;
+  /** Remises annoncées dans le devis pour ce poste (libellé d'origine et taux). */
+  remises?: Array<{ percent: number | null; label: string }> | null;
 };
 
 export type StoredQuoteLine = Omit<StoredLine, "kind"> & {
@@ -489,7 +514,7 @@ export async function loadQuoteDetail(quoteId: string): Promise<QuoteDetail> {
     db()
       .from("predevis_postes")
       .select(
-        "id, position, title, review_status, subtotal_ht, client_block, sst_cost_ht, theme, secondary_themes",
+        "id, position, title, review_status, subtotal_ht, client_block, sst_cost_ht, theme, secondary_themes, mentions, remises",
       )
       .eq("quote_id", quoteId)
       .order("position"),
