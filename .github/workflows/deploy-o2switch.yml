@@ -51,7 +51,6 @@ jobs:
             open -u '$FTP_USER','$FTP_PASSWORD' ftp://$FTP_HOST:21;
             mkdir -p tmp;
             put restart.txt -o tmp/restart.txt;
-            cd ../pp.delagraineaujardin.com;
             mkdir -p .output;
             mirror -R --verbose --parallel=2 .output/ .output;
             mkdir -p tmp;
