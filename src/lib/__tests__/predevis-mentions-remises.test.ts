@@ -69,3 +69,76 @@ describe("remises", () => {
     expect(total).toEqual({ amountHt: 20, baseHt: 100, percent: 20, partial: true });
   });
 });
+
+import { clientBlock } from "../predevis-client-block";
+import { defaultManualValues } from "../predevis-recap";
+import { posteRemiseInfo } from "../predevis-remise";
+
+describe("texte client et remise", () => {
+  test("la remise figure dans le texte client, avec son libellé et le montant remisé", () => {
+    const text = clientBlock(
+      [
+        {
+          kind: "fourniture",
+          designation: "Gazon alternatif",
+          clientDescription: null,
+          quantity: 310,
+          unit: "godet",
+        },
+      ],
+      { labels: ["Remise de 20% sur le poste végétaux gazon alternatif"], amountHt: 467.48 },
+    );
+    expect(text).toContain(
+      "Remise appliquée :\n- Remise de 20% sur le poste végétaux gazon alternatif",
+    );
+    expect(text).toContain("Montant total remisé : 467,48 € HT");
+  });
+
+  test("sans remise, le texte client est inchangé", () => {
+    expect(clientBlock([])).toBe("");
+  });
+
+  test("infos de remise : libellés conservés, total calculé depuis les lignes de l'import", () => {
+    const g = quote.postes[2];
+    const info = posteRemiseInfo(
+      g.remises,
+      g.rows.map((r) => ({ quantity: r.quantity, pu: r.pu, ht: r.ht })),
+    );
+    expect(info?.labels).toEqual(["Remise de 20% sur le poste végétaux gazon alternatif"]);
+    expect(info?.total?.amountHt).toBe(467.48);
+    expect(posteRemiseInfo([], [])).toBeNull();
+  });
+});
+
+describe("valeurs proposées à l'import", () => {
+  const base = (
+    key: string,
+    designation: string,
+    kind: "fourniture" | "mo",
+    quantity: number,
+    pu: number,
+  ) => ({
+    key,
+    kind,
+    designation,
+    quantity,
+    pu,
+    ht: Math.round(quantity * pu * 100) / 100,
+    ttc: Math.round(quantity * pu * 1.2 * 100) / 100,
+  });
+
+  test("main-d'œuvre : coût à 0 € par défaut, modifiable", () => {
+    const m = defaultManualValues([base("1-1", "Main d'oeuvre", "mo", 1, 600)]);
+    expect(m["1-1"]).toEqual({ cost: 0 });
+  });
+
+  test("« Mise en Bigbag » : 10 € HT par défaut, la quantité est recalculée", () => {
+    const m = defaultManualValues([base("1-2", "Mise en Bigbag", "fourniture", 3, 25)]);
+    expect(m["1-2"]?.pu).toBe(10);
+    expect(m["1-2"]?.ht).toBe(30);
+  });
+
+  test("autres lignes : aucune valeur imposée", () => {
+    expect(defaultManualValues([base("1-3", "Gazon", "fourniture", 2, 4)])).toEqual({});
+  });
+});

@@ -30,7 +30,9 @@ export const CHANGELOG: ChangeEntry[] = [
     details: [
       "Les mentions complémentaires du devis (surface, volume, épaisseur…) sont reprises dans le poste, et non plus ajoutées à la désignation des fournitures.",
       "Le nom du devis et celui de chaque poste sont repris mot pour mot ; un détail en gras n'entre plus dans l'intitulé.",
-      "Les remises sont affichées en évidence dans le devis compilé par postes, avec le libellé d'origine, le taux et le montant total remisé HT.",
+      "Les remises sont affichées en évidence dès le premier écran, dans le devis compilé par postes et dans le texte client, avec le libellé d'origine et le montant total remisé HT.",
+      "Les montants des postes et des lignes sont modifiables dès l'import, sans attendre l'enregistrement.",
+      "Main-d'œuvre : coût à 0 € par défaut, modifiable. « Mise en Bigbag » : 10 € HT par défaut, modifiable.",
     ],
   },
   {

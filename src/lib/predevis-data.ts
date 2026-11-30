@@ -31,7 +31,8 @@ import {
 } from "./predevis-lines";
 import { posteFinance, type PosteFinance } from "./predevis-finance";
 
-import type { QuoteParse } from "./predevis-quote-parse";
+import type { QuoteParse, QuoteRow } from "./predevis-quote-parse";
+import { posteRemiseInfo } from "./predevis-remise";
 import { clientBlock } from "./predevis-client-block";
 import {
   manualLineFields,
@@ -280,6 +281,23 @@ export async function saveQuoteDraft(args: {
   }
 }
 
+/** Remise à écrire dans le texte client : montants saisis à l'import prioritaires sur ceux du PDF. */
+function remiseClientOf(
+  poste: QuoteParse["postes"][number],
+  rows: Array<{ key: string; row: QuoteRow }>,
+  manual: ManualValues,
+): { labels: string[]; amountHt: number } | null {
+  const info = posteRemiseInfo(
+    poste.remises,
+    rows.map(({ key, row }) => ({
+      quantity: manual[key]?.quantity ?? row.quantity,
+      pu: manual[key]?.pu ?? row.pu,
+      ht: manual[key]?.ht ?? row.ht,
+    })),
+  );
+  return info?.total ? { labels: info.labels, amountHt: info.total.amountHt } : null;
+}
+
 async function writePostesAndLines(
   quoteId: string,
   parse: QuoteParse,
@@ -330,6 +348,7 @@ async function writePostesAndLines(
             quantity: manual[key]?.quantity ?? row.quantity,
             unit: match.productId ? (unitById.get(match.productId) ?? null) : null,
           })),
+          remiseClientOf(poste, rows, manual),
         ),
       })
       .select("id")

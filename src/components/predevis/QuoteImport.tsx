@@ -16,6 +16,7 @@ import { matchQuoteRow, type MatchResult } from "@/lib/predevis-match";
 import { uniqueSupplierPurchase } from "@/lib/predevis-lines";
 import {
   cascadeAmounts,
+  defaultManualValues,
   missingFields,
   posteClientText,
   posteRecap,
@@ -44,6 +45,8 @@ import { AmountStepper } from "@/components/predevis/AmountStepper";
 import { FilePicker } from "@/components/FilePicker";
 import { PosteTitleEdit } from "@/components/predevis/PosteTitleEdit";
 import { eur } from "@/components/predevis/predevis-format";
+import { RemisesEnEvidence, type RemiseItem } from "@/components/predevis/RemisesEnEvidence";
+import { posteRemiseInfo, type PosteRemiseInfo } from "@/lib/predevis-remise";
 
 const FIELD_LABEL: Record<keyof ManualFields, string> = {
   quantity: "Quantité",
@@ -90,7 +93,21 @@ export function QuoteImport({ onSaved }: { onSaved: (quoteId: string) => void })
       const parsed = parseQuote(words);
       setCtx(await loadMatchContext());
       setChoices({});
-      setManual({});
+      setManual(
+        defaultManualValues(
+          parsed.postes.flatMap((p) =>
+            p.rows.map((r) => ({
+              key: quoteRowKey(p.index, r.position),
+              kind: r.kind,
+              designation: r.designation,
+              quantity: r.quantity,
+              pu: r.pu,
+              ht: r.ht,
+              ttc: r.ttc,
+            })),
+          ),
+        ),
+      );
       setSubDrafts({});
       setTitle(parsed.title ?? "");
       setTotalDraft(numText(parsed.totalHtDeclared));
@@ -312,6 +329,27 @@ export function QuoteImport({ onSaved }: { onSaved: (quoteId: string) => void })
     ]),
   );
   const finsChantier = (quote?.postes ?? []).map((p) => finsByPoste.get(p.index)!);
+  /** Remises par poste, avec les quantités et prix saisis à l'import (même calcul que l'enregistrement). */
+  const remisesByPoste = new Map<number, PosteRemiseInfo | null>(
+    (quote?.postes ?? []).map((p) => [
+      p.index,
+      posteRemiseInfo(
+        p.remises,
+        p.rows.map((r) => {
+          const cur = manual[quoteRowKey(p.index, r.position)] ?? {};
+          return {
+            quantity: cur.quantity ?? r.quantity,
+            pu: cur.pu ?? r.pu,
+            ht: cur.ht ?? r.ht,
+          };
+        }),
+      ),
+    ]),
+  );
+  const remiseItems: RemiseItem[] = (quote?.postes ?? []).flatMap((p) => {
+    const info = remisesByPoste.get(p.index);
+    return info ? [{ poste: p.index, title: p.title ?? "sans titre (à nommer)", info }] : [];
+  });
   // Éléments bloquants : tout ce qui manque pour calculer la rentabilité, avec son champ de saisie.
   const blockers = (quote?.postes ?? []).flatMap((p) => {
     const recapRows = rowsByPoste.get(p.index) ?? [];
@@ -445,7 +483,10 @@ export function QuoteImport({ onSaved }: { onSaved: (quoteId: string) => void })
               </SideCard>
               <SideCard title="Texte client">
                 <p className="whitespace-pre-wrap text-muted-foreground">
-                  {posteClientText(rowsByPoste.get(openPoste.index) ?? []) || "—"}
+                  {posteClientText(
+                    rowsByPoste.get(openPoste.index) ?? [],
+                    remisesByPoste.get(openPoste.index) ?? null,
+                  ) || "—"}
                 </p>
               </SideCard>
             </>
@@ -484,6 +525,8 @@ export function QuoteImport({ onSaved }: { onSaved: (quoteId: string) => void })
               {quote.devisNumber ? ` · devis n° ${quote.devisNumber}` : ""}
             </p>
           </section>
+
+          <RemisesEnEvidence items={remiseItems} />
 
           {blockingCount > 0 && (
             <section className="space-y-3 rounded-xl border border-destructive/50 bg-card p-5">
@@ -534,164 +577,181 @@ export function QuoteImport({ onSaved }: { onSaved: (quoteId: string) => void })
             </section>
           )}
 
-          {/* Étape 2 : rentabilité, verrouillée tant que des blocages restent */}
-          {blockingCount === 0 ? (
-            <>
-              <section className="space-y-2 rounded-xl border bg-card p-5">
-                <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-                  Postes du devis
-                </p>
-                <div className="divide-y">
-                  {quote.postes.map((p) => {
-                    const recap = rowsByPoste.get(p.index) ?? [];
-                    const detected = detectThemes(
-                      p.title ?? "",
-                      recap.map((r) => r.designation),
-                    ).main;
-                    return (
-                      <PosteRow
-                        key={p.index}
-                        index={p.index}
-                        title={p.title ?? "sans titre (à nommer)"}
-                        theme={detected}
-                        fin={finsByPoste.get(p.index)!}
-                        open={p.index === currentIndex}
-                        onOpen={() => setOpenIndex(p.index)}
-                        flag={finsByPoste.get(p.index)!.complete ? null : "à compléter"}
-                      />
-                    );
-                  })}
-                </div>
-              </section>
-
-              {(() => {
-                const p = openPoste;
-                const recapRows = rowsByPoste.get(p.index) ?? [];
-                const fin = finsByPoste.get(p.index)!;
-                const sstValue = sstFor(p.index);
-                const rows: ViewRow[] = p.rows.map((r) => {
-                  const key = quoteRowKey(p.index, r.position);
-                  const base = { quantity: r.quantity, pu: r.pu, ht: r.ht, ttc: r.ttc };
-                  const cur = manual[key] ?? {};
-                  const shown = {
-                    quantity: cur.quantity ?? r.quantity,
-                    pu: cur.pu ?? r.pu,
-                    ht: cur.ht ?? r.ht,
-                    ttc: cur.ttc ?? r.ttc,
-                  };
-                  const amountCell = (f: "quantity" | "pu" | "ht" | "ttc") => (
-                    <AmountStepper
-                      label={`${FIELD_LABEL[f]}, ${r.designation}`}
-                      step={f === "quantity" ? 1 : 0.01}
-                      width={f === "quantity" ? "w-32" : "w-40"}
-                      value={shown[f]}
-                      onChange={(v) => editAmount(key, base, f, v)}
+          {/* Postes et lignes : modifiables dès l'import ; la rentabilité globale attend la levée des blocages */}
+          <>
+            <section className="space-y-2 rounded-xl border bg-card p-5">
+              <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                Postes du devis
+              </p>
+              <div className="divide-y">
+                {quote.postes.map((p) => {
+                  const recap = rowsByPoste.get(p.index) ?? [];
+                  const detected = detectThemes(
+                    p.title ?? "",
+                    recap.map((r) => r.designation),
+                  ).main;
+                  return (
+                    <PosteRow
+                      key={p.index}
+                      index={p.index}
+                      title={p.title ?? "sans titre (à nommer)"}
+                      theme={detected}
+                      fin={finsByPoste.get(p.index)!}
+                      open={p.index === currentIndex}
+                      onOpen={() => setOpenIndex(p.index)}
+                      flag={finsByPoste.get(p.index)!.complete ? null : "à compléter"}
                     />
                   );
-                  return {
-                    key: String(r.position),
-                    ref: r.ref,
-                    designation: r.designation,
-                    kind: r.kind,
-                    continued: r.continued,
-                    quantity: shown.quantity,
-                    pu: shown.pu,
-                    ht: shown.ht,
-                    ttc: shown.ttc,
-                    pau: renderPau(p.index, r.position, r.ref, r.designation, r.kind),
-                    rattachement: renderMatch(p.index, r.position, r.ref, r.designation, r.kind),
-                    editable: {
-                      quantity: amountCell("quantity"),
-                      pu: amountCell("pu"),
-                      ht: amountCell("ht"),
-                      ttc: amountCell("ttc"),
-                    },
-                  };
-                });
-                return (
-                  <PosteSection
-                    key={p.index}
-                    index={p.index}
-                    title={
-                      <PosteTitleEdit
-                        value={p.title}
-                        onSave={(title) =>
-                          setQuote((q) =>
-                            q
-                              ? {
-                                  ...q,
-                                  postes: q.postes.map((x) =>
-                                    x.index === p.index ? { ...x, title } : x,
-                                  ),
-                                }
-                              : q,
-                          )
+                })}
+              </div>
+            </section>
+
+            {(() => {
+              const p = openPoste;
+              const recapRows = rowsByPoste.get(p.index) ?? [];
+              const fin = finsByPoste.get(p.index)!;
+              const sstValue = sstFor(p.index);
+              const rows: ViewRow[] = p.rows.map((r) => {
+                const key = quoteRowKey(p.index, r.position);
+                const isMo = r.kind === "mo";
+                const base = { quantity: r.quantity, pu: r.pu, ht: r.ht, ttc: r.ttc };
+                const cur = manual[key] ?? {};
+                const shown = {
+                  quantity: cur.quantity ?? r.quantity,
+                  pu: cur.pu ?? r.pu,
+                  ht: cur.ht ?? r.ht,
+                  ttc: cur.ttc ?? r.ttc,
+                };
+                const amountCell = (f: "quantity" | "pu" | "ht" | "ttc") => (
+                  <AmountStepper
+                    label={`${FIELD_LABEL[f]}, ${r.designation}`}
+                    step={f === "quantity" ? 1 : 0.01}
+                    width={f === "quantity" ? "w-32" : "w-40"}
+                    value={shown[f]}
+                    onChange={(v) => editAmount(key, base, f, v)}
+                  />
+                );
+                return {
+                  key: String(r.position),
+                  ref: r.ref,
+                  designation: r.designation,
+                  kind: r.kind,
+                  continued: r.continued,
+                  quantity: shown.quantity,
+                  pu: shown.pu,
+                  ht: shown.ht,
+                  ttc: shown.ttc,
+                  pau: isMo ? (
+                    <span className="inline-flex items-center gap-2">
+                      <span className="text-xs text-muted-foreground">Coût MO</span>
+                      <AmountStepper
+                        label={`Coût main-d'œuvre, ${r.designation}`}
+                        step={0.01}
+                        width="w-32"
+                        value={manual[key]?.cost ?? 0}
+                        onChange={(v) =>
+                          setManual((cur) => ({
+                            ...cur,
+                            [key]: { ...(cur[key] ?? {}), cost: v ?? 0 },
+                          }))
                         }
                       />
-                    }
-                    meta={
-                      <span className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
-                        {p.rows.length} lignes · Sous-total
-                        <AmountStepper
-                          label={`Sous-total poste ${p.index}`}
-                          step={0.01}
-                          width="w-44"
-                          value={
-                            parseAmountDraft(subDrafts[p.index] ?? numText(p.subtotalHt)) ??
-                            undefined
-                          }
-                          onChange={(v) =>
-                            setSubDrafts((d) => ({ ...d, [p.index]: v == null ? "" : String(v) }))
-                          }
-                        />
-                        · TTC {eur(p.sumTtc)}
-                      </span>
-                    }
-                    rows={rows}
-                    fin={fin}
-                    sst={{
-                      value: sstValue,
-                      editor: (
-                        <AmountStepper
-                          label={`Coût SST poste ${p.index}`}
-                          step={0.01}
-                          width="w-40"
-                          value={sstValue ?? undefined}
-                          onChange={(v) =>
-                            setSstDrafts((d) => ({ ...d, [p.index]: v == null ? "" : String(v) }))
-                          }
-                        />
-                      ),
-                    }}
-                    clientText={posteClientText(recapRows)}
-                  >
-                    {fin.issues.length > 0 && (
-                      <div className="space-y-1 text-sm text-muted-foreground">
-                        {fin.issues.map((i) => (
-                          <p key={i}>{i}</p>
-                        ))}
-                      </div>
-                    )}
-                  </PosteSection>
-                );
-              })()}
+                    </span>
+                  ) : (
+                    renderPau(p.index, r.position, r.ref, r.designation, r.kind)
+                  ),
+                  rattachement: renderMatch(p.index, r.position, r.ref, r.designation, r.kind),
+                  editable: {
+                    quantity: amountCell("quantity"),
+                    pu: amountCell("pu"),
+                    ht: amountCell("ht"),
+                    ttc: amountCell("ttc"),
+                  },
+                };
+              });
+              return (
+                <PosteSection
+                  key={p.index}
+                  index={p.index}
+                  title={
+                    <PosteTitleEdit
+                      value={p.title}
+                      onSave={(title) =>
+                        setQuote((q) =>
+                          q
+                            ? {
+                                ...q,
+                                postes: q.postes.map((x) =>
+                                  x.index === p.index ? { ...x, title } : x,
+                                ),
+                              }
+                            : q,
+                        )
+                      }
+                    />
+                  }
+                  meta={
+                    <span className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
+                      {p.rows.length} lignes · Sous-total
+                      <AmountStepper
+                        label={`Sous-total poste ${p.index}`}
+                        step={0.01}
+                        width="w-44"
+                        value={
+                          parseAmountDraft(subDrafts[p.index] ?? numText(p.subtotalHt)) ?? undefined
+                        }
+                        onChange={(v) =>
+                          setSubDrafts((d) => ({ ...d, [p.index]: v == null ? "" : String(v) }))
+                        }
+                      />
+                      · TTC {eur(p.sumTtc)}
+                    </span>
+                  }
+                  rows={rows}
+                  fin={fin}
+                  sst={{
+                    value: sstValue,
+                    editor: (
+                      <AmountStepper
+                        label={`Coût SST poste ${p.index}`}
+                        step={0.01}
+                        width="w-40"
+                        value={sstValue ?? undefined}
+                        onChange={(v) =>
+                          setSstDrafts((d) => ({ ...d, [p.index]: v == null ? "" : String(v) }))
+                        }
+                      />
+                    ),
+                  }}
+                  clientText={posteClientText(recapRows, remisesByPoste.get(p.index) ?? null)}
+                >
+                  {fin.issues.length > 0 && (
+                    <div className="space-y-1 text-sm text-muted-foreground">
+                      {fin.issues.map((i) => (
+                        <p key={i}>{i}</p>
+                      ))}
+                    </div>
+                  )}
+                </PosteSection>
+              );
+            })()}
 
-              {finsChantier.length > 0 && (
-                <ChantierRecap
-                  f={chantierFinance(finsChantier)}
-                  postesSousSeuil={postesSousSeuil}
-                  postes={quote.postes.map((p) => ({
-                    label: `${p.index}. ${p.title ?? "sans titre (à nommer)"}`,
-                    fin: finsByPoste.get(p.index)!,
-                  }))}
-                />
-              )}
-            </>
-          ) : (
-            <section className="rounded-xl border border-dashed bg-card p-6 text-sm text-muted-foreground">
-              La rentabilité s'affiche dès que les éléments ci-dessus sont levés.
-            </section>
-          )}
+            {blockingCount > 0 && (
+              <section className="rounded-xl border border-dashed bg-card p-6 text-sm text-muted-foreground">
+                La rentabilité globale s'affiche dès que les éléments ci-dessus sont levés.
+              </section>
+            )}
+            {blockingCount === 0 && finsChantier.length > 0 && (
+              <ChantierRecap
+                f={chantierFinance(finsChantier)}
+                postesSousSeuil={postesSousSeuil}
+                postes={quote.postes.map((p) => ({
+                  label: `${p.index}. ${p.title ?? "sans titre (à nommer)"}`,
+                  fin: finsByPoste.get(p.index)!,
+                }))}
+              />
+            )}
+          </>
 
           {quote.orphanText.length > 0 && (
             <section className="rounded-xl border bg-card p-6">

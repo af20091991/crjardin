@@ -4,6 +4,7 @@
 import { lineFinance, uniqueSupplierPurchase, type StoredLine } from "./predevis-lines";
 import { posteFinance, type PosteFinance } from "./predevis-finance";
 import { clientBlock } from "./predevis-client-block";
+import type { PosteRemiseInfo } from "./predevis-remise";
 
 /** Valeurs saisies à la main, par ligne (clé = quoteRowKey). Absentes = non saisies. */
 export type ManualFields = {
@@ -207,8 +208,8 @@ export function pauCompletionFields(currentMultiplier: number | null | undefined
   return { unit_multiplier: currentMultiplier ?? 1, unit_status: "ok" };
 }
 
-/** Texte client d'un poste : une ligne par article, sans prix ni marge. */
-export function posteClientText(rows: RecapRow[]): string {
+/** Texte client d'un poste : une ligne par article, sans prix ni marge ; la remise s'y ajoute. */
+export function posteClientText(rows: RecapRow[], remise: PosteRemiseInfo | null = null): string {
   return clientBlock(
     rows.map((r) => ({
       kind: r.kind,
@@ -217,5 +218,39 @@ export function posteClientText(rows: RecapRow[]): string {
       quantity: r.quantity,
       unit: r.unit,
     })),
+    remise?.total ? { labels: remise.labels, amountHt: remise.total.amountHt } : null,
   );
+}
+
+/** Valeurs proposées à l'import, modifiables : main-d'œuvre à 0 €, article « Mise en Bigbag » à 10 € HT. */
+const BIGBAG_RE = /mise en big\s*-?\s*bag/i;
+export const BIGBAG_UNIT_PRICE_HT = 10;
+
+export function defaultManualValues(
+  rows: Array<{
+    key: string;
+    kind: "fourniture" | "mo";
+    designation: string;
+    quantity: number | null;
+    pu: number | null;
+    ht: number | null;
+    ttc: number | null;
+  }>,
+): ManualValues {
+  const out: ManualValues = {};
+  for (const r of rows) {
+    if (r.kind === "mo") out[r.key] = { cost: 0 };
+    if (BIGBAG_RE.test(r.designation)) {
+      out[r.key] = {
+        ...(out[r.key] ?? {}),
+        ...cascadeAmounts(
+          { quantity: r.quantity, pu: r.pu, ht: r.ht, ttc: r.ttc },
+          {},
+          "pu",
+          BIGBAG_UNIT_PRICE_HT,
+        ),
+      };
+    }
+  }
+  return out;
 }

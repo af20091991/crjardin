@@ -53,3 +53,20 @@ export function posteRemiseTotal(rows: RemiseRow[]): PosteRemiseTotal | null {
 export function remiseMatchesPercent(announced: number | null, total: PosteRemiseTotal): boolean {
   return announced != null && Math.abs(announced - total.percent) <= 0.1;
 }
+
+/** Remises d'un poste pour l'écran et le texte client : libellés d'origine et montant calculé. */
+export type PosteRemiseInfo = {
+  labels: string[];
+  total: PosteRemiseTotal | null;
+};
+
+/** Null s'il n'y a ni libellé de remise ni montant calculable. */
+export function posteRemiseInfo(
+  remises: Array<{ label: string }>,
+  rows: RemiseRow[],
+): PosteRemiseInfo | null {
+  const labels = remises.map((r) => r.label);
+  const total = posteRemiseTotal(rows);
+  if (labels.length === 0 && total == null) return null;
+  return { labels, total };
+}
