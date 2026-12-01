@@ -204,7 +204,7 @@ export async function listInterventionsByClient(clientId: string): Promise<Inter
     .eq("client_id", clientId)
     .order("intervention_date", { ascending: false });
   if (error) throw error;
-  return data as Intervention[];
+  return data as unknown as Intervention[];
 }
 
 export async function listAllInterventions(): Promise<Intervention[]> {
@@ -213,13 +213,13 @@ export async function listAllInterventions(): Promise<Intervention[]> {
     .select("*")
     .order("intervention_date", { ascending: false });
   if (error) throw error;
-  return data as Intervention[];
+  return data as unknown as Intervention[];
 }
 
 export async function getIntervention(id: string): Promise<Intervention> {
   const { data, error } = await supabase.from("interventions").select("*").eq("id", id).single();
   if (error) throw error;
-  return data as Intervention;
+  return data as unknown as Intervention;
 }
 
 export async function createIntervention(input: {
@@ -269,7 +269,7 @@ export async function createIntervention(input: {
     .select()
     .single();
   if (error) throw error;
-  const intervention = data as Intervention;
+  const intervention = data as unknown as Intervention;
 
   if (input.tasks && input.tasks.length > 0) {
     const rows = input.tasks.map((label, i) => ({
@@ -313,7 +313,7 @@ export async function updateIntervention(
     .select()
     .single();
   if (error) throw error;
-  return data as Intervention;
+  return data as unknown as Intervention;
 }
 
 /**

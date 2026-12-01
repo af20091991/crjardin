@@ -789,12 +789,26 @@ export const getSharedPremium = createServerFn({ method: "GET" })
       (b.date ?? "").localeCompare(a.date ?? ""),
     );
 
-    const { data: introRow } = await supabaseAdmin
+    type UntypedAdmin = {
+      from: (table: string) => {
+        select: (cols: string) => {
+          eq: (col: string, val: string) => {
+            maybeSingle: () => Promise<{ data: Record<string, string | null> | null }>;
+            order: (
+              col: string,
+              opts: { ascending: boolean },
+            ) => Promise<{ data: SharedClientNote[] | null }>;
+          };
+        };
+      };
+    };
+    const untypedAdmin = supabaseAdmin as unknown as UntypedAdmin;
+    const { data: introRow } = await untypedAdmin
       .from("client_premium")
       .select("garden_intro, garden_intro_signed_by, garden_intro_signed_at")
       .eq("client_id", client.id)
       .maybeSingle();
-    const { data: noteRows } = await supabaseAdmin
+    const { data: noteRows } = await untypedAdmin
       .from("client_premium_notes")
       .select("id, body, signed_by, created_at")
       .eq("client_id", client.id)
@@ -806,7 +820,7 @@ export const getSharedPremium = createServerFn({ method: "GET" })
       garden_intro: introRow?.garden_intro ?? null,
       garden_intro_signed_by: introRow?.garden_intro_signed_by ?? null,
       garden_intro_signed_at: introRow?.garden_intro_signed_at ?? null,
-      client_notes: (noteRows ?? []) as SharedClientNote[],
+      client_notes: noteRows ?? [],
       garden_state: latestGardenReport?.garden_state ?? raw.garden_state,
       garden_objectives: raw.garden_objectives,
       garden_specificities: raw.garden_specificities,
@@ -1432,7 +1446,15 @@ export const setSharedGardenIntro = createServerFn({ method: "POST" })
     assertNotApercu();
     const { supabaseAdmin, client } = await requireEnabledPremiumClient(data.token);
     const signedAt = new Date().toISOString();
-    const { error } = await supabaseAdmin
+    const { error } = await (
+      supabaseAdmin as unknown as {
+        from: (table: string) => {
+          update: (row: Record<string, string>) => {
+            eq: (col: string, val: string) => Promise<{ error: { message: string } | null }>;
+          };
+        };
+      }
+    )
       .from("client_premium")
       .update({
         garden_intro: data.text,
@@ -1472,7 +1494,17 @@ export const addSharedClientNote = createServerFn({ method: "POST" })
   .handler(async ({ data }): Promise<SharedClientNote> => {
     assertNotApercu();
     const { supabaseAdmin, client } = await requireEnabledPremiumClient(data.token);
-    const { data: note, error } = await supabaseAdmin
+    const { data: note, error } = await (
+      supabaseAdmin as unknown as {
+        from: (table: string) => {
+          insert: (row: Record<string, string>) => {
+            select: (cols: string) => {
+              single: () => Promise<{ data: SharedClientNote | null; error: { message: string } | null }>;
+            };
+          };
+        };
+      }
+    )
       .from("client_premium_notes")
       .insert({ client_id: client.id, body: data.body, signed_by: data.signedBy })
       .select("id, body, signed_by, created_at")
@@ -1487,5 +1519,5 @@ export const addSharedClientNote = createServerFn({ method: "POST" })
       body: `Note signée par ${data.signedBy} : « ${data.body.slice(0, 200)} »`,
       client_id: client.id,
     });
-    return note as SharedClientNote;
+    return note;
   });
