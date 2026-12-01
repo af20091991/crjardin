@@ -21,7 +21,7 @@ jobs:
           FTP_PASSWORD: ${{ secrets.FTP_PASSWORD }}
         run: |
           set +e
-          for f in "pp.delagraineaujardin.com/.htaccess" "pp/.htaccess" "pp.delagraineaujardin.com/pp/.htaccess"; do
+          for f in "pp.delagraineaujardin.com/.htaccess"; do
             echo "===== $f ====="
             lftp -e "
               set ftp:ssl-force true;
@@ -30,10 +30,9 @@ jobs:
               set ftp:passive-mode true;
               set net:timeout 30;
               open -u '$FTP_USER','$FTP_PASSWORD' ftp://$FTP_HOST:21;
-              get \"$f\" -o candidate.htaccess;
-              cls -la pp.delagraineaujardin.com | head -30;
+              cat \"$f\";
               bye" 2>&1 | head -40
-            cat candidate.htaccess 2>/dev/null || echo "(absent ou illisible)"
+            grep -n -E "Passenger|CLOUDLINUX|BEGIN|END|IfModule|RewriteRule|ErrorDocument|Options|Require|Deny|Allow|Redirect" candidate.htaccess | sed -E 's/(SetEnv[A-Za-z_]*[[:space:]]+[^[:space:]]+)[[:space:]].*/\1 <valeur masquée>/' | cut -c1-220; echo "lignes totales: $(wc -l < candidate.htaccess)"; md5sum candidate.htaccess
             rm -f candidate.htaccess
             echo
           done
