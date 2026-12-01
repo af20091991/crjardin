@@ -1,0 +1,41 @@
+name: Diagnostic serveur local (sans déploiement)
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  diag:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: latest
+      - name: Installer les dépendances
+        run: bun install --frozen-lockfile
+      - name: Construire l'application
+        env:
+          VITE_SUPABASE_URL: https://wdygsbmivqxvgkgpbrqc.supabase.co
+          VITE_SUPABASE_PUBLISHABLE_KEY: ${{ secrets.VITE_SUPABASE_PUBLISHABLE_KEY }}
+        run: bun run build
+      - name: Lister la sortie du build
+        run: |
+          echo "== server"; ls -la .output/server | head -20
+          echo "== public"; ls .output/public | head -20
+          echo "== nitro.json"; cat .output/nitro.json 2>/dev/null || echo "absent"
+      - name: Démarrer le serveur et tester les routes
+        env:
+          SUPABASE_URL: https://wdygsbmivqxvgkgpbrqc.supabase.co
+          SUPABASE_PUBLISHABLE_KEY: ${{ secrets.VITE_SUPABASE_PUBLISHABLE_KEY }}
+        run: |
+          cd .output
+          PORT=3000 HOST=127.0.0.1 node server/index.mjs > /tmp/server.log 2>&1 &
+          sleep 8
+          for p in / /auth /pilot/dashboard /assets/; do
+            echo "== GET $p"; curl -s -o /tmp/body -w "HTTP %{http_code}\n" -m 20 "http://127.0.0.1:3000$p"; head -c 300 /tmp/body; echo
+          done
+          echo "== server.log (fin)"; tail -40 /tmp/server.log
