@@ -14,25 +14,29 @@ jobs:
     steps:
       - name: Installer lftp
         run: sudo apt-get update -qq && sudo apt-get install -y -qq lftp
-      - name: Lire les .htaccess candidats (lecture seule)
+      - name: Lire le .htaccess du sous-domaine (lecture seule)
         env:
           FTP_HOST: ${{ secrets.FTP_HOST }}
           FTP_USER: ${{ secrets.FTP_USER }}
           FTP_PASSWORD: ${{ secrets.FTP_PASSWORD }}
         run: |
           set +e
-          for f in "pp.delagraineaujardin.com/.htaccess"; do
-            echo "===== $f ====="
-            lftp -e "
-              set ftp:ssl-force true;
-              set ftp:ssl-protect-data true;
-              set ssl:verify-certificate no;
-              set ftp:passive-mode true;
-              set net:timeout 30;
-              open -u '$FTP_USER','$FTP_PASSWORD' ftp://$FTP_HOST:21;
-              cat \"$f\";
-              bye" 2>&1 | head -40
-            grep -n -E "Passenger|CLOUDLINUX|BEGIN|END|IfModule|RewriteRule|ErrorDocument|Options|Require|Deny|Allow|Redirect" candidate.htaccess | sed -E 's/(SetEnv[A-Za-z_]*[[:space:]]+[^[:space:]]+)[[:space:]].*/\1 <valeur masquée>/' | cut -c1-220; echo "lignes totales: $(wc -l < candidate.htaccess)"; md5sum candidate.htaccess
-            rm -f candidate.htaccess
-            echo
-          done
+          lftp -e "
+            set ftp:ssl-force true;
+            set ftp:ssl-protect-data true;
+            set ssl:verify-certificate no;
+            set ftp:passive-mode true;
+            set net:timeout 30;
+            open -u '$FTP_USER','$FTP_PASSWORD' ftp://$FTP_HOST:21;
+            pwd;
+            cd pp.delagraineaujardin.com;
+            pwd;
+            get .htaccess -o candidate.htaccess;
+            bye" 2>&1 | head -20
+          if [ -s candidate.htaccess ]; then
+            echo "lignes totales: $(wc -l < candidate.htaccess)"
+            md5sum candidate.htaccess
+            grep -n -E "Passenger|CLOUDLINUX|BEGIN|END|IfModule|ErrorDocument|Options|Require|Deny|Allow|Redirect" candidate.htaccess | cut -c1-200
+          else
+            echo "fichier non récupéré"
+          fi
