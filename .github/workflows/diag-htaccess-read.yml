@@ -36,7 +36,7 @@ jobs:
           if [ -s candidate.htaccess ]; then
             echo "lignes totales: $(wc -l < candidate.htaccess)"
             md5sum candidate.htaccess
-            grep -n -E "Rewrite|Passenger|BEGIN|END" candidate.htaccess | grep -v "Redirect 301" | cut -c1-200
+            grep -n -E "index.php|RewriteRule ^(.*)$|RewriteRule .|RewriteCond %{REQUEST_FILENAME}|RewriteCond %{REQUEST_URI} !|BEGIN WordPress|END WordPress|BEGIN LSCACHE|RewriteRule ^(.*)" candidate.htaccess | cut -c1-200 | cut -c1-200
           else
             echo "fichier non récupéré"
           fi
