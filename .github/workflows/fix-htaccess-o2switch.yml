@@ -1,6 +1,10 @@
-name: Correction .htaccess O2switch (manuel)
+name: Correction .htaccess O2switch (sécurisée)
 
 on:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/fix-htaccess-o2switch.yml"
   workflow_dispatch:
 
 permissions:
@@ -13,33 +17,74 @@ jobs:
     steps:
       - name: Installer lftp
         run: sudo apt-get update -qq && sudo apt-get install -y -qq lftp
-      - name: Retirer l'ancien bloc Passenger du .htaccess du sous-domaine
+
+      - name: Identifier le .htaccess du sous-domaine et retirer l'ancien bloc Passenger
         env:
           FTP_HOST: ${{ secrets.FTP_HOST }}
           FTP_USER: ${{ secrets.FTP_USER }}
           FTP_PASSWORD: ${{ secrets.FTP_PASSWORD }}
         run: |
-          set -e
-          lftp -e "
-            set ftp:ssl-force true;
-            set ftp:ssl-protect-data true;
-            set ssl:verify-certificate no;
-            set ftp:passive-mode true;
-            set net:timeout 30;
-            set cmd:fail-exit true;
-            open -u '$FTP_USER','$FTP_PASSWORD' ftp://$FTP_HOST:21;
-            get .htaccess -o original.htaccess;
-            bye"
-          test -s original.htaccess
-          # Supprime seulement le PREMIER bloc CLOUDLINUX (l'ancienne application).
+          set -euo pipefail
+
+          fetch_candidate() {
+            local remote_path="$1"
+            local local_path="$2"
+            lftp -e "
+              set ftp:ssl-force true;
+              set ftp:ssl-protect-data true;
+              set ssl:verify-certificate no;
+              set ftp:passive-mode true;
+              set net:timeout 30;
+              open -u '$FTP_USER','$FTP_PASSWORD' ftp://$FTP_HOST:21;
+              get \"$remote_path\" -o \"$local_path\";
+              bye" >/dev/null 2>&1 || rm -f "$local_path"
+          }
+
+          fetch_candidate ".htaccess" "candidate-root.htaccess"
+          fetch_candidate "../.htaccess" "candidate-parent.htaccess"
+          fetch_candidate "pp/.htaccess" "candidate-app.htaccess"
+
+          matches=()
+          if [ -s candidate-root.htaccess ] &&
+             grep -q 'PassengerAppRoot "/home/foan8002/pp"' candidate-root.htaccess &&
+             grep -q 'pp.delagraineaujardin.com"' candidate-root.htaccess; then
+            matches+=("candidate-root.htaccess|.htaccess")
+          fi
+          if [ -s candidate-parent.htaccess ] &&
+             grep -q 'PassengerAppRoot "/home/foan8002/pp"' candidate-parent.htaccess &&
+             grep -q 'pp.delagraineaujardin.com"' candidate-parent.htaccess; then
+            matches+=("candidate-parent.htaccess|../.htaccess")
+          fi
+          if [ -s candidate-app.htaccess ] &&
+             grep -q 'PassengerAppRoot "/home/foan8002/pp"' candidate-app.htaccess &&
+             grep -q 'pp.delagraineaujardin.com"' candidate-app.htaccess; then
+            matches+=("candidate-app.htaccess|pp/.htaccess")
+          fi
+
+          if [ "${#matches[@]}" -ne 1 ]; then
+            echo "ARRÊT SÉCURISÉ : un seul .htaccess doit contenir à la fois l'ancienne et la bonne configuration Passenger."
+            echo "Nombre de fichiers correspondants : ${#matches[@]}"
+            exit 1
+          fi
+
+          IFS='|' read -r LOCAL_FILE REMOTE_FILE <<< "${matches[0]}"
+          echo "Fichier identifié : $REMOTE_FILE"
+
+          cp "$LOCAL_FILE" original.htaccess
           awk '
-            /CLOUDLINUX PASSENGER CONFIGURATION BEGIN/ && !done { skipping=1 }
+            /CLOUDLINUX PASSENGER CONFIGURATION BEGIN/ && !done { skipping=1; started=1 }
             !skipping { print }
             /CLOUDLINUX PASSENGER CONFIGURATION END/ && skipping { skipping=0; done=1 }
+            END { if (!started || !done) exit 2 }
           ' original.htaccess > cleaned.htaccess
-          echo "--- contenu final ---"; cat cleaned.htaccess
+
           grep -q 'PassengerAppRoot "/home/foan8002/pp"' cleaned.htaccess
           ! grep -q 'pp.delagraineaujardin.com"' cleaned.htaccess
+          [ "$(grep -c 'CLOUDLINUX PASSENGER CONFIGURATION BEGIN' cleaned.htaccess)" -eq 1 ]
+
+          STAMP=$(date -u +%Y%m%dT%H%M%SZ)
+          BACKUP="${REMOTE_FILE}.bak-avant-correction-${STAMP}"
+
           lftp -e "
             set ftp:ssl-force true;
             set ftp:ssl-protect-data true;
@@ -48,7 +93,9 @@ jobs:
             set net:timeout 30;
             set cmd:fail-exit true;
             open -u '$FTP_USER','$FTP_PASSWORD' ftp://$FTP_HOST:21;
-            put original.htaccess -o .htaccess.bak-avant-correction;
-            put cleaned.htaccess -o .htaccess;
+            put original.htaccess -o \"$BACKUP\";
+            put cleaned.htaccess -o \"$REMOTE_FILE\";
             bye"
-          echo "OK : .htaccess corrigé, sauvegarde : .htaccess.bak-avant-correction"
+
+          echo "OK : ancien bloc Passenger retiré."
+          echo "Sauvegarde créée : $BACKUP"
