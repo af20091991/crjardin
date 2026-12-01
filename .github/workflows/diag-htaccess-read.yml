@@ -1,0 +1,38 @@
+name: Diagnostic lecture .htaccess O2switch (lecture seule)
+
+on:
+  push:
+    branches: [diag/htaccess-read]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  read:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Installer lftp
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq lftp
+      - name: Lire les .htaccess candidats (lecture seule)
+        env:
+          FTP_HOST: ${{ secrets.FTP_HOST }}
+          FTP_USER: ${{ secrets.FTP_USER }}
+          FTP_PASSWORD: ${{ secrets.FTP_PASSWORD }}
+        run: |
+          set +e
+          for f in ".htaccess" "../.htaccess" "pp/.htaccess"; do
+            echo "===== $f ====="
+            lftp -e "
+              set ftp:ssl-force true;
+              set ftp:ssl-protect-data true;
+              set ssl:verify-certificate no;
+              set ftp:passive-mode true;
+              set net:timeout 30;
+              open -u '$FTP_USER','$FTP_PASSWORD' ftp://$FTP_HOST:21;
+              get \"$f\" -o candidate.htaccess;
+              bye" 2>&1 | tail -3
+            cat candidate.htaccess 2>/dev/null || echo "(absent ou illisible)"
+            rm -f candidate.htaccess
+            echo
+          done
