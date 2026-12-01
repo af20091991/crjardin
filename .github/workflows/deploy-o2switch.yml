@@ -53,7 +53,7 @@ jobs:
             put restart.txt -o tmp/restart.txt;
             cd pp.delagraineaujardin.com;
             mkdir -p .output;
-            mirror -R --verbose --parallel=2 .output/ .output;
+            mirror -R --verbose --parallel=2 .output/ .;
             mkdir -p tmp;
             put restart.txt -o tmp/restart.txt;
             bye"
