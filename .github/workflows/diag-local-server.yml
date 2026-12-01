@@ -1,6 +1,8 @@
 name: Diagnostic serveur local (sans déploiement)
 
 on:
+  push:
+    branches: [diag/local-server]
   workflow_dispatch:
 
 permissions:
