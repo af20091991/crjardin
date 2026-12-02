@@ -22,11 +22,35 @@ jobs:
       - name: Installer les dépendances
         run: bun install --frozen-lockfile
 
-      - name: Construire l'application
+      - name: Vérifier et construire avec la configuration Supabase de production
         env:
+          # La clé anon legacy est une clé publique client, récupérée du projet de production.
+          # Ne pas la remplacer par un secret sb_publishable_ non validé.
+          SUPABASE_PROJECT_ID: wdygsbmivqxvgkgpbrqc
+          VITE_SUPABASE_PROJECT_ID: wdygsbmivqxvgkgpbrqc
+          SUPABASE_URL: https://wdygsbmivqxvgkgpbrqc.supabase.co
           VITE_SUPABASE_URL: https://wdygsbmivqxvgkgpbrqc.supabase.co
-          VITE_SUPABASE_PUBLISHABLE_KEY: ${{ secrets.VITE_SUPABASE_PUBLISHABLE_KEY }}
-        run: bun run build
+          SUPABASE_PUBLISHABLE_KEY: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6IndkeWdzYm1pdnF4dmdrZ3BicnFjIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODc3NTA1ODYsImV4cCI6MjEwMzMyNjU4Nn0.wjeh9V-sn8SLgppSz-J-gkGJRQ47-qcUkBQS8UFK_O0
+          VITE_SUPABASE_PUBLISHABLE_KEY: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6IndkeWdzYm1pdnF4dmdrZ3BicnFjIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODc3NTA1ODYsImV4cCI6MjEwMzMyNjU4Nn0.wjeh9V-sn8SLgppSz-J-gkGJRQ47-qcUkBQS8UFK_O0
+        run: |
+          node --input-type=module <<'NODE'
+          const expected = "wdygsbmivqxvgkgpbrqc";
+          const url = new URL(process.env.VITE_SUPABASE_URL);
+          const parts = process.env.VITE_SUPABASE_PUBLISHABLE_KEY.split(".");
+          if (url.hostname !== `${expected}.supabase.co` || parts.length !== 3) {
+            throw new Error("URL ou clé Supabase de production invalide.");
+          }
+          const claims = JSON.parse(Buffer.from(parts[1], "base64url").toString("utf8"));
+          if (claims.ref !== expected || claims.role !== "anon") {
+            throw new Error("La clé publique ne correspond pas au projet Supabase attendu.");
+          }
+          if (process.env.SUPABASE_URL !== process.env.VITE_SUPABASE_URL ||
+              process.env.SUPABASE_PUBLISHABLE_KEY !== process.env.VITE_SUPABASE_PUBLISHABLE_KEY) {
+            throw new Error("Les variables Supabase serveur et navigateur divergent.");
+          }
+          console.log(`Configuration Supabase cohérente : ${expected} (clé anon publique).`);
+          NODE
+          bun run build
 
       - name: Installer lftp
         run: sudo apt-get update -qq && sudo apt-get install -y -qq lftp
