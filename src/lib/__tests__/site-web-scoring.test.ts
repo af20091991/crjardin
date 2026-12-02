@@ -1,5 +1,11 @@
 import { describe, expect, it } from "bun:test";
-import { computeGeoScore, computeSeoScore, OWN_SITE_LEVERS } from "@/lib/site-web-scoring";
+import {
+  computeGeoScore,
+  computeGlobalScore,
+  computeSeoScore,
+  isOwnDomain,
+  OWN_SITE_LEVERS,
+} from "@/lib/site-web-scoring";
 import type { CompetitorDetails } from "@/lib/site-web-competitor-types";
 
 const base = {
@@ -89,5 +95,25 @@ describe("OWN_SITE_LEVERS", () => {
     const ids = OWN_SITE_LEVERS.map((l) => l.id);
     expect(new Set(ids).size).toBe(ids.length);
     expect(OWN_SITE_LEVERS.length).toBeGreaterThan(0);
+  });
+});
+
+describe("computeGlobalScore", () => {
+  it("moyenne SEO et GEO", () => {
+    const seo = computeSeoScore({ ...base, details: perfect });
+    const geo = computeGeoScore({ ...base, details: perfect });
+    const g = computeGlobalScore(seo, geo);
+    expect(g.total).toBe(Math.round(((seo.total ?? 0) + (geo.total ?? 0)) / 2));
+  });
+
+  it("reste null si un score est indisponible", () => {
+    const seo = computeSeoScore({ ...base, details: null });
+    const geo = computeGeoScore({ ...base, details: null });
+    expect(computeGlobalScore(seo, geo).total).toBeNull();
+  });
+
+  it("reconnaît le domaine de De la graine au jardin", () => {
+    expect(isOwnDomain("https://www.delagraineaujardin.com/")).toBe(true);
+    expect(isOwnDomain("vert-parc.com")).toBe(false);
   });
 });
