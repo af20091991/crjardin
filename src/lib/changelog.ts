@@ -23,6 +23,17 @@ export const THEME_LABELS: ChangeTheme[] = [
 // Historique des évolutions de l'application — du plus récent au plus ancien.
 export const CHANGELOG: ChangeEntry[] = [
   {
+    date: "2026-12-02",
+    version: "2.8.21",
+    theme: "Général",
+    title: "Concurrence : scores SEO et GEO détaillés, axes d'amélioration",
+    details: [
+      "Chaque concurrent reçoit un score SEO et un score GEO sur 100, séparés, calculés sur des données publiques mesurées.",
+      "Le détail dépliable montre chaque critère, sa valeur, les points obtenus et les critères non mesurés.",
+      "Une rubrique dédiée liste les axes d'amélioration de De la graine au jardin, classés par impact local.",
+    ],
+  },
+  {
     date: "2026-11-30",
     version: "2.8.20",
     theme: "Général",
