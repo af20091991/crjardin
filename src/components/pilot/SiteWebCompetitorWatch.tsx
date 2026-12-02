@@ -16,11 +16,18 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { SiteWebCompetitorDetails } from "@/components/pilot/SiteWebCompetitorDetails";
 import {
+  computeGeoScore,
+  computeSeoScore,
+  OWN_SITE_LEVERS,
+  type ScoreResult,
+} from "@/lib/site-web-scoring";
+import {
   addCompetitor,
   checkCompetitor,
   listCompetitors,
   removeCompetitor,
   type Competitor,
+  type CompetitorCheck,
 } from "@/lib/site-web-competitors.functions";
 
 export function SiteWebCompetitorWatch() {
@@ -32,6 +39,7 @@ export function SiteWebCompetitorWatch() {
   const [adding, setAdding] = useState(false);
   const [checkingId, setCheckingId] = useState<string | null>(null);
   const [openId, setOpenId] = useState<string | null>(null);
+  const [openScoreId, setOpenScoreId] = useState<string | null>(null);
 
   const messageOf = (err: unknown, fallback: string) =>
     err instanceof Error && err.message ? err.message : fallback;
@@ -114,6 +122,8 @@ export function SiteWebCompetitorWatch() {
 
       {error && <p className="text-sm text-destructive">{error}</p>}
 
+      <OwnSiteLeversPanel />
+
       {loading ? (
         <LoadingState label="Chargement…" />
       ) : competitors.length === 0 ? (
@@ -189,6 +199,11 @@ export function SiteWebCompetitorWatch() {
                       </Badge>
                     )}
                   </div>
+                  <CompetitorScoreSummary
+                    check={c.lastCheck}
+                    open={openScoreId === c.id}
+                    onToggle={() => setOpenScoreId(openScoreId === c.id ? null : c.id)}
+                  />
                   <div className="mt-2 flex items-center justify-between gap-2">
                     <div className="flex flex-wrap items-center gap-2">
                       <p className="text-xs text-muted-foreground">
@@ -271,5 +286,127 @@ function ScoreBadge({
         </span>
       )}
     </Badge>
+  );
+}
+
+function OwnSiteLeversPanel() {
+  const [open, setOpen] = useState(true);
+  return (
+    <div className="rounded-lg border border-primary/30 bg-primary/5 p-3">
+      <div className="flex items-center justify-between gap-2">
+        <div>
+          <p className="text-sm font-semibold">De la graine au jardin : axes d'amélioration</p>
+          <p className="text-xs text-muted-foreground">
+            {OWN_SITE_LEVERS.length} axes classés par impact sur la visibilité locale
+          </p>
+        </div>
+        <Button
+          size="sm"
+          variant="ghost"
+          className="h-7 px-2 text-xs"
+          onClick={() => setOpen(!open)}
+        >
+          {open ? "Replier" : "Déplier"}
+          {open ? <ChevronUp className="ml-1 h-3 w-3" /> : <ChevronDown className="ml-1 h-3 w-3" />}
+        </Button>
+      </div>
+      {open && (
+        <ol className="mt-3 space-y-3">
+          {OWN_SITE_LEVERS.map((lever, index) => (
+            <li key={lever.id} className="text-xs">
+              <p className="font-medium">
+                {index + 1}. {lever.title}{" "}
+                <span className="font-normal text-muted-foreground">
+                  · {lever.axis} · priorité {lever.priority}
+                </span>
+              </p>
+              <p className="mt-0.5 text-muted-foreground">Constat : {lever.gap}</p>
+              <p className="mt-0.5">Action : {lever.action}</p>
+            </li>
+          ))}
+        </ol>
+      )}
+    </div>
+  );
+}
+
+function CompetitorScoreSummary({
+  check,
+  open,
+  onToggle,
+}: {
+  check: CompetitorCheck;
+  open: boolean;
+  onToggle: () => void;
+}) {
+  const input = {
+    performance_score: check.performance_score,
+    accessibility_score: check.accessibility_score,
+    ssl_ok: check.ssl_ok,
+    response_time_ms: check.response_time_ms,
+    details: check.details,
+  };
+  const seo = computeSeoScore(input);
+  const geo = computeGeoScore(input);
+  return (
+    <div className="mt-2 space-y-2">
+      <div className="flex flex-wrap items-center gap-2 text-xs">
+        <ScoreTile label="Score SEO" result={seo} />
+        <ScoreTile label="Score GEO" result={geo} />
+        <Button size="sm" variant="ghost" className="h-7 px-2 text-xs" onClick={onToggle}>
+          {open ? "Masquer les critères" : "Détail des critères"}
+          {open ? <ChevronUp className="ml-1 h-3 w-3" /> : <ChevronDown className="ml-1 h-3 w-3" />}
+        </Button>
+      </div>
+      {open && (
+        <div className="grid gap-3 sm:grid-cols-2">
+          <CriteriaList title="SEO" result={seo} />
+          <CriteriaList title="GEO" result={geo} />
+        </div>
+      )}
+    </div>
+  );
+}
+
+function ScoreTile({ label, result }: { label: string; result: ScoreResult }) {
+  const tone =
+    result.total == null
+      ? "text-muted-foreground"
+      : result.total >= 75
+        ? "text-primary"
+        : result.total >= 50
+          ? "text-pp-mid"
+          : "text-destructive";
+  return (
+    <Badge variant="outline" className="font-normal">
+      {label} <span className={`ml-1 font-semibold ${tone}`}>{result.total ?? "—"}</span>
+      <span className="ml-0.5 text-muted-foreground">/100</span>
+      <span className="ml-1 text-muted-foreground" title="Part des critères mesurés">
+        ({result.coverage}% mesuré)
+      </span>
+    </Badge>
+  );
+}
+
+function CriteriaList({ title, result }: { title: string; result: ScoreResult }) {
+  return (
+    <div>
+      <p className="mb-1 text-xs font-semibold">{title}</p>
+      <ul className="space-y-1">
+        {result.criteria.map((c) => (
+          <li key={c.key} className="flex items-start justify-between gap-2 text-xs">
+            <span className="min-w-0">
+              <span className="block">{c.label}</span>
+              <span className="block text-muted-foreground">
+                {c.value} · {c.hint}
+              </span>
+            </span>
+            <span className="shrink-0 font-medium tabular-nums">
+              {c.points === null ? "non mesuré" : `${Math.round(c.points * 10) / 10}/${c.max}`}
+            </span>
+          </li>
+        ))}
+      </ul>
+    </div>
   );
 }
