@@ -1,0 +1,35 @@
+name: Diagnostic bundle Supabase (lecture seule)
+
+on:
+  push:
+    branches: [diag/bundle-check]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Inspecter le bundle en ligne (aucune clé affichée)
+        run: |
+          set +e
+          html=$(curl -s --max-time 30 https://pp.delagraineaujardin.com/auth)
+          echo "taille HTML: ${#html}"
+          scripts=$(echo "$html" | grep -oE '/assets/[^"]+\.js' | sort -u)
+          echo "scripts trouvés: $(echo "$scripts" | wc -l)"
+          for s in $scripts; do
+            curl -s --max-time 60 "https://pp.delagraineaujardin.com$s" -o bundle.js
+            echo "== $s ($(wc -c < bundle.js) octets)"
+            echo "URLs supabase présentes:"
+            grep -oE 'https://[a-z0-9]+\.supabase\.co' bundle.js | sort | uniq -c
+            echo "JWT (ref/role décodés, clé non affichée):"
+            grep -oE 'eyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+' bundle.js | sort -u | while read -r jwt; do
+              payload=$(echo "$jwt" | cut -d. -f2)
+              pad=$(( (4 - ${#payload} % 4) % 4 ))
+              json=$(echo "${payload}$(printf '=%.0s' $(seq 1 $pad))" | tr '_-' '/+' | base64 -d 2>/dev/null)
+              echo "$json" | grep -oE '"(ref|role)":"[^"]+"' | tr '\n' ' '; echo
+            done
+            echo "clés sb_publishable_ présentes: $(grep -oE 'sb_publishable_' bundle.js | wc -l)"
+          done
