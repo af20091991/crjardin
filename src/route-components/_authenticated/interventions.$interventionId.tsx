@@ -66,6 +66,7 @@ import {
   type ReportSendContext,
   type SendOutcome,
 } from "@/lib/report-send";
+import { syncCrPhotoAlbums } from "@/lib/cr-photo-albums";
 import { getMyProfile } from "@/lib/profile";
 import { InterventionMessages } from "@/components/InterventionMessages";
 import { uploadInterventionPhoto } from "@/lib/storage";
@@ -449,11 +450,18 @@ function InterventionDetail() {
           pdf_storage_path: sentPath,
         });
       // Fige la version envoyée : c'est cette archive que le portail servira.
-      const markSent = () =>
-        updateIntervention(interventionId, {
+      const markSent = async () => {
+        await updateIntervention(interventionId, {
           sent_pdf_storage_path: sentPath,
           sent_to_client_at: new Date().toISOString(),
-        }).then(() => undefined);
+        });
+        // Classement automatique des photos du CR dans son album (best-effort : n'annule jamais l'envoi).
+        try {
+          await syncCrPhotoAlbums(client.id);
+        } catch (err) {
+          console.error("Classement des photos du CR impossible", err);
+        }
+      };
 
       // Reprise : e-mails déjà acceptés par la file → on rejoue uniquement
       // journalisation + marquage, jamais un nouvel envoi.
