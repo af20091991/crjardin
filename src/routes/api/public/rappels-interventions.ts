@@ -1,6 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { dueReminders, type ReminderItem } from "@/lib/rappel-schedule";
+import { SALE_REMINDER_HOURS, saleStartInstant } from "@/lib/rappel-sale-schedule";
 import {
   buildClientRappelMail,
   splitWorks,
@@ -36,6 +37,14 @@ function timeLabel(d: Date): string {
   const h = parts.find((p) => p.type === "hour")?.value ?? "";
   const m = parts.find((p) => p.type === "minute")?.value ?? "00";
   return `${h}h${m}`;
+}
+
+interface SaleRow {
+  id: string;
+  user_id: string;
+  designation: string | null;
+  intervention_date: string;
+  clients: { name: string } | null;
 }
 
 interface Row {
@@ -153,7 +162,94 @@ export const Route = createFileRoute("/api/public/rappels-interventions")({
           alerted++;
         }
 
-        return Response.json({ due: due.length, alerted, failures });
+        // Ventes planifiées (Chiffre d'affaires / Vente) : rappels 48 h, 24 h, 12 h.
+        const { data: sales, error: salesError } = await db
+          .from("pilot_ca_entries")
+          .select("id,user_id,designation,intervention_date,clients(name)")
+          .eq("sale_status", "planifie")
+          .not("intervention_date", "is", null)
+          .not("client_id", "is", null)
+          .gte("intervention_date", "2027-01-01")
+          .returns<SaleRow[]>();
+        if (salesError) return Response.json({ error: salesError.message }, { status: 500 });
+
+        const { data: saleLogs, error: saleLogError } = await db
+          .from("pilot_sale_reminder_log")
+          .select("sale_id,reminder_hours");
+        if (saleLogError) return Response.json({ error: saleLogError.message }, { status: 500 });
+        const saleNotified = new Set(
+          (saleLogs ?? []).map((l) => `${l.sale_id}:${l.reminder_hours}`),
+        );
+
+        const saleStarts = new Map<string, { row: SaleRow; start: Date }>();
+        const saleItems: ReminderItem[] = [];
+        for (const r of sales ?? []) {
+          const start = saleStartInstant(r.intervention_date);
+          if (!start || !r.clients) continue;
+          saleStarts.set(r.id, { row: r, start });
+          saleItems.push({
+            id: r.id,
+            scheduled_at: start.toISOString(),
+            reminder_hours: [...SALE_REMINDER_HOURS],
+          });
+        }
+        const saleDue = dueReminders(saleItems, saleNotified, new Date());
+        let saleAlerted = 0;
+        for (const d of saleDue) {
+          const entry = saleStarts.get(d.itemId);
+          if (!entry) continue;
+          const { row, start } = entry;
+
+          const { error: claim } = await db
+            .from("pilot_sale_reminder_log")
+            .insert({ sale_id: row.id, reminder_hours: d.hours });
+          if (claim) {
+            failures.push(`vente ${row.id}:${d.hours} — ${claim.message}`);
+            continue;
+          }
+
+          const clientName = row.clients!.name;
+          const title = `Rappel à envoyer : ${clientName}, intervention ${dateFmt.format(start)}`;
+          await supabaseAdmin.from("notifications").insert({
+            user_id: row.user_id,
+            type: "rappel_vente",
+            title,
+            body: `Rappel ${d.hours} h avant l'intervention. Validez l'envoi au client dans PP.`,
+            client_id: null,
+          });
+
+          const { data: owner } = await supabaseAdmin.auth.admin.getUserById(row.user_id);
+          const to = owner?.user?.email;
+          if (to) {
+            try {
+              await sendLovableEmail(
+                {
+                  to,
+                  from: `PP rappels <noreply@${FROM_DOMAIN}>`,
+                  sender_domain: SENDER_DOMAIN,
+                  subject: `À valider : ${title}`,
+                  html: `<p>Rappel ${d.hours} h avant l'intervention de ${clientName} (${dateFmt.format(start)} à ${timeLabel(start)}). Ouvrez PP pour valider l'envoi au client.</p>`,
+                  text: `Rappel ${d.hours} h avant l'intervention de ${clientName} (${dateFmt.format(start)} à ${timeLabel(start)}). Ouvrez PP pour valider l'envoi au client.`,
+                  purpose: "transactional",
+                  label: "rappel-vente-alerte",
+                  idempotency_key: `rappel-vente-alerte-${row.id}-${d.hours}`,
+                },
+                { apiKey, sendUrl: process.env["LOVABLE_SEND_URL"] },
+              );
+            } catch (e) {
+              failures.push(`vente ${row.id}:${d.hours} mail — ${(e as Error).message}`);
+            }
+          }
+          saleAlerted++;
+        }
+
+        return Response.json({
+          due: due.length,
+          alerted,
+          failures,
+          sales_due: saleDue.length,
+          sales_alerted: saleAlerted,
+        });
       },
     },
   },
