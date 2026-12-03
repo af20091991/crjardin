@@ -139,117 +139,120 @@ export function SiteWebCompetitorWatch() {
         <p className="text-sm text-muted-foreground">Aucun concurrent suivi pour l'instant.</p>
       ) : (
         <div className="space-y-2">
-          {competitors.map((c) => (
-            <div key={c.id} className="rounded-lg border border-border/60 p-3">
-              <div className="flex items-start justify-between gap-3">
-                <div className="min-w-0">
-                  <p className="truncate text-sm font-medium">{c.name}</p>
-                  <p className="truncate text-xs text-muted-foreground">{c.domain}</p>
-                </div>
-                <div className="flex shrink-0 items-center gap-1">
-                  <Button
-                    size="icon"
-                    variant="ghost"
-                    onClick={() => handleCheck(c.id)}
-                    disabled={checkingId === c.id}
-                  >
-                    {checkingId === c.id ? (
-                      <Loader2 className="h-4 w-4 animate-spin" />
-                    ) : (
-                      <RefreshCw className="h-4 w-4" />
-                    )}
-                  </Button>
-                  <Button size="icon" variant="ghost" onClick={() => handleRemove(c.id)}>
-                    <Trash2 className="h-4 w-4" />
-                  </Button>
-                </div>
-              </div>
-
-              {effectiveCheck(c) ? (
-                <>
-                  {c.lastCheck.error && (
-                    <p className="mt-2 flex items-start gap-1.5 text-xs text-pp-mid">
-                      <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
-                      <span>{friendlyCheckError(c.lastCheck.error)}</span>
-                    </p>
-                  )}
-                  <div className="mt-2 flex flex-wrap items-center gap-2 text-xs">
-                    <ScoreBadge
-                      label="Performance"
-                      value={c.lastCheck.performance_score}
-                      previous={c.previousCheck?.performance_score ?? null}
-                    />
-                    <ScoreBadge
-                      label="SEO"
-                      value={c.lastCheck.seo_score}
-                      previous={c.previousCheck?.seo_score ?? null}
-                    />
-                    <ScoreBadge
-                      label="Accessibilité"
-                      value={c.lastCheck.accessibility_score}
-                      previous={c.previousCheck?.accessibility_score ?? null}
-                    />
-                    <ScoreBadge
-                      label="Bonnes pratiques"
-                      value={c.lastCheck.best_practices_score}
-                      previous={c.previousCheck?.best_practices_score ?? null}
-                    />
-                    <Badge variant="outline" className="font-normal">
-                      {c.lastCheck.ssl_ok ? (
-                        <ShieldCheck className="mr-1 h-3 w-3 text-primary" />
-                      ) : (
-                        <ShieldX className="mr-1 h-3 w-3 text-destructive" />
-                      )}
-                      {c.lastCheck.ssl_ok ? "SSL valide" : "SSL invalide ou injoignable"}
-                    </Badge>
-                    {c.lastCheck.response_time_ms != null && (
-                      <Badge variant="outline" className="font-normal">
-                        Réponse {c.lastCheck.response_time_ms} ms
-                      </Badge>
-                    )}
+          {competitors.map((c) => {
+            const check = effectiveCheck(c);
+            return (
+              <div key={c.id} className="rounded-lg border border-border/60 p-3">
+                <div className="flex items-start justify-between gap-3">
+                  <div className="min-w-0">
+                    <p className="truncate text-sm font-medium">{c.name}</p>
+                    <p className="truncate text-xs text-muted-foreground">{c.domain}</p>
                   </div>
-                  <CompetitorScoreSummary
-                    check={effectiveCheck(c)!}
-                    open={openScoreId === c.id}
-                    onToggle={() => setOpenScoreId(openScoreId === c.id ? null : c.id)}
-                  />
-                  <div className="mt-2 flex items-center justify-between gap-2">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <p className="text-xs text-muted-foreground">
-                        Analysé le {new Date(c.lastCheck.checked_at).toLocaleString("fr-FR")}
+                  <div className="flex shrink-0 items-center gap-1">
+                    <Button
+                      size="icon"
+                      variant="ghost"
+                      onClick={() => handleCheck(c.id)}
+                      disabled={checkingId === c.id}
+                    >
+                      {checkingId === c.id ? (
+                        <Loader2 className="h-4 w-4 animate-spin" />
+                      ) : (
+                        <RefreshCw className="h-4 w-4" />
+                      )}
+                    </Button>
+                    <Button size="icon" variant="ghost" onClick={() => handleRemove(c.id)}>
+                      <Trash2 className="h-4 w-4" />
+                    </Button>
+                  </div>
+                </div>
+
+                {check ? (
+                  <>
+                    {c.lastCheck?.error && (
+                      <p className="mt-2 flex items-start gap-1.5 text-xs text-pp-mid">
+                        <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+                        <span>{friendlyCheckError(c.lastCheck?.error ?? "")}</span>
                       </p>
-                      {isCheckStale(c.lastCheck.checked_at) && (
-                        <Badge
-                          variant="outline"
-                          className="border-pp-mid/40 font-normal text-pp-mid"
-                        >
-                          À actualiser
+                    )}
+                    <div className="mt-2 flex flex-wrap items-center gap-2 text-xs">
+                      <ScoreBadge
+                        label="Performance"
+                        value={check.performance_score}
+                        previous={c.previousCheck?.performance_score ?? null}
+                      />
+                      <ScoreBadge
+                        label="SEO"
+                        value={check.seo_score}
+                        previous={c.previousCheck?.seo_score ?? null}
+                      />
+                      <ScoreBadge
+                        label="Accessibilité"
+                        value={check.accessibility_score}
+                        previous={c.previousCheck?.accessibility_score ?? null}
+                      />
+                      <ScoreBadge
+                        label="Bonnes pratiques"
+                        value={check.best_practices_score}
+                        previous={c.previousCheck?.best_practices_score ?? null}
+                      />
+                      <Badge variant="outline" className="font-normal">
+                        {check.ssl_ok ? (
+                          <ShieldCheck className="mr-1 h-3 w-3 text-primary" />
+                        ) : (
+                          <ShieldX className="mr-1 h-3 w-3 text-destructive" />
+                        )}
+                        {c.lastCheck.ssl_ok ? "SSL valide" : "SSL invalide ou injoignable"}
+                      </Badge>
+                      {c.lastCheck.response_time_ms != null && (
+                        <Badge variant="outline" className="font-normal">
+                          Réponse {c.lastCheck.response_time_ms} ms
                         </Badge>
                       )}
                     </div>
-                    <Button
-                      size="sm"
-                      variant="ghost"
-                      className="h-7 px-2 text-xs"
-                      onClick={() => setOpenId(openId === c.id ? null : c.id)}
-                    >
-                      {openId === c.id ? "Masquer le détail" : "Voir le détail"}
-                      {openId === c.id ? (
-                        <ChevronUp className="ml-1 h-3 w-3" />
-                      ) : (
-                        <ChevronDown className="ml-1 h-3 w-3" />
-                      )}
-                    </Button>
-                  </div>
-                  {openId === c.id && <SiteWebCompetitorDetails check={c.lastCheck} />}
-                </>
-              ) : (
-                <p className="mt-2 text-xs text-muted-foreground">
-                  Pas encore analysé : clique sur l'icône d'actualisation.
-                </p>
-              )}
-            </div>
-          ))}
+                    <CompetitorScoreSummary
+                      check={check}
+                      open={openScoreId === c.id}
+                      onToggle={() => setOpenScoreId(openScoreId === c.id ? null : c.id)}
+                    />
+                    <div className="mt-2 flex items-center justify-between gap-2">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <p className="text-xs text-muted-foreground">
+                          Analysé le {new Date(c.lastCheck.checked_at).toLocaleString("fr-FR")}
+                        </p>
+                        {isCheckStale(c.lastCheck.checked_at) && (
+                          <Badge
+                            variant="outline"
+                            className="border-pp-mid/40 font-normal text-pp-mid"
+                          >
+                            À actualiser
+                          </Badge>
+                        )}
+                      </div>
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        className="h-7 px-2 text-xs"
+                        onClick={() => setOpenId(openId === c.id ? null : c.id)}
+                      >
+                        {openId === c.id ? "Masquer le détail" : "Voir le détail"}
+                        {openId === c.id ? (
+                          <ChevronUp className="ml-1 h-3 w-3" />
+                        ) : (
+                          <ChevronDown className="ml-1 h-3 w-3" />
+                        )}
+                      </Button>
+                    </div>
+                    {openId === c.id && <SiteWebCompetitorDetails check={c.lastCheck} />}
+                  </>
+                ) : (
+                  <p className="mt-2 text-xs text-muted-foreground">
+                    Pas encore analysé : clique sur l'icône d'actualisation.
+                  </p>
+                )}
+              </div>
+            );
+          })}
         </div>
       )}
     </div>
