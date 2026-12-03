@@ -377,3 +377,26 @@ export const OWN_SITE_LEVERS: OwnSiteLever[] = [
     action: "Associer chaque article à son auteur (Article + Person) avec une biographie courte.",
   },
 ];
+
+export const OWN_DOMAIN = "delagraineaujardin.com";
+
+export interface GlobalScore {
+  total: number | null; // moyenne SEO / GEO, sur 100 ; null si l'un des deux est indisponible
+  seo: number | null;
+  geo: number | null;
+}
+
+/** Note globale : moyenne égale des scores SEO et GEO, pour comparer les concurrents en un chiffre. */
+export function computeGlobalScore(seo: ScoreResult, geo: ScoreResult): GlobalScore {
+  const total =
+    seo.total != null && geo.total != null ? Math.round((seo.total + geo.total) / 2) : null;
+  return { total, seo: seo.total, geo: geo.total };
+}
+
+export function isOwnDomain(domain: string): boolean {
+  return domain
+    .replace(/^https?:\/\//, "")
+    .replace(/^www\./, "")
+    .toLowerCase()
+    .startsWith(OWN_DOMAIN);
+}

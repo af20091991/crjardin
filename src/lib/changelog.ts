@@ -24,6 +24,17 @@ export const THEME_LABELS: ChangeTheme[] = [
 export const CHANGELOG: ChangeEntry[] = [
   {
     date: "2026-12-02",
+    version: "2.8.22",
+    theme: "Général",
+    title: "Concurrence : note globale, classement et bilan de votre domaine",
+    details: [
+      "Chaque concurrent a une note globale sur 100 (moyenne SEO et GEO), et un classement est affiché.",
+      "Le bilan de De la graine au jardin est en tête de l'onglet, avec son écart par rapport au meilleur concurrent.",
+      "Si la dernière analyse a échoué (quota PageSpeed), la dernière analyse valide est utilisée et signalée.",
+    ],
+  },
+  {
+    date: "2026-12-02",
     version: "2.8.21",
     theme: "Général",
     title: "Concurrence : scores SEO et GEO détaillés, axes d'amélioration",
