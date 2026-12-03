@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { supabase } from "@/integrations/supabase/client";
 import { listFreePhotos, type FreePhoto } from "@/lib/free-photos";
+import { syncCrPhotoAlbums } from "@/lib/cr-photo-albums";
 import { deletePhoto, reorderPhotos, signedPhotoUrl, updatePhoto } from "@/lib/interventions";
 import { buildZip } from "@/lib/zip-store";
 import { PhotoViewer } from "@/components/clients/PhotoViewer";
@@ -128,6 +129,20 @@ export function ClientPhotosPanel({
     void qc.invalidateQueries({ queryKey: photosKey });
     void qc.invalidateQueries({ queryKey: albumsKey });
   };
+
+  // Rattrapage idempotent : classe les photos des CR déjà envoyés depuis le 25/11/2026.
+  useEffect(() => {
+    let active = true;
+    syncCrPhotoAlbums(clientId)
+      .then(() => {
+        if (active) refresh();
+      })
+      .catch((err: unknown) => console.error("Classement des photos CR impossible", err));
+    return () => {
+      active = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [clientId]);
 
   const allPhotos = useMemo<FreePhoto[]>(
     () => [...(photos.data ?? [])].sort((a, b) => a.position - b.position),
