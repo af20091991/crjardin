@@ -202,11 +202,11 @@ export function SiteWebCompetitorWatch() {
                         ) : (
                           <ShieldX className="mr-1 h-3 w-3 text-destructive" />
                         )}
-                        {c.lastCheck.ssl_ok ? "SSL valide" : "SSL invalide ou injoignable"}
+                        {check.ssl_ok ? "SSL valide" : "SSL invalide ou injoignable"}
                       </Badge>
-                      {c.lastCheck.response_time_ms != null && (
+                      {check.response_time_ms != null && (
                         <Badge variant="outline" className="font-normal">
-                          Réponse {c.lastCheck.response_time_ms} ms
+                          Réponse {check.response_time_ms} ms
                         </Badge>
                       )}
                     </div>
@@ -218,9 +218,9 @@ export function SiteWebCompetitorWatch() {
                     <div className="mt-2 flex items-center justify-between gap-2">
                       <div className="flex flex-wrap items-center gap-2">
                         <p className="text-xs text-muted-foreground">
-                          Analysé le {new Date(c.lastCheck.checked_at).toLocaleString("fr-FR")}
+                          Analysé le {new Date(check.checked_at).toLocaleString("fr-FR")}
                         </p>
-                        {isCheckStale(c.lastCheck.checked_at) && (
+                        {isCheckStale(check.checked_at) && (
                           <Badge
                             variant="outline"
                             className="border-pp-mid/40 font-normal text-pp-mid"
@@ -243,7 +243,7 @@ export function SiteWebCompetitorWatch() {
                         )}
                       </Button>
                     </div>
-                    {openId === c.id && <SiteWebCompetitorDetails check={c.lastCheck} />}
+                    {openId === c.id && <SiteWebCompetitorDetails check={check} />}
                   </>
                 ) : (
                   <p className="mt-2 text-xs text-muted-foreground">
