@@ -22,10 +22,10 @@ jobs:
           if [ -z "$RAPPELS_KEY" ]; then
             echo "Secret RAPPELS_INTERVENTIONS_SECRET absent"; exit 1
           fi
-          curl --fail --show-error --silent --max-time 120 \
+          code=$(curl --silent --show-error --max-time 120 -o rappels.json -w '%{http_code}' \
             -X POST \
             -H "x-rappels-key: $RAPPELS_KEY" \
-            https://pp.delagraineaujardin.com/api/public/rappels-interventions \
-            | tee rappels.json
-          echo
-          cat rappels.json
+            https://pp.delagraineaujardin.com/api/public/rappels-interventions)
+          echo "HTTP $code"
+          cat rappels.json; echo
+          if [ "$code" != "200" ]; then exit 1; fi
