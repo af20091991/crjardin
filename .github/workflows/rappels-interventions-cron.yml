@@ -1,0 +1,31 @@
+name: Rappels d'intervention (planificateur horaire)
+
+# Appelle l'endpoint de rappels toutes les heures, à la minute 15.
+# Le secret RAPPELS_INTERVENTIONS_SECRET doit être identique à celui du serveur.
+
+on:
+  schedule:
+    - cron: "15 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  rappels:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Déclencher les rappels
+        env:
+          RAPPELS_KEY: ${{ secrets.RAPPELS_INTERVENTIONS_SECRET }}
+        run: |
+          if [ -z "$RAPPELS_KEY" ]; then
+            echo "Secret RAPPELS_INTERVENTIONS_SECRET absent"; exit 1
+          fi
+          curl --fail --show-error --silent --max-time 120 \
+            -X POST \
+            -H "x-rappels-key: $RAPPELS_KEY" \
+            https://pp.delagraineaujardin.com/api/public/rappels-interventions \
+            | tee rappels.json
+          echo
+          cat rappels.json
