@@ -30,7 +30,6 @@ import { gestionHoursForMonth } from "@/lib/pilot-gestion-hours";
 import { listHours } from "@/lib/pilot-hours";
 import { monthlyCaHourlyRates, type CaHourlyRateMode } from "@/lib/pilot-ca-hourly-rate";
 
-import { FixedChargesDetail } from "@/components/pilot/FixedChargesPanel";
 import { formatEuro } from "@/lib/pilot";
 import {
   listBillableRecommendations,
@@ -169,8 +168,6 @@ function CaPage() {
   const [pending, setPending] = useState<number | null>(null);
   const [openNote, setOpenNote] = useState<Record<string, boolean>>({});
   const toggleNote = (id: string) => setOpenNote((s) => ({ ...s, [id]: !s[id] }));
-  const [openFixed, setOpenFixed] = useState<Record<string, boolean>>({});
-  const toggleFixed = (id: string) => setOpenFixed((s) => ({ ...s, [id]: !s[id] }));
   const [originFor, setOriginFor] = useState<CaEntry | null>(null);
   // L'ancien contrôle de densité n'est plus affiché, mais le workbench conserve
   // une valeur interne fixe afin de ne pas casser son rendu.
@@ -1319,23 +1316,14 @@ function CaPage() {
                     // Ligne « Charges fixes » : son montant est la somme du
                     // détail (pilot_fixed_charges), jamais ressaisi à part.
                     const isFixed = !!row.is_fixed;
-                    const fixedOpen = !!openFixed[row.id];
                     return (
                       <Fragment key={row.id}>
                         <TableRow>
                           <TableCell>
                             {isFixed ? (
-                              <button
-                                type="button"
-                                data-testid="ca-fixed-row-toggle"
-                                className="flex h-8 items-center gap-1.5 text-sm font-medium text-primary hover:underline"
-                                onClick={() => toggleFixed(row.id)}
-                              >
-                                <ChevronDown
-                                  className={`h-4 w-4 transition-transform ${fixedOpen ? "" : "-rotate-90"}`}
-                                />
+                              <span className="flex h-8 items-center text-sm font-medium">
                                 {row.designation || "Charges fixes"}
-                              </button>
+                              </span>
                             ) : (
                               <Input
                                 defaultValue={row.designation ?? ""}
@@ -1540,19 +1528,6 @@ function CaPage() {
                             </Button>
                           </TableCell>
                         </TableRow>
-                        {isFixed && fixedOpen && (
-                          <TableRow>
-                            <TableCell colSpan={4} className="py-2">
-                              <FixedChargesDetail
-                                caEntryId={row.id}
-                                year={year}
-                                onSumChange={(sum) => {
-                                  if (sum !== row.amount_ht) save(row.id, { amount_ht: sum });
-                                }}
-                              />
-                            </TableCell>
-                          </TableRow>
-                        )}
                         {hasNote && !opened && (
                           <TableRow>
                             <TableCell colSpan={4} className="py-1">
