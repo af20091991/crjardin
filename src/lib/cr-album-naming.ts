@@ -12,8 +12,18 @@
 export const CR_ALBUM_START_DATE = "2026-11-25";
 
 const MOIS = [
-  "janvier", "février", "mars", "avril", "mai", "juin",
-  "juillet", "août", "septembre", "octobre", "novembre", "décembre",
+  "janvier",
+  "février",
+  "mars",
+  "avril",
+  "mai",
+  "juin",
+  "juillet",
+  "août",
+  "septembre",
+  "octobre",
+  "novembre",
+  "décembre",
 ] as const;
 
 export interface CrAlbumInput {
@@ -46,7 +56,8 @@ export function crAlbumBaseName(date: string): string | null {
  */
 export function planCrAlbumNames(items: CrAlbumInput[]): Map<string, string> {
   const eligible = items.filter(
-    (item) => item.intervention_date >= CR_ALBUM_START_DATE && crAlbumBaseName(item.intervention_date),
+    (item) =>
+      item.intervention_date >= CR_ALBUM_START_DATE && crAlbumBaseName(item.intervention_date),
   );
 
   const byMonth = new Map<string, CrAlbumInput[]>();

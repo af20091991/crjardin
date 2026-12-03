@@ -93,7 +93,8 @@ export async function syncCrPhotoAlbums(clientId: string): Promise<void> {
           .insert({ client_id: clientId, user_id: userId, name: expectedName })
           .select("id")
           .single()) as Result<{ id: string }>;
-        if (createError || !created) throw new Error(createError?.message ?? "Création d'album impossible");
+        if (createError || !created)
+          throw new Error(createError?.message ?? "Création d'album impossible");
         albumId = created.id;
       }
       const { error: linkError } = await db
