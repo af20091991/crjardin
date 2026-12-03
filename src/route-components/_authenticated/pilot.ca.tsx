@@ -298,6 +298,7 @@ function CaPage() {
   // Largeurs de colonnes du tableau des ventes (ajustables à la souris).
   const salesCols = useColumnWidths("pilot-ca-ventes", {
     statut: 36,
+    dateIntervention: 132,
     client: 168,
     designation: 190,
     categorie: 96,
@@ -860,6 +861,7 @@ function CaPage() {
               <Table style={{ tableLayout: "fixed", width: "max-content", minWidth: "100%" }}>
                 <colgroup>
                   <col style={{ width: salesCols.widths.statut }} />
+                  <col style={{ width: salesCols.widths.dateIntervention }} />
                   <col
                     style={{
                       display: personalization.salesColumns.client ? undefined : "none",
@@ -901,6 +903,13 @@ function CaPage() {
                 <TableHeader>
                   <TableRow>
                     <TableHead />
+                    <TableHead className="relative">
+                      Date d’intervention
+                      <ResizeHandle
+                        width={salesCols.widths.dateIntervention}
+                        onResize={(w) => salesCols.setWidth("dateIntervention", w)}
+                      />
+                    </TableHead>
                     <TableHead
                       style={{ display: personalization.salesColumns.client ? undefined : "none" }}
                       className="relative"
@@ -1017,6 +1026,21 @@ function CaPage() {
                                 ))}
                               </DropdownMenuContent>
                             </DropdownMenu>
+                          </TableCell>
+                          <TableCell>
+                            {row.year >= 2027 ? (
+                              <Input
+                                type="date"
+                                className="h-8"
+                                defaultValue={row.intervention_date ?? ""}
+                                onBlur={(e) => {
+                                  const v = e.target.value || null;
+                                  if (v !== (row.intervention_date ?? null)) {
+                                    save(row.id, { intervention_date: v });
+                                  }
+                                }}
+                              />
+                            ) : null}
                           </TableCell>
                           <TableCell
                             style={{

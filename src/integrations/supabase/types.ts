@@ -2473,6 +2473,7 @@ export type Database = {
           fiscal_tag: string | null;
           hours: number | null;
           id: string;
+          intervention_date: string | null;
           intervention_id: string | null;
           intervention_type: string | null;
           is_fixed: boolean;
@@ -2514,6 +2515,7 @@ export type Database = {
           fiscal_tag?: string | null;
           hours?: number | null;
           id?: string;
+          intervention_date?: string | null;
           intervention_id?: string | null;
           intervention_type?: string | null;
           is_fixed?: boolean;
@@ -2555,6 +2557,7 @@ export type Database = {
           fiscal_tag?: string | null;
           hours?: number | null;
           id?: string;
+          intervention_date?: string | null;
           intervention_id?: string | null;
           intervention_type?: string | null;
           is_fixed?: boolean;
