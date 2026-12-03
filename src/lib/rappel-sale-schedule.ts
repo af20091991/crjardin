@@ -1,6 +1,7 @@
 // Rappels des ventes planifiées : la date d'intervention (jour seul) est convertie
 // en instant de début à 08h00 heure de Paris. Heure par défaut — à ajuster si besoin.
 
+import { dueReminders, type DueReminder } from "@/lib/rappel-schedule";
 export const SALE_REMINDER_HOURS = [48, 24, 12] as const;
 export const SALE_START_HOUR_PARIS = 8;
 
@@ -24,4 +25,21 @@ export function saleStartInstant(isoDate: string): Date | null {
     SALE_START_HOUR_PARIS - offset,
   );
   return new Date(startUtc);
+}
+
+/** Rappels dus pour une liste de ventes (id + date d'intervention « AAAA-MM-JJ »). */
+export function dueSaleReminders(
+  sales: { id: string; intervention_date: string }[],
+  alreadyNotified: Set<string>,
+  now: Date,
+): DueReminder[] {
+  const items = sales.map((s) => {
+    const start = saleStartInstant(s.intervention_date);
+    return {
+      id: s.id,
+      scheduled_at: start ? start.toISOString() : null,
+      reminder_hours: [...SALE_REMINDER_HOURS],
+    };
+  });
+  return dueReminders(items, alreadyNotified, now);
 }
