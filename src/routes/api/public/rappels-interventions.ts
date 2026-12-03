@@ -169,7 +169,6 @@ export const Route = createFileRoute("/api/public/rappels-interventions")({
           .eq("sale_status", "planifie")
           .not("intervention_date", "is", null)
           .not("client_id", "is", null)
-          .gte("intervention_date", "2027-01-01")
           .returns<SaleRow[]>();
         if (salesError) return Response.json({ error: salesError.message }, { status: 500 });
 
