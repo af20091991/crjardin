@@ -1,7 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { dueReminders, type ReminderItem } from "@/lib/rappel-schedule";
-import { SALE_REMINDER_HOURS, saleStartInstant } from "@/lib/rappel-sale-schedule";
+import { dueSaleReminders, saleStartInstant } from "@/lib/rappel-sale-schedule";
 import {
   buildClientRappelMail,
   splitWorks,
@@ -182,18 +182,15 @@ export const Route = createFileRoute("/api/public/rappels-interventions")({
         );
 
         const saleStarts = new Map<string, { row: SaleRow; start: Date }>();
-        const saleItems: ReminderItem[] = [];
         for (const r of sales ?? []) {
           const start = saleStartInstant(r.intervention_date);
-          if (!start || !r.clients) continue;
-          saleStarts.set(r.id, { row: r, start });
-          saleItems.push({
-            id: r.id,
-            scheduled_at: start.toISOString(),
-            reminder_hours: [...SALE_REMINDER_HOURS],
-          });
+          if (start && r.clients) saleStarts.set(r.id, { row: r, start });
         }
-        const saleDue = dueReminders(saleItems, saleNotified, new Date());
+        const saleDue = dueSaleReminders(
+          (sales ?? []).map((r) => ({ id: r.id, intervention_date: r.intervention_date })),
+          saleNotified,
+          new Date(),
+        );
         let saleAlerted = 0;
         for (const d of saleDue) {
           const entry = saleStarts.get(d.itemId);
