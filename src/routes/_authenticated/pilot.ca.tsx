@@ -28,7 +28,6 @@ import { gestionHoursForMonth } from "@/lib/pilot-gestion-hours";
 import { listHours } from "@/lib/pilot-hours";
 import { monthlyCaHourlyRates, type CaHourlyRateMode } from "@/lib/pilot-ca-hourly-rate";
 
-import { FixedChargesDetail } from "@/components/pilot/FixedChargesPanel";
 import { formatEuro } from "@/lib/pilot";
 import {
   listBillableRecommendations,

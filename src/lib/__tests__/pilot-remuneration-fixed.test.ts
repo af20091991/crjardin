@@ -89,8 +89,9 @@ describe("page CA — un seul encart rémunération, après les charges", () => 
     );
   });
 
-  it("la ligne charges fixes est dépliable et non ressaisie", () => {
-    expect(page).toContain("FixedChargesDetail");
+  it("la ligne charges fixes n'est pas dépliable et reste non ressaisie", () => {
+    expect(page).not.toContain("FixedChargesDetail");
+    expect(page).not.toContain("ca-fixed-row-toggle");
     expect(page).toContain('data-testid="ca-fixed-row-amount"');
   });
 });
