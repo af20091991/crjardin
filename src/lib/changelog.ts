@@ -23,6 +23,19 @@ export const THEME_LABELS: ChangeTheme[] = [
 // Historique des évolutions de l'application — du plus récent au plus ancien.
 export const CHANGELOG: ChangeEntry[] = [
   {
+    date: "2026-12-04",
+    version: "2.8.23",
+    theme: "Général",
+    title: "Personnalisation simplifiée : base minimale et rubriques réorganisées",
+    details: [
+      "La page Personnalisation ne contient plus que le thème, la couleur principale, la taille du texte, la densité et la largeur du contenu.",
+      "Les autres réglages d'apparence sont conservés mais ne sont plus appliqués tant qu'ils ne sont pas réaffichés.",
+      "Le menu latéral (groupes visibles, groupe ouvert, barre repliée, indicateur) passe dans Paramètres › Navigation.",
+      "Les formats d'affichage (semaine, montants, heures, pourcentages) passent dans Paramètres › Pilotage.",
+      "La version de l'application, le verrouillage et la connexion biométriques passent dans Paramètres › Profil.",
+    ],
+  },
+  {
     date: "2026-12-02",
     version: "2.8.22",
     theme: "Général",

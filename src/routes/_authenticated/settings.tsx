@@ -16,8 +16,8 @@ import { PilotSettingsPanel } from "@/components/pilot/PilotSettingsPanel";
 
 export const Route = createFileRoute("/_authenticated/settings")({
   head: () => ({ meta: [{ title: "Paramètres — De la graine au jardin" }] }),
-  validateSearch: (search: Record<string, unknown>): { tab?: "profil" | "pilotage" } => ({
-    tab: search.tab === "pilotage" ? "pilotage" : undefined,
+  validateSearch: (search: Record<string, unknown>): { tab?: "pilotage" | "navigation" } => ({
+    tab: search.tab === "pilotage" || search.tab === "navigation" ? search.tab : undefined,
   }),
   component: lazyRouteComponent(
     () => import("@/route-components/_authenticated/settings"),

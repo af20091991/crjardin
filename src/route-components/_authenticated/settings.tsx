@@ -13,6 +13,11 @@ import { Loader2, PenLine, Upload, Stamp, Trash2, MailCheck } from "lucide-react
 import { toast } from "sonner";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { PilotSettingsPanel } from "@/components/pilot/PilotSettingsPanel";
+import { AppVersionCard } from "@/components/AppVersionCard";
+import { BiometricLockSetting } from "@/components/BiometricLockSetting";
+import { BiometricLoginSetting } from "@/components/BiometricLoginSetting";
+import { FormatsSettingsCard } from "@/components/settings/FormatsSettingsCard";
+import { NavigationSettingsCard } from "@/components/settings/NavigationSettingsCard";
 import { Route } from "@/routes/_authenticated/settings";
 
 /** Lit un fichier image et renvoie un dataURL redimensionné (max 600px). */
@@ -116,15 +121,25 @@ function SettingsPage() {
       <Tabs
         value={tab ?? "profil"}
         onValueChange={(v) =>
-          navigate({ search: { tab: v === "pilotage" ? "pilotage" : undefined }, replace: true })
+          navigate({
+            search: { tab: v === "profil" ? undefined : (v as "pilotage" | "navigation") },
+            replace: true,
+          })
         }
         className="mx-auto max-w-3xl space-y-4"
       >
         <TabsList>
           <TabsTrigger value="profil">Profil & signature</TabsTrigger>
           <TabsTrigger value="pilotage">Pilotage</TabsTrigger>
+          <TabsTrigger value="navigation">Navigation</TabsTrigger>
         </TabsList>
+        <TabsContent value="navigation">
+          <div className="mx-auto max-w-2xl space-y-4">
+            <NavigationSettingsCard />
+          </div>
+        </TabsContent>
         <TabsContent value="pilotage">
+          <FormatsSettingsCard />
           <PilotSettingsPanel />
         </TabsContent>
         <TabsContent value="profil">
@@ -291,6 +306,9 @@ function SettingsPage() {
                 </Card>
               </>
             )}
+            <AppVersionCard />
+            <BiometricLockSetting />
+            <BiometricLoginSetting />
           </div>
         </TabsContent>
       </Tabs>

@@ -385,6 +385,52 @@ export const DEFAULT_APPEARANCE: Appearance = {
 export const PRIMARY_PRESETS = ["#4F8E33", "#1F3D2B", "#3E7D44", "#2E8CCC", "#825A41", "#0F766E"];
 export const ACCENT_PRESETS = ["#EE8627", "#D98A3D", "#E0A21B", "#C97B4A", "#B4531F", "#DC2626"];
 
+/**
+ * Réglages d'apparence exposés à l'utilisateur (base minimale).
+ * Les autres réglages cosmétiques sont conservés en base mais ramenés à leur valeur par défaut
+ * tant que `ADVANCED_APPEARANCE_VISIBLE` n'est pas réactivé dans la page Personnalisation.
+ */
+export const EXPOSED_APPEARANCE_KEYS: readonly (keyof Appearance)[] = [
+  "theme",
+  "primary",
+  "textScale",
+  "density",
+  "contentWidth",
+];
+
+/**
+ * Réglages déplacés hors de Personnalisation (Paramètres › Navigation et Paramètres › Pilotage) :
+ * ils restent appliqués tels qu'enregistrés, car ils pilotent un comportement et non un style.
+ */
+const RELOCATED_APPEARANCE_KEYS: readonly (keyof Appearance)[] = [
+  "hiddenGroups",
+  "defaultOpenGroup",
+  "sidebarCollapsed",
+  "sidebarCollapsedDefault",
+  "navIndicator",
+  "weekStart",
+  "euroFormat",
+  "hoursFormat",
+  "percentFormat",
+];
+
+/**
+ * Vue effective des réglages : les valeurs enregistrées restent intactes (réversibilité),
+ * mais seules les clés exposées et de navigation sont appliquées ; le reste revient à la valeur par défaut.
+ */
+export function simplifyAppearance(raw: Appearance): Appearance {
+  const keep = new Set<keyof Appearance>([
+    ...EXPOSED_APPEARANCE_KEYS,
+    ...RELOCATED_APPEARANCE_KEYS,
+  ]);
+  const out: Record<string, unknown> = { ...DEFAULT_APPEARANCE };
+  const source = raw as unknown as Record<string, unknown>;
+  for (const key of Object.keys(DEFAULT_APPEARANCE) as (keyof Appearance)[]) {
+    if (keep.has(key)) out[key] = source[key];
+  }
+  return out as unknown as Appearance;
+}
+
 const FONT_CSS_LINK_ID = "pp-google-fonts";
 const GOOGLE_FONT_FAMILY: Record<Exclude<FontChoice, "auto" | "system">, string> = {
   jakarta: "Plus Jakarta Sans:wght@400;500;600;700",
@@ -599,7 +645,10 @@ const AppearanceContext = createContext<Ctx>({
 export function AppearanceProvider({ children }: { children: ReactNode }) {
   const { user } = useAuth();
   const { isAdmin, isLoading: roleLoading } = useRole();
-  const [appearance, setState] = useState<Appearance>(DEFAULT_APPEARANCE);
+  // `raw` contient tous les réglages enregistrés (y compris ceux masqués) ;
+  // `appearance` est la vue effective, simplifiée pour la base minimale.
+  const [raw, setRaw] = useState<Appearance>(DEFAULT_APPEARANCE);
+  const appearance = useMemo(() => simplifyAppearance(raw), [raw]);
   const [hydrated, setHydrated] = useState(false);
 
   // L'apparence est désormais globale. Le premier administrateur qui initialise PP
@@ -643,8 +692,8 @@ export function AppearanceProvider({ children }: { children: ReactNode }) {
         loaded = DEFAULT_APPEARANCE;
       }
 
-      setState(loaded);
-      applyAppearance(loaded);
+      setRaw(loaded);
+      applyAppearance(simplifyAppearance(loaded));
       setHydrated(true);
     };
 
@@ -673,18 +722,18 @@ export function AppearanceProvider({ children }: { children: ReactNode }) {
     const timer = window.setTimeout(() => {
       void supabase
         .from("app_appearance")
-        .upsert({ id: true, settings: appearance, updated_by: user.id }, { onConflict: "id" })
+        .upsert({ id: true, settings: raw, updated_by: user.id }, { onConflict: "id" })
         .then(({ error }) => {
           if (error) console.error("[Appearance] Enregistrement global impossible.", error);
         });
     }, 250);
     return () => window.clearTimeout(timer);
-  }, [appearance, hydrated, isAdmin, user]);
+  }, [raw, hydrated, isAdmin, user]);
 
   const setAppearance = useCallback(
     (patch: Partial<Appearance>) => {
       if (!isAdmin) return;
-      setState((prev) => {
+      setRaw((prev) => {
         const next = { ...prev, ...patch };
         try {
           window.localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
@@ -705,8 +754,8 @@ export function AppearanceProvider({ children }: { children: ReactNode }) {
     } catch {
       /* ignore */
     }
-    setState(DEFAULT_APPEARANCE);
-    applyAppearance(DEFAULT_APPEARANCE);
+    setRaw(DEFAULT_APPEARANCE);
+    applyAppearance(simplifyAppearance(DEFAULT_APPEARANCE));
   }, [isAdmin]);
 
   const value = useMemo(
