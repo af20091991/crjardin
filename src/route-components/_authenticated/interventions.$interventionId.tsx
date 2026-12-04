@@ -426,6 +426,9 @@ function InterventionDetail() {
   // Destinataires déjà acceptés par la file mais dont la journalisation a
   // échoué : ils ne doivent jamais être renvoyés au prochain essai.
   const [logPending, setLogPending] = useState<string[]>([]);
+  // Destinataires dont l'e-mail a déjà été accepté par la file (envoyé ou
+  // journalisation en attente) : un nouvel essai ne doit jamais les renvoyer.
+  const [acceptedTo, setAcceptedTo] = useState<string[]>([]);
   const [lastOutcome, setLastOutcome] = useState<SendOutcome | null>(null);
 
   const notifyClient = useMutation({
@@ -502,6 +505,7 @@ function InterventionDetail() {
           interventionId,
           pdfStoragePath: sentPath,
           recipients,
+          alreadySent: acceptedTo,
         },
       );
       return { outcome, resumed: false };
@@ -511,6 +515,7 @@ function InterventionDetail() {
       setLogPending((prev) =>
         resumed ? outcome.logPending : [...new Set([...prev, ...outcome.logPending])],
       );
+      setAcceptedTo((prev) => [...new Set([...prev, ...outcome.sent, ...outcome.logPending])]);
       invIv();
       qc.invalidateQueries({ queryKey: ["report-history", interventionId] });
       // Les listes d'interventions du client doivent être rafraîchies pour que
