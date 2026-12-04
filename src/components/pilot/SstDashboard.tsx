@@ -948,7 +948,9 @@ export function SstDashboard() {
                     {" · "}
                     {[
                       sstNames.get(m.subcontractor_id) ?? "Sous-traitant",
-                      ...(supplementary.get(m.id) ?? []).map((id) => sstNames.get(id) ?? "Sous-traitant"),
+                      ...(supplementary.get(m.id) ?? []).map(
+                        (id) => sstNames.get(id) ?? "Sous-traitant",
+                      ),
                     ].join(" + ")}
                     {" · "}
                     {m.prestation || m.service_requested}
