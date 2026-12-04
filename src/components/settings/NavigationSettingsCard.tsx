@@ -23,43 +23,43 @@ export function NavigationSettingsCard() {
       <CardContent className="space-y-5">
         <div className="space-y-2">
           <p className="text-sm text-muted-foreground">
-        Masquez les groupes que vous n'utilisez pas dans la barre latérale.
+            Masquez les groupes que vous n'utilisez pas dans la barre latérale.
           </p>
           {NAV_GROUP_LABELS.map((g) => {
-        const visible = !appearance.hiddenGroups.includes(g);
-        return (
-          <div
-            key={g}
-            className="flex items-center justify-between rounded-xl border border-border px-4 py-2.5"
-          >
-            <span className="text-sm font-medium">{g}</span>
-            <button
-              type="button"
-              onClick={() => toggleGroup(g)}
-              className={`rounded-full px-3 py-1 text-xs font-medium transition-colors ${
-            visible ? "bg-primary/10 text-primary" : "bg-muted text-muted-foreground"
-              }`}
-            >
-              {visible ? "Affiché" : "Masqué"}
-            </button>
-          </div>
-        );
+            const visible = !appearance.hiddenGroups.includes(g);
+            return (
+              <div
+                key={g}
+                className="flex items-center justify-between rounded-xl border border-border px-4 py-2.5"
+              >
+                <span className="text-sm font-medium">{g}</span>
+                <button
+                  type="button"
+                  onClick={() => toggleGroup(g)}
+                  className={`rounded-full px-3 py-1 text-xs font-medium transition-colors ${
+                    visible ? "bg-primary/10 text-primary" : "bg-muted text-muted-foreground"
+                  }`}
+                >
+                  {visible ? "Affiché" : "Masqué"}
+                </button>
+              </div>
+            );
           })}
         </div>
         <div className="space-y-2">
           <Label htmlFor="defaultOpenGroup">Groupe ouvert par défaut</Label>
           <select
-        id="defaultOpenGroup"
-        value={appearance.defaultOpenGroup}
-        onChange={(e) => setAppearance({ defaultOpenGroup: e.target.value })}
-        className="h-9 w-full rounded-md border border-input bg-background px-3 text-sm"
+            id="defaultOpenGroup"
+            value={appearance.defaultOpenGroup}
+            onChange={(e) => setAppearance({ defaultOpenGroup: e.target.value })}
+            className="h-9 w-full rounded-md border border-input bg-background px-3 text-sm"
           >
-        <option value="">Comportement actuel</option>
-        {NAV_GROUP_LABELS.map((g) => (
-          <option key={g} value={g}>
-            {g}
-          </option>
-        ))}
+            <option value="">Comportement actuel</option>
+            {NAV_GROUP_LABELS.map((g) => (
+              <option key={g} value={g}>
+                {g}
+              </option>
+            ))}
           </select>
         </div>
         <SwitchRow
@@ -73,9 +73,9 @@ export function NavigationSettingsCard() {
           value={appearance.navIndicator}
           onChange={(v) => setAppearance({ navIndicator: v })}
           options={[
-        { value: "auto", label: "Actuel (fond coloré)" },
-        { value: "dot", label: "Pastille pleine" },
-        { value: "bar", label: "Trait fin" },
+            { value: "auto", label: "Actuel (fond coloré)" },
+            { value: "dot", label: "Pastille pleine" },
+            { value: "bar", label: "Trait fin" },
           ]}
         />
       </CardContent>
