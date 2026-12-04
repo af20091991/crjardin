@@ -24,6 +24,7 @@ import {
   type SubcontractorMission,
 } from "@/lib/subcontractors";
 import { listClients } from "@/lib/clients";
+import { setSupplementaryProviders } from "@/lib/subcontractors";
 import { SstInfoTip, PRIX_CLIENT_TIP } from "@/components/pilot/SstInfoTip";
 import { toast } from "sonner";
 import { useServerFn } from "@tanstack/react-start";
@@ -85,6 +86,11 @@ export function SstCreateMissionDialog({ open, onOpenChange, subcontractors, onC
   const set = (key: keyof typeof form, value: string) =>
     setForm((current) => ({ ...current, [key]: value }));
 
+  // Prestataires supplémentaires (en plus du principal), 0 à n.
+  const [extraIds, setExtraIds] = useState<string[]>([]);
+  const toggleExtra = (id: string) =>
+    setExtraIds((cur) => (cur.includes(id) ? cur.filter((x) => x !== id) : [...cur, id]));
+
   async function save() {
     if (!form.subcontractor_id || !form.mission_date || !form.service_requested.trim()) {
       toast.error("Sous-traitant, date et prestation / chantier sont obligatoires.");
@@ -120,6 +126,12 @@ export function SstCreateMissionDialog({ open, onOpenChange, subcontractors, onC
         autonomy: form.autonomy.trim() || null,
         parallel_worksite: form.parallel_worksite.trim() || null,
       });
+      if (extraIds.length > 0) {
+        await setSupplementaryProviders(
+          created.id,
+          extraIds.filter((id) => id !== form.subcontractor_id),
+        );
+      }
       void sendMissionEmail({ data: { missionId: created.id } }).catch(() => undefined);
       toast.success("Mission SST créée");
       onCreated(created);
@@ -160,6 +172,30 @@ export function SstCreateMissionDialog({ open, onOpenChange, subcontractors, onC
           <DialogTitle>Nouvelle mission SST</DialogTitle>
         </DialogHeader>
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+          <div className="space-y-1.5 sm:col-span-2">
+            <Label>Prestataires supplémentaires (facultatif)</Label>
+            <div className="flex flex-wrap gap-2">
+              {subcontractors
+                .filter((s) => s.id !== form.subcontractor_id)
+                .map((s) => {
+                  const on = extraIds.includes(s.id);
+                  return (
+                    <button
+                      key={s.id}
+                      type="button"
+                      aria-pressed={on}
+                      onClick={() => toggleExtra(s.id)}
+                      className={
+                        "rounded-md border px-3 py-1 text-sm " +
+                        (on ? "border-primary bg-primary text-primary-foreground" : "border-border")
+                      }
+                    >
+                      {s.name}
+                    </button>
+                  );
+                })}
+            </div>
+          </div>
           <div className="space-y-1.5">
             <Label>Sous-traitant *</Label>
             <Select value={form.subcontractor_id} onValueChange={(v) => set("subcontractor_id", v)}>

@@ -316,3 +316,26 @@ export async function listSupplementaryProviders(): Promise<Map<string, string[]
   }
   return out;
 }
+
+/** Remplace la liste des prestataires supplémentaires d'une mission (0 à n). */
+export async function setSupplementaryProviders(
+  missionId: string,
+  subcontractorIds: string[],
+): Promise<void> {
+  const user_id = await uid();
+  const { error: delError } = await supabase
+    .from("mission_prestataires_supplementaires" as never)
+    .delete()
+    .eq("mission_id", missionId);
+  if (delError) throw delError;
+  const rows = [...new Set(subcontractorIds)].map((subcontractor_id) => ({
+    mission_id: missionId,
+    subcontractor_id,
+    user_id,
+  }));
+  if (rows.length === 0) return;
+  const { error } = await supabase
+    .from("mission_prestataires_supplementaires" as never)
+    .insert(rows as never);
+  if (error) throw error;
+}
