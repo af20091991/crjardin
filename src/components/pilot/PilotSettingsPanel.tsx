@@ -1,8 +1,15 @@
 import { useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { usePilotData } from "@/components/pilot/usePilotData";
-import { saveSettings, DEFAULT_SETTINGS, type PilotSettings } from "@/lib/pilot";
-import { getTjmSettings, saveTjmSettings, computeTjm, type TjmSettings } from "@/lib/pilot-hours";
+import {
+  PILOT_YEARS,
+  ensureSettingsForYear,
+  ensureTjmForYear,
+  saveSettingsForYear,
+  saveTjmForYear,
+  type PilotYear,
+} from "@/lib/pilot-annual-settings";
+import { DEFAULT_SETTINGS, type PilotSettings } from "@/lib/pilot";
+import { computeTjm, type TjmSettings } from "@/lib/pilot-hours";
 import { formatEuro } from "@/lib/pilot";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { ReportsCard } from "@/components/pilot/ReportsCard";
@@ -34,24 +41,50 @@ import * as XLSX from "xlsx";
 import { useRef } from "react";
 import { formatHourlyRate } from "@/lib/format-utils";
 
+/** Sélecteur d'année : 2026 (valeurs d'origine) et 2027 (chantier à venir). */
+function YearTabs({ value, onChange }: { value: PilotYear; onChange: (y: PilotYear) => void }) {
+  return (
+    <div className="inline-flex gap-1 rounded-md border border-border p-1">
+      {PILOT_YEARS.map((y) => (
+        <button
+          key={y}
+          type="button"
+          onClick={() => onChange(y)}
+          className={
+            "rounded px-3 py-1 text-sm font-medium " +
+            (value === y
+              ? "bg-primary text-primary-foreground"
+              : "text-muted-foreground hover:bg-muted")
+          }
+        >
+          {y}
+        </button>
+      ))}
+    </div>
+  );
+}
+
 export function PilotSettingsPanel() {
   const qc = useQueryClient();
-  const { settings } = usePilotData();
   const orphans = useQuery({ queryKey: ["pilot-ca-orphans"], queryFn: listOrphanEntries });
+  const [year, setYear] = useState<PilotYear>(2026);
   const [form, setForm] = useState<Omit<PilotSettings, "user_id">>(DEFAULT_SETTINGS);
 
+  const settingsQ = useQuery({
+    queryKey: ["pilot-settings-annuels", year],
+    queryFn: () => ensureSettingsForYear(year),
+  });
+
   useEffect(() => {
-    if (settings.data) {
-      const { user_id, ...rest } = settings.data;
-      setForm(rest);
-    }
-  }, [settings.data]);
+    if (settingsQ.data) setForm({ ...DEFAULT_SETTINGS, ...settingsQ.data });
+  }, [settingsQ.data]);
 
   const saveMut = useMutation({
-    mutationFn: () => saveSettings(form),
+    mutationFn: () => saveSettingsForYear(year, form),
     onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["pilot-settings-annuels", year] });
       qc.invalidateQueries({ queryKey: ["pilot-settings"] });
-      toast.success("Paramètres enregistrés");
+      toast.success(`Paramètres ${year} enregistrés`);
     },
     onError: (e: Error) => toast.error(e.message),
   });
@@ -99,8 +132,11 @@ export function PilotSettingsPanel() {
 
       <Card>
         <CardHeader className="pb-2">
-          <CardTitle className="flex items-center gap-2 text-base">
-            <Target className="h-4 w-4 text-primary" /> Objectifs & rémunération
+          <CardTitle className="flex items-center justify-between gap-2 text-base">
+            <span className="flex items-center gap-2">
+              <Target className="h-4 w-4 text-primary" /> Objectifs & rémunération
+            </span>
+            <YearTabs value={year} onChange={setYear} />
           </CardTitle>
         </CardHeader>
         <CardContent className="space-y-4">
@@ -201,18 +237,25 @@ function ThresholdsCard() {
 
 function TjmSettingsCard() {
   const qc = useQueryClient();
-  const q = useQuery({ queryKey: ["pilot-tjm-settings"], queryFn: getTjmSettings });
+  const [year, setYear] = useState<PilotYear>(2026);
+  const q = useQuery({
+    queryKey: ["pilot-tjm-annuel", year],
+    queryFn: () => ensureTjmForYear(year),
+  });
   const [draft, setDraft] = useState<TjmSettings | null>(null);
 
   useEffect(() => {
-    if (q.data) setDraft(q.data);
+    if (q.data) setDraft({ id: "", user_id: "", ...q.data });
   }, [q.data]);
 
   const mut = useMutation({
-    mutationFn: (input: Partial<TjmSettings>) => saveTjmSettings(input),
+    mutationFn: (input: Partial<TjmSettings>) => {
+      const { id: _id, user_id: _uid, ...core } = { ...(draft as TjmSettings), ...input };
+      return saveTjmForYear(year, core);
+    },
     onSuccess: () => {
-      toast.success("Paramètres TJM enregistrés");
-      qc.invalidateQueries({ queryKey: ["pilot-tjm-settings"] });
+      toast.success(`Paramètres TJM ${year} enregistrés`);
+      qc.invalidateQueries({ queryKey: ["pilot-tjm-annuel", year] });
     },
     onError: (e: Error) => toast.error(e.message),
   });
@@ -264,6 +307,9 @@ function TjmSettingsCard() {
       <CardHeader className="pb-2">
         <CardTitle className="flex items-center gap-2 text-base">
           <CalendarClock className="h-4 w-4 text-primary" /> Taux journalier moyen (TJM)
+          <span className="ml-auto">
+            <YearTabs value={year} onChange={setYear} />
+          </span>
         </CardTitle>
       </CardHeader>
       <CardContent className="space-y-5">
