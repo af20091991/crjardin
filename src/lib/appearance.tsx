@@ -395,7 +395,6 @@ export const EXPOSED_APPEARANCE_KEYS: readonly (keyof Appearance)[] = [
   "primary",
   "textScale",
   "density",
-  "contentWidth",
 ];
 
 /**

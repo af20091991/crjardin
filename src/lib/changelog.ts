@@ -24,6 +24,17 @@ export const THEME_LABELS: ChangeTheme[] = [
 export const CHANGELOG: ChangeEntry[] = [
   {
     date: "2026-12-04",
+    version: "2.8.25",
+    theme: "Général",
+    title: "Personnalisation : quatre blocs et base neutre",
+    details: [
+      "La page Personnalisation tient en quatre blocs : thème, couleur principale, texte et densité, aperçu en direct.",
+      "Le bouton Base neutre remet ces réglages à leur valeur par défaut ; les autres réglages restent enregistrés.",
+      "La largeur du contenu n'est plus proposée dans la personnalisation.",
+    ],
+  },
+  {
+    date: "2026-12-04",
     version: "2.8.24",
     theme: "Général",
     title: "Personnalisation : aperçu en direct et réglages allégés",
