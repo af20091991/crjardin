@@ -303,3 +303,16 @@ export async function signedMissionPhotoUrl(storagePath: string): Promise<string
   if (error) throw error;
   return data.signedUrl;
 }
+
+/** Prestataires supplémentaires par mission (table mission_prestataires_supplementaires). */
+export async function listSupplementaryProviders(): Promise<Map<string, string[]>> {
+  const { data, error } = await supabase
+    .from("mission_prestataires_supplementaires" as never)
+    .select("mission_id, subcontractor_id");
+  if (error) throw error;
+  const out = new Map<string, string[]>();
+  for (const r of (data ?? []) as unknown as { mission_id: string; subcontractor_id: string }[]) {
+    out.set(r.mission_id, [...(out.get(r.mission_id) ?? []), r.subcontractor_id]);
+  }
+  return out;
+}
