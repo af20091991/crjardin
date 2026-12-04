@@ -108,6 +108,13 @@ import {
   type WorksiteSheet,
 } from "@/lib/worksite";
 import { listClients } from "@/lib/clients";
+import {
+  listMissions,
+  listSubcontractors,
+  listSupplementaryProviders,
+  providersLabel,
+  type SubcontractorMission,
+} from "@/lib/subcontractors";
 import { getSstForecast } from "@/lib/meteo-sst.functions";
 import {
   buildOpenMeteoUrl,
@@ -120,6 +127,7 @@ import { parseWorksiteIntervenants } from "@/lib/worksite-sst";
 import { cn } from "@/lib/utils";
 
 const PLANNING_LIST_STORAGE_KEY = "sst-calendar-planning-list";
+const EMPTY_SUPP_MAP = new Map<string, string[]>();
 
 const WEEKDAYS = ["Lun", "Mar", "Mer", "Jeu", "Ven", "Sam", "Dim"];
 
@@ -278,6 +286,32 @@ function CalendrierSstPage() {
     [worksiteSheets, dateWindow],
   );
   const byDate = useMemo(() => groupByDate(entries), [entries]);
+  // Missions SST (sous-traitance) : affichées sur leur date, avec tous les prestataires.
+  const { data: sstMissions = [] } = useQuery({
+    queryKey: ["sst-missions"],
+    queryFn: listMissions,
+  });
+  const { data: sstList = [] } = useQuery({
+    queryKey: ["sst-list"],
+    queryFn: listSubcontractors,
+  });
+  const { data: suppMap = EMPTY_SUPP_MAP } = useQuery({
+    queryKey: ["sst-supplementary-providers"],
+    queryFn: listSupplementaryProviders,
+  });
+  const sstNameOf = (id: string) => sstList.find((s) => s.id === id)?.name ?? "Sous-traitant";
+  const missionLabel = (m: SubcontractorMission) =>
+    `${providersLabel(sstNameOf(m.subcontractor_id), (suppMap.get(m.id) ?? []).map(sstNameOf))} · ${m.service_requested}`;
+  const missionsByDate = useMemo(() => {
+    const map = new Map<string, SubcontractorMission[]>();
+    for (const m of sstMissions) {
+      if (m.archived_at) continue;
+      const iso = m.mission_date.slice(0, 10);
+      if (iso < dateWindow.start || iso > dateWindow.end) continue;
+      map.set(iso, [...(map.get(iso) ?? []), m]);
+    }
+    return map;
+  }, [sstMissions, dateWindow]);
   const grid = useMemo(() => monthGridDates(cursor.year, cursor.month), [cursor]);
   const monthRange = monthWindow(cursor.year, cursor.month);
   const tone = toneClasses(preferences.tone);
@@ -797,6 +831,9 @@ function CalendrierSstPage() {
                         highlighted={sheet.id === highlightedPlanningId}
                       />
                     ))}
+                    {(missionsByDate.get(iso) ?? []).map((m) => (
+                      <SubcontractorMissionChip key={m.id} label={missionLabel(m)} detailed />
+                    ))}
                   </div>
                 </div>
               ))
@@ -914,6 +951,10 @@ function CalendrierSstPage() {
                               const items = [
                                 ...dayEntries.map((entry) => ({ kind: "entry" as const, entry })),
                                 ...dayPlannings.map((sheet) => ({ kind: "sheet" as const, sheet })),
+                                ...(missionsByDate.get(iso) ?? []).map((mission) => ({
+                                  kind: "mission" as const,
+                                  mission,
+                                })),
                               ];
                               const ordered = highlightedPlanningId
                                 ? [
@@ -956,6 +997,12 @@ function CalendrierSstPage() {
                                       setOpenComment(null);
                                       setSelectedDate(iso);
                                     }}
+                                  />
+                                ) : item.kind === "mission" ? (
+                                  <SubcontractorMissionChip
+                                    key={item.mission.id}
+                                    label={missionLabel(item.mission)}
+                                    detailed={detailed}
                                   />
                                 ) : (
                                   <WorksitePlanningChip
@@ -1043,6 +1090,20 @@ function CalendrierSstPage() {
         pending={declare.isPending || updateComment.isPending || remove.isPending}
       />
     </>
+  );
+}
+
+function SubcontractorMissionChip({ label, detailed }: { label: string; detailed: boolean }) {
+  return (
+    <span
+      className={cn(
+        "block truncate rounded-md border border-violet-300 bg-violet-50 px-1.5 py-0.5 text-violet-900",
+        detailed ? "text-xs" : "text-[10px]",
+      )}
+      title={label}
+    >
+      Mission SST · {label}
+    </span>
   );
 }
 

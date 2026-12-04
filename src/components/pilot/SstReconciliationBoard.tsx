@@ -5,7 +5,13 @@ import { Badge } from "@/components/ui/badge";
 import { SstReconciliationCard } from "@/components/pilot/SstReconciliationCard";
 import { createCaEntry, listCaEntries, updateCaEntry } from "@/lib/pilot-ca";
 import { listClients } from "@/lib/clients";
-import { listMissions, listSubcontractors, type SubcontractorMission } from "@/lib/subcontractors";
+import {
+  listMissions,
+  listSubcontractors,
+  listSupplementaryProviders,
+  providersLabel,
+  type SubcontractorMission,
+} from "@/lib/subcontractors";
 import { RECONCILIATION_YEAR, sstMissionCost, sstReconciliation } from "@/lib/sst-accounting-gap";
 
 function isoDateFr(iso: string): string {
@@ -53,8 +59,14 @@ export function SstReconciliationBoard({ year = RECONCILIATION_YEAR }: { year?: 
     [clientsQ.data],
   );
   const subName = (id: string) => sstNames.get(id) ?? "SST";
+  const { data: suppMap = new Map<string, string[]>() } = useQuery({
+    queryKey: ["sst-supplementary-providers"],
+    queryFn: listSupplementaryProviders,
+  });
+  const missionSstLabel = (m: SubcontractorMission) =>
+    providersLabel(subName(m.subcontractor_id), (suppMap.get(m.id) ?? []).map(subName));
   const missionLabel = (m: SubcontractorMission) =>
-    `${isoDateFr(m.mission_date)} · ${subName(m.subcontractor_id)} · ${
+    `${isoDateFr(m.mission_date)} · ${missionSstLabel(m)} · ${
       m.client_id ? (clientNames.get(m.client_id) ?? "client inconnu") : "sans client"
     }`;
 
@@ -101,7 +113,7 @@ export function SstReconciliationBoard({ year = RECONCILIATION_YEAR }: { year?: 
             year: y,
             month: mo,
             kind: "charge",
-            designation: `SST ${subName(m.subcontractor_id)} · ${isoDateFr(m.mission_date)}`,
+            designation: `SST ${missionSstLabel(m)} · ${isoDateFr(m.mission_date)}`,
             amount_ht: sstMissionCost(m),
             is_fixed: false,
             charge_category: "SST",

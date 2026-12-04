@@ -50,6 +50,9 @@ import {
   deleteMission,
   MISSION_STATUS_META,
   type SubcontractorMission,
+  listSupplementaryProviders,
+  providersLabel,
+  setSupplementaryProviders,
 } from "@/lib/subcontractors";
 import { listClients } from "@/lib/clients";
 import { listChargeRows, listSalesByYear } from "@/lib/pilot-charges";
@@ -91,6 +94,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { sendSstMissionAssignedEmail } from "@/lib/sst-mission-email.functions";
 import { EmptyState } from "@/components/pilot/EmptyState";
 
+const EMPTY_SUPP = new Map<string, string[]>();
 const pct = (n: number | null | undefined) => (n == null ? "—" : `${formatPercent(n)}`);
 
 /** `journalOnly` : tableau du journal seul (les synthèses vivent dans le tableau de bord). */
@@ -120,6 +124,13 @@ export function SstProfitabilityTab({ journalOnly = false }: { journalOnly?: boo
       ? "Chargement des missions sous-traitées impossible : les graphiques ne peuvent pas être calculés."
       : null;
   const { data: ssts = [] } = useQuery({ queryKey: ["sst-list"], queryFn: listSubcontractors });
+  const { data: suppMap = EMPTY_SUPP } = useQuery({
+    queryKey: ["sst-supplementary-providers"],
+    queryFn: listSupplementaryProviders,
+  });
+  const sstNameOf = (id: string) => ssts.find((s) => s.id === id)?.name ?? "Sous-traitant";
+  const sstLabel = (r: { sstName: string; mission: { id: string } }) =>
+    providersLabel(r.sstName, (suppMap.get(r.mission.id) ?? []).map(sstNameOf));
   const { data: clients = [] } = useQuery({ queryKey: ["clients"], queryFn: listClients });
   const { data: lists = [] } = useQuery({
     queryKey: ["sst-lists"],
@@ -174,10 +185,22 @@ export function SstProfitabilityTab({ journalOnly = false }: { journalOnly?: boo
       }).filter((r) => {
         if (sstFilter !== "all" && r.mission.subcontractor_id !== sstFilter) return false;
         if (!search.trim()) return true;
-        const hay = `${r.sstName} ${r.clientName} ${r.mission.service_requested} ${r.mission.prestation ?? ""}`;
+        const hay = `${sstLabel(r)} ${r.clientName} ${r.mission.service_requested} ${r.mission.prestation ?? ""}`;
         return hay.toLowerCase().includes(search.toLowerCase());
       }),
-    [missions, pnl, ssts, clients, mode, showArchived, year, sstFilter, search, costOverride],
+    [
+      missions,
+      pnl,
+      ssts,
+      suppMap,
+      clients,
+      mode,
+      showArchived,
+      year,
+      sstFilter,
+      search,
+      costOverride,
+    ],
   );
 
   const totals = useMemo(() => sstTotals(rows), [rows]);
@@ -325,7 +348,7 @@ export function SstProfitabilityTab({ journalOnly = false }: { journalOnly?: boo
         entity: "mission",
         entity_id: row.mission.id,
         action: next ? "archive" : "restore",
-        label: `${row.sstName} — ${row.mission.service_requested}`,
+        label: `${sstLabel(row)} — ${row.mission.service_requested}`,
         before_data: { archived_at: row.mission.archived_at },
         after_data: { archived_at: next },
       });
@@ -372,7 +395,7 @@ export function SstProfitabilityTab({ journalOnly = false }: { journalOnly?: boo
         entity: "mission",
         entity_id: created.id,
         action: "duplicate",
-        label: `${row.sstName} — ${m.service_requested}`,
+        label: `${sstLabel(row)} — ${m.service_requested}`,
         after_data: { source: m.id },
       });
     },
@@ -389,7 +412,7 @@ export function SstProfitabilityTab({ journalOnly = false }: { journalOnly?: boo
         entity: "mission",
         entity_id: row.mission.id,
         action: "delete",
-        label: `${row.sstName} — ${row.mission.service_requested}`,
+        label: `${sstLabel(row)} — ${row.mission.service_requested}`,
         before_data: row.mission as unknown as Record<string, unknown>,
       });
       await deleteMission(row.mission.id);
@@ -414,7 +437,7 @@ export function SstProfitabilityTab({ journalOnly = false }: { journalOnly?: boo
     const data = rows.map((r) => ({
       Date: r.mission.mission_date,
       Chantier: r.mission.service_requested,
-      "Sous-traitant": r.sstName,
+      "Sous-traitant": sstLabel(r),
       Client: r.clientName,
       Prestation: r.mission.prestation ?? r.mission.service_requested,
       Catégorie: r.mission.category ?? "",
@@ -647,7 +670,7 @@ export function SstProfitabilityTab({ journalOnly = false }: { journalOnly?: boo
                             {r.mission.archived_at && <Badge variant="outline">Archivée</Badge>}
                           </div>
                         </TableCell>
-                        <TableCell className="font-medium">{r.sstName}</TableCell>
+                        <TableCell className="font-medium">{sstLabel(r)}</TableCell>
                         <TableCell>{r.mission.autonomy ?? "—"}</TableCell>
                         <TableCell>{r.mission.parallel_worksite ?? "—"}</TableCell>
                         <TableCell className="text-right">
@@ -762,7 +785,7 @@ export function SstProfitabilityTab({ journalOnly = false }: { journalOnly?: boo
                           <p className="truncate font-medium">{r.mission.service_requested}</p>
                           {r.mission.archived_at && <Badge variant="outline">Archivée</Badge>}
                         </div>
-                        <p className="text-sm text-muted-foreground">{r.sstName}</p>
+                        <p className="text-sm text-muted-foreground">{sstLabel(r)}</p>
                       </div>
                       <ProfitSignal level={signalFromMarginPct(r.marginPct)} compact />
                     </div>
@@ -1049,6 +1072,8 @@ export function SstProfitabilityTab({ journalOnly = false }: { journalOnly?: boo
           <SstRowDialog
             mission={editing}
             lists={lists}
+            subcontractors={ssts}
+            extraInitial={suppMap.get(editing.id) ?? []}
             onDone={() => {
               setEditing(null);
               refresh();
@@ -1064,12 +1089,19 @@ export function SstProfitabilityTab({ journalOnly = false }: { journalOnly?: boo
 function SstRowDialog({
   mission,
   lists,
+  subcontractors,
+  extraInitial,
   onDone,
 }: {
   mission: SubcontractorMission;
   lists: { kind: string; value: string; is_active: boolean }[];
+  subcontractors: { id: string; name: string }[];
+  extraInitial: string[];
   onDone: () => void;
 }) {
+  const [extraIds, setExtraIds] = useState<string[]>(extraInitial);
+  const toggleExtra = (id: string) =>
+    setExtraIds((cur) => (cur.includes(id) ? cur.filter((x) => x !== id) : [...cur, id]));
   const [form, setForm] = useState({
     mission_date: mission.mission_date,
     prestation: mission.prestation ?? "",
@@ -1111,6 +1143,10 @@ function SstRowDialog({
         report_notes: form.report_notes || null,
       };
       await updateMission(mission.id, patch);
+      await setSupplementaryProviders(
+        mission.id,
+        extraIds.filter((id) => id !== mission.subcontractor_id),
+      );
       await logSst({
         entity: "mission",
         entity_id: mission.id,
@@ -1186,6 +1222,30 @@ function SstRowDialog({
       <DialogHeader>
         <DialogTitle>Journal SST — {mission.service_requested}</DialogTitle>
       </DialogHeader>
+      <div className="space-y-1.5">
+        <Label className="text-xs">Prestataires supplémentaires (facultatif)</Label>
+        <div className="flex flex-wrap gap-2">
+          {subcontractors
+            .filter((x) => x.id !== mission.subcontractor_id)
+            .map((x) => {
+              const on = extraIds.includes(x.id);
+              return (
+                <button
+                  key={x.id}
+                  type="button"
+                  aria-pressed={on}
+                  onClick={() => toggleExtra(x.id)}
+                  className={
+                    "rounded-md border px-3 py-1 text-sm " +
+                    (on ? "border-primary bg-primary text-primary-foreground" : "border-border")
+                  }
+                >
+                  {x.name}
+                </button>
+              );
+            })}
+        </div>
+      </div>
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
         {field("Date", "mission_date", "date")}
         {selectField("Prestation", "prestation", "prestation")}

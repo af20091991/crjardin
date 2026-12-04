@@ -3,7 +3,12 @@ import { LoadingState } from "@/components/pilot/LoadingState";
 import { usePilotPeriod, usePilotYear } from "@/lib/pilot-mode";
 import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import { useRole } from "@/hooks/use-role";
-import { listMissions, listSubcontractors } from "@/lib/subcontractors";
+import {
+  listMissions,
+  listSubcontractors,
+  listSupplementaryProviders,
+  providersLabel,
+} from "@/lib/subcontractors";
 import { isSstCharge, linkChargesToMissions, shouldAutoClassifySst } from "@/lib/sst-charges";
 import { NO_SHEET_STATUS } from "@/lib/sst-accounting-gap";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -294,6 +299,10 @@ function CaPage() {
   // Missions SST déjà saisies : sert à relier les charges « SST » sans double comptage.
   const sstMissionsQ = useQuery({ queryKey: ["sst-missions"], queryFn: listMissions });
   const sstListQ = useQuery({ queryKey: ["sst-list"], queryFn: listSubcontractors });
+  const suppMapQ = useQuery({
+    queryKey: ["sst-supplementary-providers"],
+    queryFn: listSupplementaryProviders,
+  });
 
   // Largeurs de colonnes du tableau des ventes (ajustables à la souris).
   const salesCols = useColumnWidths("pilot-ca-ventes", {
@@ -544,7 +553,9 @@ function CaPage() {
   const sstMissionLabel = (missionId: string) => {
     const m = (sstMissionsQ.data ?? []).find((x) => x.id === missionId);
     if (!m) return "";
-    const sst = (sstListQ.data ?? []).find((x) => x.id === m.subcontractor_id)?.name;
+    const nameOf = (id: string) => (sstListQ.data ?? []).find((x) => x.id === id)?.name ?? "";
+    const extras = (suppMapQ.data ?? new Map<string, string[]>()).get(m.id) ?? [];
+    const sst = providersLabel(nameOf(m.subcontractor_id), extras.map(nameOf));
     return [sst, clients.find((c) => c.id === m.client_id)?.name].filter(Boolean).join(" · ");
   };
 
