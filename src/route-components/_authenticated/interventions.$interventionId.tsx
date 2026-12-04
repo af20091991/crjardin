@@ -515,9 +515,7 @@ function InterventionDetail() {
       setLogPending((prev) =>
         resumed ? outcome.logPending : [...new Set([...prev, ...outcome.logPending])],
       );
-      setAcceptedTo((prev) => [
-        ...new Set([...prev, ...outcome.sent, ...outcome.logPending]),
-      ]);
+      setAcceptedTo((prev) => [...new Set([...prev, ...outcome.sent, ...outcome.logPending])]);
       invIv();
       qc.invalidateQueries({ queryKey: ["report-history", interventionId] });
       // Les listes d'interventions du client doivent être rafraîchies pour que
