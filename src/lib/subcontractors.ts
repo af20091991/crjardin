@@ -316,3 +316,8 @@ export async function listSupplementaryProviders(): Promise<Map<string, string[]
   }
   return out;
 }
+
+/** Libellé d'une mission : prestataire principal puis prestataires supplémentaires. */
+export function providersLabel(mainName: string, extraNames: string[]): string {
+  return [mainName, ...extraNames].join(" + ");
+}
