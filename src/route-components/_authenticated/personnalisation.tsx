@@ -4,6 +4,7 @@ import { SegRow, SwitchRow } from "@/components/settings/SettingRows";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
+import { useRole } from "@/hooks/use-role";
 import { Slider } from "@/components/ui/slider";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import {
@@ -42,6 +43,7 @@ import {
   effectiveValueAlign,
   FONT_GROUPS,
   FONT_STACKS,
+  DEFAULT_APPEARANCE,
 } from "@/lib/appearance";
 
 import {
@@ -92,75 +94,172 @@ function SectionHeading({ title, description }: { title: string; description: st
   );
 }
 
-/** Base minimale de personnalisation : seuls ces réglages sont exposés pour l'instant. */
-function PersonalizationEssentials() {
-  const { appearance, setAppearance } = useAppearance();
+/** Réglages exposés : seuls ceux-ci sont modifiables tant que le mode avancé est masqué. */
+const PERSONALIZATION_KEYS = ["theme", "primary", "textScale", "density", "contentWidth"] as const;
+
+const THEME_LABELS: Record<ThemeMode, string> = {
+  light: "Clair",
+  dark: "Sombre",
+  auto: "Automatique",
+};
+const TEXT_LABELS: Record<TextScale, string> = {
+  small: "Petite",
+  normal: "Normale",
+  large: "Grande",
+};
+const DENSITY_LABELS: Record<Density, string> = { comfortable: "Confortable", compact: "Compacte" };
+const WIDTH_LABELS: Record<ContentWidth, string> = {
+  comfortable: "Confortable",
+  full: "Pleine largeur",
+};
+
+function toOptions<T extends string>(labels: Record<T, string>): { value: T; label: string }[] {
+  return (Object.keys(labels) as T[]).map((value) => ({ value, label: labels[value] }));
+}
+
+/** Aperçu en direct : utilise les mêmes jetons CSS que l'application, il se met à jour à chaque clic. */
+function PersonalizationPreview() {
+  const { appearance } = useAppearance();
   return (
-    <Card className="lg:col-span-2">
-      <CardHeader>
-        <CardTitle className="font-serif text-base">Personnalisation</CardTitle>
+    <Card className="lg:sticky lg:top-4" data-personalization="preview">
+      <CardHeader className="border-b border-border/70 pb-4">
+        <CardTitle className="font-serif text-base">Aperçu en direct</CardTitle>
       </CardHeader>
-      <CardContent className="space-y-6">
-        <SegRow<ThemeMode>
-          label="Thème"
-          value={appearance.theme}
-          onChange={(v) => setAppearance({ theme: v })}
-          options={[
-            { value: "light", label: "Clair" },
-            { value: "dark", label: "Sombre" },
-            { value: "auto", label: "Automatique" },
-          ]}
-        />
-        <div className="space-y-2">
-          <Label>Couleur principale</Label>
-          <div className="flex flex-wrap items-center gap-2">
-            {PRIMARY_PRESETS.map((c) => (
-              <Swatch
-                key={c}
-                color={c}
-                active={appearance.primary.toLowerCase() === c.toLowerCase()}
-                onClick={() => setAppearance({ primary: c })}
-              />
-            ))}
-            <input
-              type="color"
-              value={appearance.primary}
-              onChange={(e) => setAppearance({ primary: e.target.value })}
-              className="h-9 w-9 cursor-pointer rounded-full border border-border bg-transparent p-0.5"
-              aria-label="Couleur principale personnalisée"
-            />
+      <CardContent className="space-y-4 pt-5">
+        <div className="space-y-4 rounded-xl border border-border bg-background p-4">
+          <div className="flex items-center justify-between gap-3">
+            <p className="font-serif text-base font-semibold">Tableau de bord</p>
+            <span className="rounded-full bg-primary px-2.5 py-0.5 text-xs font-medium text-primary-foreground">
+              En cours
+            </span>
+          </div>
+          <div className="grid grid-cols-2 gap-3">
+            <div className="rounded-lg border border-border bg-card p-3">
+              <p className="text-xs text-muted-foreground">Chiffre d'affaires</p>
+              <p className="font-semibold">12 400 €</p>
+            </div>
+            <div className="rounded-lg border border-border bg-card p-3">
+              <p className="text-xs text-muted-foreground">Heures</p>
+              <p className="font-semibold">86 h</p>
+            </div>
+          </div>
+          <div className="space-y-1.5">
+            <p className="text-xs text-muted-foreground">Avancement</p>
+            <div className="h-2 rounded-full bg-muted">
+              <div className="h-2 w-2/3 rounded-full bg-primary" />
+            </div>
+          </div>
+          <div className="flex gap-2">
+            <Button size="sm">Action principale</Button>
+            <Button size="sm" variant="outline">
+              Secondaire
+            </Button>
           </div>
         </div>
-        <SegRow<TextScale>
-          label="Taille du texte"
-          value={appearance.textScale}
-          onChange={(v) => setAppearance({ textScale: v })}
-          options={[
-            { value: "small", label: "Petite" },
-            { value: "normal", label: "Normale" },
-            { value: "large", label: "Grande" },
-          ]}
-        />
-        <SegRow<Density>
-          label="Densité"
-          value={appearance.density}
-          onChange={(v) => setAppearance({ density: v })}
-          options={[
-            { value: "comfortable", label: "Confortable" },
-            { value: "compact", label: "Compacte" },
-          ]}
-        />
-        <SegRow<ContentWidth>
-          label="Largeur maximale du contenu"
-          value={appearance.contentWidth}
-          onChange={(v) => setAppearance({ contentWidth: v })}
-          options={[
-            { value: "comfortable", label: "Confortable" },
-            { value: "full", label: "Pleine largeur" },
-          ]}
-        />
+        <p className="text-xs text-muted-foreground">
+          Exemple fictif, uniquement pour visualiser les réglages.
+        </p>
+        <dl className="grid grid-cols-2 gap-x-4 gap-y-1 text-sm">
+          <dt className="text-muted-foreground">Thème</dt>
+          <dd>{THEME_LABELS[appearance.theme]}</dd>
+          <dt className="text-muted-foreground">Texte</dt>
+          <dd>{TEXT_LABELS[appearance.textScale]}</dd>
+          <dt className="text-muted-foreground">Densité</dt>
+          <dd>{DENSITY_LABELS[appearance.density]}</dd>
+          <dt className="text-muted-foreground">Largeur</dt>
+          <dd>{WIDTH_LABELS[appearance.contentWidth]}</dd>
+        </dl>
       </CardContent>
     </Card>
+  );
+}
+
+/** Réglages de base (apparence) et aperçu côte à côte sur grand écran. */
+function PersonalizationEssentials() {
+  const { appearance, setAppearance } = useAppearance();
+  const { isAdmin } = useRole();
+  const changed = PERSONALIZATION_KEYS.some((k) => appearance[k] !== DEFAULT_APPEARANCE[k]);
+
+  // Réinitialise uniquement les cinq réglages exposés : les réglages masqués gardent leur valeur.
+  const resetPersonalization = () =>
+    setAppearance({
+      theme: DEFAULT_APPEARANCE.theme,
+      primary: DEFAULT_APPEARANCE.primary,
+      textScale: DEFAULT_APPEARANCE.textScale,
+      density: DEFAULT_APPEARANCE.density,
+      contentWidth: DEFAULT_APPEARANCE.contentWidth,
+    });
+
+  return (
+    <div className="grid gap-5 lg:col-span-2 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] lg:items-start">
+      <Card>
+        <CardHeader className="flex-row items-center justify-between space-y-0 pb-4">
+          <CardTitle className="font-serif text-base">Réglages</CardTitle>
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={resetPersonalization}
+            disabled={!isAdmin || !changed}
+          >
+            <RotateCcw className="mr-1.5 h-4 w-4" /> Valeurs par défaut
+          </Button>
+        </CardHeader>
+        <CardContent className="space-y-6">
+          {!isAdmin && (
+            <p className="rounded-lg bg-muted px-3 py-2 text-sm text-muted-foreground">
+              Seul un administrateur peut modifier l'apparence de l'application.
+            </p>
+          )}
+          <fieldset disabled={!isAdmin} className="space-y-6 disabled:opacity-60">
+            <SegRow<ThemeMode>
+              label="Thème"
+              value={appearance.theme}
+              onChange={(v) => setAppearance({ theme: v })}
+              options={toOptions(THEME_LABELS)}
+            />
+            <div className="space-y-2">
+              <Label>Couleur principale</Label>
+              <div className="flex flex-wrap items-center gap-2">
+                {PRIMARY_PRESETS.map((c) => (
+                  <Swatch
+                    key={c}
+                    color={c}
+                    active={appearance.primary.toLowerCase() === c.toLowerCase()}
+                    onClick={() => setAppearance({ primary: c })}
+                  />
+                ))}
+                <input
+                  type="color"
+                  value={appearance.primary}
+                  onChange={(e) => setAppearance({ primary: e.target.value })}
+                  className="h-9 w-9 cursor-pointer rounded-full border border-border bg-transparent p-0.5"
+                  aria-label="Couleur principale personnalisée"
+                />
+              </div>
+            </div>
+            <SegRow<TextScale>
+              label="Taille du texte"
+              value={appearance.textScale}
+              onChange={(v) => setAppearance({ textScale: v })}
+              options={toOptions(TEXT_LABELS)}
+            />
+            <SegRow<Density>
+              label="Densité"
+              value={appearance.density}
+              onChange={(v) => setAppearance({ density: v })}
+              options={toOptions(DENSITY_LABELS)}
+            />
+            <SegRow<ContentWidth>
+              label="Largeur maximale du contenu"
+              value={appearance.contentWidth}
+              onChange={(v) => setAppearance({ contentWidth: v })}
+              options={toOptions(WIDTH_LABELS)}
+            />
+          </fieldset>
+        </CardContent>
+      </Card>
+      <PersonalizationPreview />
+    </div>
   );
 }
 
@@ -197,22 +296,16 @@ function PersonnalisationPage() {
   return (
     <AppShell title="Personnalisation">
       <div data-personalization="root" className="mx-auto grid max-w-6xl gap-5 lg:grid-cols-2">
-        <div className="flex items-center justify-between gap-4 lg:col-span-2">
-          <div className="flex items-center gap-3">
-            <div className="grid h-11 w-11 place-items-center rounded-xl bg-primary/10 text-primary">
-              <Palette className="h-6 w-6" />
-            </div>
-            <div>
-              <h2 className="font-serif text-lg font-semibold">Apparence de l'application</h2>
-              <p className="text-sm text-muted-foreground">
-                Choisissez les couleurs, le thème et l'agencement. Les changements s'appliquent
-                instantanément à tous les utilisateurs de Pilot Pro.
-              </p>
-            </div>
+        <div className="flex items-center gap-3 lg:col-span-2">
+          <div className="grid h-11 w-11 place-items-center rounded-xl bg-primary/10 text-primary">
+            <Palette className="h-6 w-6" />
           </div>
-          <Button variant="outline" size="sm" onClick={reset}>
-            <RotateCcw className="mr-1.5 h-4 w-4" /> Réinitialiser
-          </Button>
+          <div>
+            <h2 className="font-serif text-lg font-semibold">Personnalisation</h2>
+            <p className="text-sm text-muted-foreground">
+              Chaque changement s'affiche dans l'aperçu et s'applique à toute l'application.
+            </p>
+          </div>
         </div>
 
         <PersonalizationEssentials />

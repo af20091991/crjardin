@@ -24,6 +24,17 @@ export const THEME_LABELS: ChangeTheme[] = [
 export const CHANGELOG: ChangeEntry[] = [
   {
     date: "2026-12-04",
+    version: "2.8.24",
+    theme: "Général",
+    title: "Personnalisation : aperçu en direct et réglages allégés",
+    details: [
+      "Un aperçu en direct, à côté des réglages, montre immédiatement le résultat de chaque changement.",
+      "Le bouton Valeurs par défaut ne remet que les réglages visibles et reste inactif tant que rien n'a changé.",
+      "Pour les non-administrateurs, les réglages sont affichés en lecture seule avec une explication.",
+    ],
+  },
+  {
+    date: "2026-12-04",
     version: "2.8.23",
     theme: "Général",
     title: "Personnalisation simplifiée : base minimale et rubriques réorganisées",
