@@ -18,7 +18,7 @@ import { usePilotScope } from "@/lib/pilot-mode";
 import { listClients } from "@/lib/clients";
 import { listCaEntries } from "@/lib/pilot-ca";
 import { listChargeRows, listSalesByYear } from "@/lib/pilot-charges";
-import { listMissions, listSubcontractors } from "@/lib/subcontractors";
+import { listMissions, listSubcontractors, listSupplementaryProviders } from "@/lib/subcontractors";
 import { sstChargeLines, sstByProvider, isAccompanied, isSstCharge } from "@/lib/sst-charges";
 import {
   sstRows,
@@ -455,15 +455,13 @@ export function SstDashboard() {
   const modeMix = useMemo(() => monthlyModeMix(scopedRows), [scopedRows]);
   const missionsByMonth = useMemo(() => monthlyBySubcontractor(scopedRows, 5), [scopedRows]);
   const today = new Date().toISOString().slice(0, 10);
-  const upcoming = useMemo(
-    () =>
-      upcomingMissions(
-        missions.filter((m) => new Date(m.mission_date).getFullYear() === year),
-        today,
-        6,
-      ),
-    [missions, year, today],
-  );
+  // Missions à venir : affichées quelle que soit l'année sélectionnée.
+  const upcoming = useMemo(() => upcomingMissions(missions, today, 6), [missions, today]);
+  const supplementaryQ = useQuery({
+    queryKey: ["sst-supplementary-providers"],
+    queryFn: listSupplementaryProviders,
+  });
+  const supplementary = supplementaryQ.data ?? new Map<string, string[]>();
   const clientNames = useMemo(() => new Map(clients.map((c) => [c.id, c.name])), [clients]);
   const sstNames = useMemo(() => new Map(ssts.map((s) => [s.id, s.name])), [ssts]);
 
@@ -948,7 +946,12 @@ export function SstDashboard() {
                   <span className="min-w-0">
                     <span className="font-medium tabular-nums">{dateFr(m.mission_date)}</span>
                     {" · "}
-                    {sstNames.get(m.subcontractor_id) ?? "Sous-traitant"}
+                    {[
+                      sstNames.get(m.subcontractor_id) ?? "Sous-traitant",
+                      ...(supplementary.get(m.id) ?? []).map(
+                        (id) => sstNames.get(id) ?? "Sous-traitant",
+                      ),
+                    ].join(" + ")}
                     {" · "}
                     {m.prestation || m.service_requested}
                   </span>
