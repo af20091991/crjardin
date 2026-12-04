@@ -8,6 +8,13 @@ on:
 permissions:
   contents: read
 
+# Un seul déploiement à la fois : deux envois FTP simultanés vers le même dossier
+# peuvent mélanger les fichiers de deux builds. Les déploiements en cours ne sont pas
+# interrompus ; seul le plus récent déploiement en attente est conservé.
+concurrency:
+  group: deploy-o2switch
+  cancel-in-progress: false
+
 jobs:
   deploy:
     runs-on: ubuntu-latest
