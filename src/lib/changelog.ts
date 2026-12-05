@@ -23,6 +23,19 @@ export const THEME_LABELS: ChangeTheme[] = [
 // Historique des évolutions de l'application — du plus récent au plus ancien.
 export const CHANGELOG: ChangeEntry[] = [
   {
+    date: "2026-12-05",
+    version: "2.8.26",
+    theme: "Général",
+    title: "SST : rubrique Activité fiabilisée et fiche mission sur mobile",
+    details: [
+      "Heures économisées : seules les heures saisies sont comptées ; une mission sans saisie n'est plus remplacée par ses heures réalisées.",
+      "Tableau des heures : colonne Écart, ligne Autres au-delà de 8 sous-traitants et ligne Total.",
+      "Autonome / chantier : ligne Total, alerte sur les missions non classées et sous-titre aligné sur le filtre de période.",
+      "Création de mission : choix du type de sous-traitance (non classée par défaut).",
+      "La fiche de création de mission s'affiche correctement sur téléphone.",
+    ],
+  },
+  {
     date: "2026-12-04",
     version: "2.8.25",
     theme: "Général",

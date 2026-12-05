@@ -40,6 +40,7 @@ import { sstDuplicateReport, sstDuplicateTotal } from "@/lib/sst-duplicates";
 import {
   hourlyByPrestation,
   hoursBySubcontractor,
+  hoursTable,
   monthlyBySubcontractor,
   monthlyModeMix,
   priceGaps,
@@ -53,6 +54,8 @@ const MARGIN_TARGET = 25;
 const eur = (n: number) => formatEuro(n);
 const pct = (n: number | null) => (n == null ? "—" : formatPercent(n));
 const monthLabel = (key: string) => `${key.slice(5, 7)}/${key.slice(2, 4)}`;
+/** Écart signé en heures (« +2,0 h » / « −1,5 h »), « — » si non calculable. */
+const formatGap = (n: number | null) => (n == null ? "—" : `${n > 0 ? "+" : ""}${formatHours(n)}`);
 const dateFr = (iso: string) =>
   new Date(`${iso.slice(0, 10)}T12:00:00`).toLocaleDateString("fr-FR");
 
@@ -451,8 +454,21 @@ export function SstDashboard() {
 
   const gaps = useMemo(() => priceGaps(scopedRows), [scopedRows]);
   const rates = useMemo(() => hourlyByPrestation(scopedRows), [scopedRows]);
-  const hoursBySub = useMemo(() => hoursBySubcontractor(scopedRows).slice(0, 8), [scopedRows]);
+  const hoursAll = useMemo(() => hoursBySubcontractor(scopedRows), [scopedRows]);
+  const hoursView = useMemo(() => hoursTable(hoursAll, 8), [hoursAll]);
   const modeMix = useMemo(() => monthlyModeMix(scopedRows), [scopedRows]);
+  const modeTotals = useMemo(
+    () =>
+      modeMix.reduce(
+        (acc, m) => ({
+          autonome: acc.autonome + m.autonome,
+          chantier: acc.chantier + m.chantier,
+          nonClassee: acc.nonClassee + m.nonClassee,
+        }),
+        { autonome: 0, chantier: 0, nonClassee: 0 },
+      ),
+    [modeMix],
+  );
   const missionsByMonth = useMemo(() => monthlyBySubcontractor(scopedRows, 5), [scopedRows]);
   const today = new Date().toISOString().slice(0, 10);
   // Missions à venir : affichées quelle que soit l'année sélectionnée.
@@ -598,8 +614,16 @@ export function SstDashboard() {
         />
         <Kpi
           label="Temps économisé"
-          value={formatHours(totals.hoursSaved)}
-          sub="Heures non réalisées par vous grâce à la sous-traitance"
+          value={
+            totals.missionsWithoutSavedHours === totals.missions
+              ? "—"
+              : formatHours(totals.hoursSaved)
+          }
+          sub={
+            totals.missionsWithoutSavedHours > 0
+              ? `${totals.missionsWithoutSavedHours} mission(s) sans heures économisées saisies`
+              : "Heures non réalisées par vous grâce à la sous-traitance"
+          }
         />
         <Kpi
           label="Part SST dans le CA"
@@ -746,7 +770,12 @@ export function SstDashboard() {
         <Card>
           <CardHeader>
             <CardTitle className="text-base">Autonome / chantier par mois</CardTitle>
-            <p className="text-xs text-muted-foreground">Nombre de missions, 12 derniers mois.</p>
+            <p className="text-xs text-muted-foreground">
+              Nombre de missions, {period === "exercice_complet" ? "exercice complet" : "à date"}{" "}
+              {year}.
+              {modeTotals.nonClassee > 0 &&
+                ` ${modeTotals.nonClassee} mission(s) non classée(s) : à classer dans la fiche.`}
+            </p>
           </CardHeader>
           <CardContent className="p-0">
             {modeMix.length === 0 ? (
@@ -760,25 +789,28 @@ export function SstDashboard() {
                     <tr>
                       <th className="px-5 py-3 text-left">Mois</th>
                       <th className="px-3 py-3 text-right">Autonome</th>
-                      <th className="px-3 py-3 text-right">Chantier</th>
+                      <th className="px-3 py-3 text-right">Chantier (accompagnée)</th>
                       <th className="px-5 py-3 text-right">Non classée</th>
                     </tr>
                   </thead>
                   <tbody>
-                    {modeMix
-                      .slice(-12)
-                      .reverse()
-                      .map((m) => (
-                        <tr key={m.key} className="border-b last:border-0">
-                          <td className="px-5 py-3 font-medium tabular-nums">
-                            {monthLabel(m.key)}
-                          </td>
-                          <td className="px-3 py-3 text-right tabular-nums">{m.autonome}</td>
-                          <td className="px-3 py-3 text-right tabular-nums">{m.chantier}</td>
-                          <td className="px-5 py-3 text-right tabular-nums">{m.nonClassee}</td>
-                        </tr>
-                      ))}
+                    {[...modeMix].reverse().map((m) => (
+                      <tr key={m.key} className="border-b">
+                        <td className="px-5 py-3 font-medium tabular-nums">{monthLabel(m.key)}</td>
+                        <td className="px-3 py-3 text-right tabular-nums">{m.autonome}</td>
+                        <td className="px-3 py-3 text-right tabular-nums">{m.chantier}</td>
+                        <td className="px-5 py-3 text-right tabular-nums">{m.nonClassee}</td>
+                      </tr>
+                    ))}
                   </tbody>
+                  <tfoot className="bg-muted/30 font-semibold">
+                    <tr>
+                      <td className="px-5 py-3">Total</td>
+                      <td className="px-3 py-3 text-right tabular-nums">{modeTotals.autonome}</td>
+                      <td className="px-3 py-3 text-right tabular-nums">{modeTotals.chantier}</td>
+                      <td className="px-5 py-3 text-right tabular-nums">{modeTotals.nonClassee}</td>
+                    </tr>
+                  </tfoot>
                 </table>
               </div>
             )}
@@ -788,10 +820,14 @@ export function SstDashboard() {
         <Card>
           <CardHeader>
             <CardTitle className="text-base">Heures économisées vs réalisées</CardTitle>
-            <p className="text-xs text-muted-foreground">Par sous-traitant, 8 premiers.</p>
+            <p className="text-xs text-muted-foreground">
+              Par sous-traitant, 8 premiers et « Autres ». Économisées = heures saisies uniquement ;
+              écart calculé sur les missions où elles sont saisies.
+            </p>
           </CardHeader>
           <CardContent className="p-0">
-            {hoursBySub.length === 0 ? (
+            {hoursAll.length === 0 ||
+            (hoursView.total.saved == null && hoursView.total.realized === 0) ? (
               <p className="px-5 pb-5 text-sm text-muted-foreground">
                 Aucune heure saisie sur la période.
               </p>
@@ -803,23 +839,51 @@ export function SstDashboard() {
                       <th className="px-5 py-3 text-left">Sous-traitant</th>
                       <th className="px-3 py-3 text-right">Missions</th>
                       <th className="px-3 py-3 text-right">Économisées</th>
-                      <th className="px-5 py-3 text-right">Réalisées</th>
+                      <th className="px-3 py-3 text-right">Réalisées</th>
+                      <th className="px-5 py-3 text-right">Écart</th>
                     </tr>
                   </thead>
                   <tbody>
-                    {hoursBySub.map((h) => (
-                      <tr key={h.name} className="border-b last:border-0">
+                    {hoursView.rows.map((h) => (
+                      <tr key={h.name} className="border-b">
                         <td className="px-5 py-3 font-medium">{h.name}</td>
                         <td className="px-3 py-3 text-right tabular-nums">{h.missions}</td>
                         <td className="px-3 py-3 text-right tabular-nums">
-                          {formatHours(h.saved)}
+                          {h.saved == null ? "—" : formatHours(h.saved)}
+                          {h.savedMissing > 0 && (
+                            <span className="block text-xs text-muted-foreground">
+                              {h.savedMissing} sans saisie
+                            </span>
+                          )}
                         </td>
-                        <td className="px-5 py-3 text-right tabular-nums">
+                        <td className="px-3 py-3 text-right tabular-nums">
                           {formatHours(h.realized)}
+                        </td>
+                        <td
+                          className={`px-5 py-3 text-right tabular-nums ${h.gap != null && h.gap < 0 ? "text-red-700 dark:text-red-400" : ""}`}
+                        >
+                          {formatGap(h.gap)}
                         </td>
                       </tr>
                     ))}
                   </tbody>
+                  <tfoot className="bg-muted/30 font-semibold">
+                    <tr>
+                      <td className="px-5 py-3">Total</td>
+                      <td className="px-3 py-3 text-right tabular-nums">
+                        {hoursView.total.missions}
+                      </td>
+                      <td className="px-3 py-3 text-right tabular-nums">
+                        {hoursView.total.saved == null ? "—" : formatHours(hoursView.total.saved)}
+                      </td>
+                      <td className="px-3 py-3 text-right tabular-nums">
+                        {formatHours(hoursView.total.realized)}
+                      </td>
+                      <td className="px-5 py-3 text-right tabular-nums">
+                        {formatGap(hoursView.total.gap)}
+                      </td>
+                    </tr>
+                  </tfoot>
                 </table>
               </div>
             )}

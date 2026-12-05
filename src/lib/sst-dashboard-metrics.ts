@@ -89,21 +89,75 @@ export function hourlyByPrestation(rows: SstRow[]): PrestationRate[] {
 export interface SubcontractorHours {
   name: string;
   missions: number;
-  saved: number;
+  /** Somme des heures économisées réellement saisies ; null si aucune mission n'en renseigne. */
+  saved: number | null;
+  /** Nombre de missions sans heures économisées saisies (aucune valeur substituée). */
+  savedMissing: number;
+  /** Heures réalisées par le SST, toutes missions confondues. */
   realized: number;
+  /** Heures réalisées sur les seules missions dont les heures économisées sont saisies. */
+  realizedWithSaved: number;
+  /** Écart économisées − réalisées (même périmètre que `saved`) ; null si `saved` est null. */
+  gap: number | null;
 }
 
-/** Heures économisées (saisies) face aux heures réalisées par le SST, par sous-traitant. */
+function withGap(g: Omit<SubcontractorHours, "gap">): SubcontractorHours {
+  return { ...g, gap: g.saved == null ? null : g.saved - g.realizedWithSaved };
+}
+
+/**
+ * Heures économisées (saisies uniquement) face aux heures réalisées par le SST, par sous-traitant.
+ * Aucune valeur n'est substituée : une mission sans heures économisées est comptée à part.
+ */
 export function hoursBySubcontractor(rows: SstRow[]): SubcontractorHours[] {
-  const map = new Map<string, SubcontractorHours>();
+  const map = new Map<string, Omit<SubcontractorHours, "gap">>();
   for (const r of rows) {
-    const g = map.get(r.sstName) ?? { name: r.sstName, missions: 0, saved: 0, realized: 0 };
+    const g = map.get(r.sstName) ?? {
+      name: r.sstName,
+      missions: 0,
+      saved: null,
+      savedMissing: 0,
+      realized: 0,
+      realizedWithSaved: 0,
+    };
     g.missions += 1;
-    g.saved += Number(r.mission.hours_saved ?? r.mission.hours_spent ?? 0);
+    const saved = r.mission.hours_saved;
+    if (saved == null) g.savedMissing += 1;
+    else {
+      g.saved = (g.saved ?? 0) + Number(saved);
+      g.realizedWithSaved += r.hours ?? 0;
+    }
     g.realized += r.hours ?? 0;
     map.set(r.sstName, g);
   }
-  return [...map.values()].sort((a, b) => b.saved - a.saved || b.realized - a.realized);
+  return [...map.values()]
+    .map(withGap)
+    .sort((a, b) => (b.saved ?? -1) - (a.saved ?? -1) || b.realized - a.realized);
+}
+
+/**
+ * Affiche les `top` premiers sous-traitants et regroupe le reste en « Autres ».
+ * Retourne aussi la ligne de total, pour que les tableaux se recoupent avec les indicateurs.
+ */
+export function hoursTable(
+  list: SubcontractorHours[],
+  top = 8,
+): { rows: SubcontractorHours[]; total: SubcontractorHours } {
+  const sumOf = (name: string, items: SubcontractorHours[]): SubcontractorHours => {
+    const anySaved = items.some((i) => i.saved != null);
+    return withGap({
+      name,
+      missions: items.reduce((s, i) => s + i.missions, 0),
+      saved: anySaved ? items.reduce((s, i) => s + (i.saved ?? 0), 0) : null,
+      savedMissing: items.reduce((s, i) => s + i.savedMissing, 0),
+      realized: items.reduce((s, i) => s + i.realized, 0),
+      realizedWithSaved: items.reduce((s, i) => s + i.realizedWithSaved, 0),
+    });
+  };
+  const total = sumOf("Total", list);
+  if (list.length <= top) return { rows: list, total };
+  const others = sumOf("Autres", list.slice(top));
+  return { rows: [...list.slice(0, top), others], total };
 }
 
 export interface ModeCounts {
