@@ -24,7 +24,10 @@ export interface SstTotals {
   margin: number;
   marginPct: number | null;
   hours: number;
+  /** Somme des heures économisées saisies (hours_saved) uniquement. */
   hoursSaved: number;
+  /** Missions dont les heures économisées ne sont pas saisies (non comptées dans hoursSaved). */
+  missionsWithoutSavedHours: number;
   avgHourlyCost: number | null;
   avgMarginPerMission: number | null;
   missionsWithoutPrice: number;
@@ -112,10 +115,8 @@ export function sstTotals(rows: SstRow[]): SstTotals {
   const cost = rows.reduce((s, r) => s + r.cost, 0);
   const margin = revenue - cost;
   const hours = rows.reduce((s, r) => s + (r.hours ?? 0), 0);
-  const hoursSaved = rows.reduce(
-    (s, r) => s + Number(r.mission.hours_saved ?? r.mission.hours_spent ?? 0),
-    0,
-  );
+  // Heures économisées : uniquement les valeurs saisies, jamais les heures réalisées en substitut.
+  const hoursSaved = rows.reduce((s, r) => s + Number(r.mission.hours_saved ?? 0), 0);
   return {
     missions: rows.length,
     revenue,
@@ -124,6 +125,7 @@ export function sstTotals(rows: SstRow[]): SstTotals {
     marginPct: revenue > 0 ? (margin / revenue) * 100 : null,
     hours,
     hoursSaved,
+    missionsWithoutSavedHours: rows.filter((r) => r.mission.hours_saved == null).length,
     avgHourlyCost: hours > 0 ? cost / hours : null,
     avgMarginPerMission: rows.length > 0 ? margin / rows.length : null,
     missionsWithoutPrice: rows.filter((r) => r.revenue <= 0).length,

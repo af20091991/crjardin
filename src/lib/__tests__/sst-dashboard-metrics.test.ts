@@ -4,6 +4,7 @@ import type { SubcontractorMission } from "@/lib/subcontractors";
 import {
   hourlyByPrestation,
   hoursBySubcontractor,
+  hoursTable,
   monthlyBySubcontractor,
   monthlyModeMix,
   priceGaps,
@@ -116,14 +117,55 @@ describe("hourlyByPrestation", () => {
 });
 
 describe("hoursBySubcontractor", () => {
-  test("heures économisées face aux heures réalisées", () => {
+  test("heures économisées saisies face aux heures réalisées, sans substitution", () => {
     const rows = [
       row({ id: "a", date: "2026-03-01", sst: "L", hours: 4, saved: 8 }),
       row({ id: "b", date: "2026-03-02", sst: "M", hours: 2, saved: null }),
     ];
     const res = hoursBySubcontractor(rows);
-    expect(res[0]).toMatchObject({ name: "L", saved: 8, realized: 4 });
-    expect(res[1]).toMatchObject({ name: "M", saved: 2, realized: 2 });
+    expect(res[0]).toMatchObject({
+      name: "L",
+      saved: 8,
+      realized: 4,
+      realizedWithSaved: 4,
+      gap: 4,
+    });
+    // Aucune heure économisée saisie : pas de substitution par les heures réalisées.
+    expect(res[1]).toMatchObject({
+      name: "M",
+      saved: null,
+      savedMissing: 1,
+      realized: 2,
+      gap: null,
+    });
+  });
+
+  test("l'écart ne compare que les missions dont les heures économisées sont saisies", () => {
+    const rows = [
+      row({ id: "a", date: "2026-03-01", sst: "L", hours: 4, saved: 8 }),
+      row({ id: "b", date: "2026-03-02", sst: "L", hours: 3, saved: null }),
+    ];
+    const [l] = hoursBySubcontractor(rows);
+    expect(l).toMatchObject({
+      saved: 8,
+      savedMissing: 1,
+      realized: 7,
+      realizedWithSaved: 4,
+      gap: 4,
+    });
+  });
+});
+
+describe("hoursTable", () => {
+  test("regroupe au-delà du top en « Autres » et calcule le total", () => {
+    const rows = ["A", "B", "C"].map((s, i) =>
+      row({ id: s, date: "2026-03-01", sst: s, hours: 1, saved: (i + 1) * 2 }),
+    );
+    const list = hoursBySubcontractor(rows);
+    const { rows: shown, total } = hoursTable(list, 2);
+    expect(shown.map((r) => r.name)).toEqual(["C", "B", "Autres"]);
+    expect(shown[2]).toMatchObject({ missions: 1, saved: 2, realized: 1 });
+    expect(total).toMatchObject({ name: "Total", missions: 3, saved: 12, realized: 3, gap: 9 });
   });
 });
 
