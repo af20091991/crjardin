@@ -173,14 +173,18 @@ jobs:
           psql "$PROD_DB_URL" -At -F $'\t' -c "SELECT bucket_id, name, coalesce(metadata->>'mimetype', 'application/octet-stream') FROM storage.objects WHERE bucket_id <> 'pp-backups' ORDER BY bucket_id, name" > objets.tsv
           while IFS=$'\t' read -r bucket name mime; do
             enc=$(python3 -c 'import sys, urllib.parse; print(urllib.parse.quote(sys.argv[1]))' "$name")
-            if curl -sf -H "Authorization: Bearer $PROD_SERVICE_KEY" -o fichier.tmp "$PROD_API/storage/v1/object/$bucket/$enc" \
-               && curl -sf -X POST -H "Authorization: Bearer $SECOURS_SERVICE_KEY" -H "x-upsert: true" -H "Content-Type: $mime" \
-                    --data-binary @fichier.tmp "$SECOURS_API/storage/v1/object/$bucket/$enc" -o /dev/null; then
-              ok=$((ok+1))
+            code=$(curl -s -o fichier.tmp -w '%{http_code}' -H "Authorization: Bearer $PROD_SERVICE_KEY" "$PROD_API/storage/v1/object/$bucket/$enc")
+            if [ "$code" = "200" ]; then
+              up=$(curl -s -o reponse.txt -w '%{http_code}' -X POST -H "Authorization: Bearer $SECOURS_SERVICE_KEY" -H "x-upsert: true" -H "Content-Type: $mime" --data-binary @fichier.tmp "$SECOURS_API/storage/v1/object/$bucket/$enc")
+              if [ "$up" = "200" ]; then
+                ok=$((ok+1))
+              else
+                ko=$((ko+1)); echo "Échec envoi HTTP $up : $bucket | $enc | $(head -c 200 reponse.txt)"
+              fi
             else
-              ko=$((ko+1)); echo "Échec : $bucket/$name"
+              ko=$((ko+1)); echo "Échec téléchargement HTTP $code : $bucket | $enc | $(head -c 200 fichier.tmp)"
             fi
-            rm -f fichier.tmp
+            rm -f fichier.tmp reponse.txt
           done < objets.tsv
           echo "Storage copié : $ok fichier(s), échec : $ko"
           [ "$ko" -eq 0 ]
