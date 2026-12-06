@@ -113,7 +113,12 @@ jobs:
 
       - name: Chargement du schéma public (pp-secours)
         run: |
-          psql "$SECOURS_DB_URL" -v ON_ERROR_STOP=1 -f public.sql
+          # Contrôles de clés étrangères désactivés pendant le chargement (ordre des tables du dump)
+          {
+            echo "SET session_replication_role = replica;"
+            cat public.sql
+          } > public-load.sql
+          psql "$SECOURS_DB_URL" -v ON_ERROR_STOP=1 -f public-load.sql
 
       - name: Chargement des comptes (pp-secours)
         run: |
