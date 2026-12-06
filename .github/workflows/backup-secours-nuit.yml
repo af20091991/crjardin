@@ -9,6 +9,9 @@ name: Copie nocturne vers la base de secours PP
 #   SECOURS_DB_URL  : chaîne de connexion de pp-secours (session pooler)
 # Variable requise (Settings > Secrets and variables > Actions > Variables) :
 #   BASCULE_ACTIVE  : "false" (ou absente) en fonctionnement normal
+#
+# Principe : le schéma public de pp-secours est vidé (hors objets des extensions,
+# qui restent en place), puis rechargé. Le schéma lui-même n'est jamais supprimé.
 
 on:
   schedule:
@@ -37,14 +40,76 @@ jobs:
             echo "Secret PROD_DB_URL ou SECOURS_DB_URL absent"
             exit 1
           fi
+          case "$PROD_DB_URL" in *wdygsbmivqxvgkgpbrqc*) ;; *) echo "PROD_DB_URL ne pointe pas sur la production"; exit 1;; esac
+          case "$SECOURS_DB_URL" in *twvtczjoepbufltsqzzm*) ;; *) echo "SECOURS_DB_URL ne pointe pas sur pp-secours"; exit 1;; esac
 
       - name: Export du schéma et des données public (production)
         run: |
-          pg_dump "$PROD_DB_URL" --schema=public --no-owner --clean --if-exists -f public.sql
+          pg_dump "$PROD_DB_URL" --schema=public --no-owner --no-privileges -f public.sql
+          # Le schéma public existe déjà sur pp-secours : on retire sa création du dump
+          sed -i '/^CREATE SCHEMA public;$/d' public.sql
 
       - name: Export des comptes et identités (production)
         run: |
           pg_dump "$PROD_DB_URL" --data-only --table=auth.users --table=auth.identities -f auth-data.sql
+
+      - name: Vidage des objets public de pp-secours (extensions conservées)
+        run: |
+          cat > vidage.sql <<'SQL'
+          DO $$
+          DECLARE r record;
+          BEGIN
+            -- Tables, vues, vues matérialisées et séquences du schéma public, hors extensions
+            FOR r IN
+              SELECT c.relname, c.relkind
+              FROM pg_class c
+              JOIN pg_namespace n ON n.oid = c.relnamespace
+              WHERE n.nspname = 'public'
+                AND c.relkind IN ('r', 'p', 'v', 'm', 'S', 'f')
+                AND NOT EXISTS (
+                  SELECT 1 FROM pg_depend d
+                  WHERE d.classid = 'pg_class'::regclass AND d.objid = c.oid AND d.deptype = 'e')
+            LOOP
+              IF r.relkind = 'v' THEN
+                EXECUTE format('DROP VIEW IF EXISTS public.%I CASCADE', r.relname);
+              ELSIF r.relkind = 'm' THEN
+                EXECUTE format('DROP MATERIALIZED VIEW IF EXISTS public.%I CASCADE', r.relname);
+              ELSIF r.relkind = 'S' THEN
+                EXECUTE format('DROP SEQUENCE IF EXISTS public.%I CASCADE', r.relname);
+              ELSE
+                EXECUTE format('DROP TABLE IF EXISTS public.%I CASCADE', r.relname);
+              END IF;
+            END LOOP;
+
+            -- Fonctions du schéma public, hors extensions
+            FOR r IN
+              SELECT p.proname, pg_get_function_identity_arguments(p.oid) AS args
+              FROM pg_proc p
+              JOIN pg_namespace n ON n.oid = p.pronamespace
+              WHERE n.nspname = 'public'
+                AND NOT EXISTS (
+                  SELECT 1 FROM pg_depend d
+                  WHERE d.classid = 'pg_proc'::regclass AND d.objid = p.oid AND d.deptype = 'e')
+            LOOP
+              EXECUTE format('DROP FUNCTION IF EXISTS public.%I(%s) CASCADE', r.proname, r.args);
+            END LOOP;
+
+            -- Types énumérés, domaines et types de plage du schéma public, hors extensions
+            FOR r IN
+              SELECT t.typname
+              FROM pg_type t
+              JOIN pg_namespace n ON n.oid = t.typnamespace
+              WHERE n.nspname = 'public'
+                AND t.typtype IN ('e', 'd', 'r', 'm')
+                AND NOT EXISTS (
+                  SELECT 1 FROM pg_depend d
+                  WHERE d.classid = 'pg_type'::regclass AND d.objid = t.oid AND d.deptype = 'e')
+            LOOP
+              EXECUTE format('DROP TYPE IF EXISTS public.%I CASCADE', r.typname);
+            END LOOP;
+          END $$;
+          SQL
+          psql "$SECOURS_DB_URL" -v ON_ERROR_STOP=1 -f vidage.sql
 
       - name: Chargement du schéma public (pp-secours)
         run: |
