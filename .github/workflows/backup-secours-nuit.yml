@@ -162,16 +162,19 @@ jobs:
           PROD_API=https://wdygsbmivqxvgkgpbrqc.supabase.co
           SECOURS_API=https://twvtczjoepbufltsqzzm.supabase.co
 
+          # Étapes exécutées avec sh (dash) : $'\t' n'y existe pas, on fabrique une vraie tabulation
+          TAB=$(printf '\t')
+
           # 1. Buckets (créés sur pp-secours avec le même réglage public)
-          psql "$PROD_DB_URL" -At -F $'\t' -c "SELECT id, public FROM storage.buckets WHERE id <> 'pp-backups'" |
-          while IFS=$'\t' read -r bucket pub; do
+          psql "$PROD_DB_URL" -At -F "$TAB" -c "SELECT id, public FROM storage.buckets WHERE id <> 'pp-backups'" |
+          while IFS="$TAB" read -r bucket pub; do
             psql "$SECOURS_DB_URL" -v ON_ERROR_STOP=1 -q -c "INSERT INTO storage.buckets (id, name, public) VALUES ('$bucket', '$bucket', $([ "$pub" = t ] && echo true || echo false)) ON CONFLICT (id) DO UPDATE SET public = EXCLUDED.public"
           done
 
           # 2. Fichiers : téléchargement depuis la production, envoi vers pp-secours
           ok=0; ko=0
-          psql "$PROD_DB_URL" -At -F $'\t' -c "SELECT bucket_id, name, coalesce(metadata->>'mimetype', 'application/octet-stream') FROM storage.objects WHERE bucket_id <> 'pp-backups' ORDER BY bucket_id, name" > objets.tsv
-          while IFS=$'\t' read -r bucket name mime; do
+          psql "$PROD_DB_URL" -At -F "$TAB" -c "SELECT bucket_id, name, coalesce(metadata->>'mimetype', 'application/octet-stream') FROM storage.objects WHERE bucket_id <> 'pp-backups' ORDER BY bucket_id, name" > objets.tsv
+          while IFS="$TAB" read -r bucket name mime; do
             enc=$(python3 -c 'import sys, urllib.parse; print(urllib.parse.quote(sys.argv[1]))' "$name")
             code=$(curl -s -o fichier.tmp -w '%{http_code}' -H "Authorization: Bearer $PROD_SERVICE_KEY" "$PROD_API/storage/v1/object/$bucket/$enc")
             if [ "$code" = "200" ]; then
