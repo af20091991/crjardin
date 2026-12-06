@@ -1,0 +1,72 @@
+name: Copie nocturne vers la base de secours PP
+
+# Copie la base de production vers pp-secours chaque nuit.
+# Ne s'exécute jamais si la variable BASCULE_ACTIVE vaut "true" (bascule en cours :
+# les saisies faites sur la copie ne doivent pas être écrasées).
+#
+# Secrets requis (Settings > Secrets and variables > Actions) :
+#   PROD_DB_URL     : chaîne de connexion de la production (session pooler)
+#   SECOURS_DB_URL  : chaîne de connexion de pp-secours (session pooler)
+# Variable requise (Settings > Secrets and variables > Actions > Variables) :
+#   BASCULE_ACTIVE  : "false" (ou absente) en fonctionnement normal
+
+on:
+  schedule:
+    - cron: "0 2 * * *"   # 02:00 UTC = 03:00 heure de Paris (hiver)
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  copie:
+    runs-on: ubuntu-latest
+    container:
+      image: postgres:17
+    env:
+      PROD_DB_URL: ${{ secrets.PROD_DB_URL }}
+      SECOURS_DB_URL: ${{ secrets.SECOURS_DB_URL }}
+    steps:
+      - name: Vérifications préalables
+        run: |
+          if [ "${{ vars.BASCULE_ACTIVE }}" = "true" ]; then
+            echo "Bascule active : copie annulée pour protéger les saisies sur pp-secours"
+            exit 1
+          fi
+          if [ -z "$PROD_DB_URL" ] || [ -z "$SECOURS_DB_URL" ]; then
+            echo "Secret PROD_DB_URL ou SECOURS_DB_URL absent"
+            exit 1
+          fi
+
+      - name: Export du schéma et des données public (production)
+        run: |
+          pg_dump "$PROD_DB_URL" --schema=public --no-owner --clean --if-exists -f public.sql
+
+      - name: Export des comptes et identités (production)
+        run: |
+          pg_dump "$PROD_DB_URL" --data-only --table=auth.users --table=auth.identities -f auth-data.sql
+
+      - name: Chargement du schéma public (pp-secours)
+        run: |
+          psql "$SECOURS_DB_URL" -v ON_ERROR_STOP=1 -f public.sql
+
+      - name: Chargement des comptes (pp-secours)
+        run: |
+          {
+            echo "SET session_replication_role = replica;"
+            echo "DELETE FROM auth.identities;"
+            echo "DELETE FROM auth.users;"
+            cat auth-data.sql
+          } > auth-load.sql
+          psql "$SECOURS_DB_URL" -v ON_ERROR_STOP=1 -f auth-load.sql
+
+      - name: Contrôle des volumes
+        run: |
+          for t in clients interventions pilot_ca_entries dev_time_log client_premium client_messages; do
+            p=$(psql "$PROD_DB_URL" -At -c "SELECT count(*) FROM public.$t")
+            s=$(psql "$SECOURS_DB_URL" -At -c "SELECT count(*) FROM public.$t")
+            echo "$t : production=$p secours=$s"
+          done
+          a=$(psql "$SECOURS_DB_URL" -At -c "SELECT count(*) FROM auth.users")
+          echo "auth.users secours=$a"
+          if [ "$a" -lt 1 ]; then echo "Aucun compte copié"; exit 1; fi
