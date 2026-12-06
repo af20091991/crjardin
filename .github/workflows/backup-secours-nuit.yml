@@ -113,6 +113,10 @@ jobs:
 
       - name: Chargement du schéma public (pp-secours)
         run: |
+          # Clés étrangères créées en NOT VALID : la production contient des lignes orphelines
+          # (ex. ap_supplies.supplier_id sans fournisseur). La contrainte reste active pour
+          # les nouvelles écritures, sans bloquer la copie des données existantes.
+          sed -i -E '/^\s+ADD CONSTRAINT .* FOREIGN KEY .*;$/s/;$/ NOT VALID;/' public.sql
           # Contrôles de clés étrangères désactivés pendant le chargement (ordre des tables du dump)
           {
             echo "SET session_replication_role = replica;"
