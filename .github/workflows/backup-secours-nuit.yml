@@ -146,10 +146,9 @@ jobs:
           if [ "$a" -lt 1 ]; then echo "Aucun compte copié"; exit 1; fi
 
       # Storage (photos, documents des CR et espaces Premium). Bucket pp-backups exclu
-      # (sauvegardes Lovable, non copiées par choix). Étape non bloquante pour la base :
-      # un échec ici est visible dans le journal sans annuler la copie des données.
+      # (sauvegardes Lovable, non copiées par choix). Étape finale : la base est déjà copiée
+      # à ce stade ; un échec ici fait échouer le run, visible dans l'historique GitHub.
       - name: Copie du Storage (pp-secours)
-        continue-on-error: true
         env:
           PROD_SERVICE_KEY: ${{ secrets.PROD_SERVICE_KEY }}
           SECOURS_SERVICE_KEY: ${{ secrets.SECOURS_SERVICE_KEY }}
@@ -174,6 +173,11 @@ jobs:
           # 2. Fichiers : téléchargement depuis la production, envoi vers pp-secours
           ok=0; ko=0
           psql "$PROD_DB_URL" -At -F "$TAB" -c "SELECT bucket_id, name, coalesce(metadata->>'mimetype', 'application/octet-stream') FROM storage.objects WHERE bucket_id <> 'pp-backups' ORDER BY bucket_id, name" > objets.tsv
+          # Copie incrémentale : seuls les fichiers absents de pp-secours sont transférés.
+          # Les fichiers portent des noms uniques et ne sont pas modifiés après création.
+          psql "$SECOURS_DB_URL" -At -F "$TAB" -c "SELECT bucket_id, name FROM storage.objects" > existants.tsv
+          awk -F "$TAB" -v f="existants.tsv" 'FILENAME == f { deja[$1 "\t" $2] = 1; next } !(($1 "\t" $2) in deja)' existants.tsv objets.tsv > nouveaux.tsv
+          echo "Fichiers à copier (absents de pp-secours) : $(wc -l < nouveaux.tsv)"
           while IFS="$TAB" read -r bucket name mime; do
             enc=$(python3 -c 'import sys, urllib.parse; print(urllib.parse.quote(sys.argv[1]))' "$name")
             code=$(curl -s -o fichier.tmp -w '%{http_code}' -H "Authorization: Bearer $PROD_SERVICE_KEY" "$PROD_API/storage/v1/object/$bucket/$enc")
@@ -188,6 +192,6 @@ jobs:
               ko=$((ko+1)); echo "Échec téléchargement HTTP $code : $bucket | $enc | $(head -c 200 fichier.tmp)"
             fi
             rm -f fichier.tmp reponse.txt
-          done < objets.tsv
+          done < nouveaux.tsv
           echo "Storage copié : $ok fichier(s), échec : $ko"
           [ "$ko" -eq 0 ]
