@@ -20,7 +20,7 @@ export function useRole() {
       return (data ?? []).map((r) => r.role as AppRole);
     },
   });
-  const roles = data ?? [];
+  const roles = (data ?? []) as string[];
   // Aperçu « vue prestataire » : affichage avec les droits du prestataire (écritures bloquées par ailleurs).
   if (apercuRoleOverride() === "prestataire") {
     return {
@@ -31,12 +31,15 @@ export function useRole() {
       isLoading,
     };
   }
-  const isAdmin = roles.includes("admin");
+  const isAdminRole = roles.includes("admin");
+  const isSuperLecteur = roles.includes("super_lecteur") && !isAdminRole;
+  const isAdmin = isAdminRole || isSuperLecteur;
   const isPrestataire = roles.includes("prestataire");
   const role: AppRole = isAdmin ? "admin" : isPrestataire ? "prestataire" : "observateur";
-  const canEdit = isAdmin || isPrestataire;
+  // Le super_lecteur voit l'administration mais ne peut jamais éditer.
+  const canEdit = (isAdminRole || isPrestataire) && !isSuperLecteur;
   // Les observateurs disposent d’un accès de lecture à l’application complète.
   // Les mutations restent protégées par canEdit et les policies RLS.
   const canView = true;
-  return { role, isAdmin, canEdit, canView, isLoading };
+  return { role, isAdmin, isSuperLecteur, canEdit, canView, isLoading };
 }
