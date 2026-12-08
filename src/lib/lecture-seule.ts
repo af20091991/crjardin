@@ -76,7 +76,11 @@ export async function logViewerAccess(surface: string, entityType?: string, enti
     // La fonction log_viewer_access est récente : le type généré ne la connaît pas encore.
     await supabase.rpc(
       "log_viewer_access" as never,
-      { p_surface: surface, p_entity_type: entityType ?? null, p_entity_id: entityId ?? null } as never,
+      {
+        p_surface: surface,
+        p_entity_type: entityType ?? null,
+        p_entity_id: entityId ?? null,
+      } as never,
     );
   } catch {
     // Journal indisponible : la consultation reste possible.

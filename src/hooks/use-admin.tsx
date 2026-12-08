@@ -24,7 +24,8 @@ export function useIsAdmin() {
     },
   });
   // Aperçu « vue prestataire » : pas de droits administrateur affichés (le hook reste appelé à chaque rendu).
-  if (apercuRoleOverride() === "prestataire") return { isAdmin: false, isSuperLecteur: false, isLoading: false };
+  if (apercuRoleOverride() === "prestataire")
+    return { isAdmin: false, isSuperLecteur: false, isLoading: false };
   return {
     isAdmin: !!data?.admin || !!data?.superLecteur,
     isSuperLecteur: !!data?.superLecteur && !data?.admin,
