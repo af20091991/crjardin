@@ -19,9 +19,13 @@ import { AppearanceProvider } from "@/lib/appearance";
 import { PilotModeProvider } from "@/lib/pilot-mode";
 import { Toaster } from "@/components/ui/sonner";
 import { installApercuGuard } from "@/lib/apercu";
+import { installLectureSeuleGuard } from "@/lib/lecture-seule";
+import { LectureSeuleGate } from "@/components/LectureSeuleGate";
 
 // Verrou de l'aperçu lecture seule (sans effet hors d'un cadre « pp-apercu »).
 installApercuGuard();
+// Verrou lecture seule (super_lecteur) : sans effet tant que le mode n'est pas activé.
+installLectureSeuleGuard();
 import { registerPwa } from "@/lib/pwa";
 import { APP_VERSION } from "@/lib/app-meta";
 import { hydrateAccountPrefs, setPrefsUser } from "@/lib/account-prefs";
@@ -257,6 +261,7 @@ function RootComponent() {
       <SpellcheckGuard />
       <SpellcheckAssistant />
       <AuthProvider>
+        <LectureSeuleGate />
         <AppearanceProvider>
           <PilotModeProvider>
             <AccountPrefsGate>
