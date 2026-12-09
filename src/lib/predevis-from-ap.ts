@@ -1,6 +1,6 @@
 // Pré-devis — lignes de fournitures dérivées de l'extraction Assistant AP (logique pure).
 // Lot 1 : conversion seule, sans effet sur l'import ni sur l'enregistrement.
-import type { QuoteLine } from "@/lib/assistant-ap-catalogue";
+import { normText, type QuoteLine } from "@/lib/assistant-ap-catalogue";
 import type { QuoteRow } from "@/lib/predevis-quote-parse";
 
 /** Premier nombre trouvé dans la quantité du devis (ex. « 12 », « 3 sacs », « 25 m² », « 1,5 »). */
