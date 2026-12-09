@@ -18,7 +18,15 @@ const CATEGORIES: SupplyCategory[] = [
 
 /** Filet de sécurité : lignes de pur service / main-d'œuvre (l'IA fait le gros du tri). */
 const SERVICE_RE =
-  /main[- ]d ?oeuvre|\bm\.?o\.?\b|deplacement|frais (de|d )|heures?\b|temps de travail|forfait (main|deplacement|chantier|nettoyage)|terrassement|evacuation|nettoyage|etude|conception|remise en etat/;
+  /main[- ]d ?oeuvre|\bm\.?o\.?\b|deplacement|frais (de|d )|heures?\b|temps de travail|forfait (main|deplacement|chantier|nettoyage)|terrassement|evacuation|nettoyage|etude|conception|remise en etat|apres[- ]vente|\bsav\b/;
+
+/**
+ * Devis mêlant des tableaux et des lignes de texte libre (« Quantité : 1 pièce » sous une désignation).
+ * Le tableau seul ne suffit alors pas : tout le devis passe par le repli IA et le comptage.
+ */
+export function hasFreeTextSupplies(text: string): boolean {
+  return /\bquantit[ée]\s*:\s*\d/i.test(text);
+}
 
 /** Mots qui prouvent qu'une ligne décrit quand même une fourniture. */
 const SUPPLY_HINT_RE =
