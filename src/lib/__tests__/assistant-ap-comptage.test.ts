@@ -24,20 +24,14 @@ describe("parseQuantity", () => {
 
 describe("countSupplies", () => {
   test("même terme et même unité : quantités additionnées", () => {
-    const out = countSupplies([
-      line("Terre végétale", "5 m³"),
-      line("Terre végétale", "4,5 m³"),
-    ]);
+    const out = countSupplies([line("Terre végétale", "5 m³"), line("Terre végétale", "4,5 m³")]);
     expect(out).toHaveLength(1);
     expect(out[0].quantity).toBe("9,5 m³");
     expect(out[0].comment).toContain("5 m³ + 4,5 m³");
   });
 
   test("même terme, unités différentes : deux fournitures, sans conversion", () => {
-    const out = countSupplies([
-      line("Amendement", "1 sac"),
-      line("Amendement", "3 m³"),
-    ]);
+    const out = countSupplies([line("Amendement", "1 sac"), line("Amendement", "3 m³")]);
     expect(out).toHaveLength(2);
     expect(out.map((l) => l.quantity)).toEqual(["1 sac", "3 m³"]);
   });

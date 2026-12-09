@@ -72,9 +72,7 @@ export function countSupplies(lines: QuoteLine[]): QuoteLine[] {
       continue;
     }
     const numeric = occurrences.every((o) => o.value !== null);
-    const total = numeric
-      ? occurrences.reduce((sum, o) => sum + (o.value ?? 0), 0)
-      : null;
+    const total = numeric ? occurrences.reduce((sum, o) => sum + (o.value ?? 0), 0) : null;
     const quantity =
       total !== null ? [formatNumber(total), unit].filter(Boolean).join(" ") : first.quantity;
     const detail = occurrences.map((o) => o.quantity ?? "sans quantité").join(" + ");
