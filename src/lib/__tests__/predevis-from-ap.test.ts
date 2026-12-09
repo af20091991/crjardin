@@ -17,11 +17,31 @@ describe("quantityNumber", () => {
 describe("apLinesToPredevisRows", () => {
   test("convertit chaque fourniture sans inventer de prix", () => {
     const rows = apLinesToPredevisRows([
-      { item: "Lavande 2L", quantity: "12", category: "vegetal", plant_type: null, plant_liters: 2 },
-      { item: "Dallage gris", quantity: "25 m²", category: "materiaux", plant_type: null, plant_liters: null },
+      {
+        item: "Lavande 2L",
+        quantity: "12",
+        category: "vegetal",
+        plant_type: null,
+        plant_liters: 2,
+      },
+      {
+        item: "Dallage gris",
+        quantity: "25 m²",
+        category: "materiaux",
+        plant_type: null,
+        plant_liters: null,
+      },
     ]);
     expect(rows).toHaveLength(2);
-    expect(rows[0]).toMatchObject({ position: 1, designation: "Lavande 2L", quantity: 12, kind: "fourniture", pu: null, ht: null, ttc: null });
+    expect(rows[0]).toMatchObject({
+      position: 1,
+      designation: "Lavande 2L",
+      quantity: 12,
+      kind: "fourniture",
+      pu: null,
+      ht: null,
+      ttc: null,
+    });
     expect(rows[1]).toMatchObject({ position: 2, designation: "Dallage gris", quantity: 25 });
   });
   test("liste vide -> aucune ligne", () => {
