@@ -952,20 +952,20 @@ function WorksiteDetail({
             </div>
           )}
 
-          {notesOpen && (
-            <div className="mt-3 flex items-center justify-between border-t pt-3">
-              <DeleteConfirmation
-                title={`Supprimer « ${worksite.client_label} » ?`}
-                description="Le chantier et tous ses approvisionnements seront supprimés définitivement."
-                pending={removeWorksite.isPending}
-                onConfirm={() => removeWorksite.mutate()}
-                label="Supprimer le chantier"
-              />
+          <div className="mt-3 flex items-center justify-between gap-3 border-t pt-3">
+            <DeleteConfirmation
+              title={`Supprimer « ${worksite.client_label} » ?`}
+              description="Le chantier et tous ses approvisionnements seront supprimés définitivement."
+              pending={removeWorksite.isPending}
+              onConfirm={() => removeWorksite.mutate()}
+              label="Supprimer le chantier"
+            />
+            {notesOpen && (
               <Button variant="ghost" size="sm" onClick={onClose}>
                 Fermer la fiche
               </Button>
-            </div>
-          )}
+            )}
+          </div>
         </section>
       </CardContent>
     </Card>
