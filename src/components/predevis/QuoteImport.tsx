@@ -39,6 +39,7 @@ import { PredevisShell, SideCard, type PredevisStep } from "@/components/predevi
 import { ChantierTotalsBar, PosteRow } from "@/components/predevis/PredevisPilotage";
 import { detectThemes } from "@/lib/predevis-themes";
 import { pdfFileToText } from "@/lib/assistant-ap-quote-import";
+import { groupFournituresByPoste } from "@/lib/predevis-from-ap";
 import { parseTabularQuoteDetailed } from "@/lib/assistant-ap-quote";
 import type { QuoteLine } from "@/lib/assistant-ap-catalogue";
 import { TARGET_MARGIN_PCT } from "@/lib/predevis-finance";
@@ -767,14 +768,24 @@ export function QuoteImport({ onSaved }: { onSaved: (quoteId: string) => void })
                   Même lecture que l'Assistant AP. Information seulement : rien n'est enregistré à
                   partir de cette liste pour l'instant.
                 </p>
-                <ul className="mt-3 space-y-1 text-sm">
-                  {apLines.map((l, i) => (
-                    <li key={`-`}>
-                      {l.quantity ? <span className="tabular-nums">{l.quantity} · </span> : null}
-                      {l.item}
-                    </li>
-                  ))}
-                </ul>
+                {groupFournituresByPoste(
+                  apLines,
+                  quote.postes.map((p) => ({ index: p.index, title: p.title, rows: p.rows })),
+                ).map((g) => (
+                  <div key={String(g.posteIndex)} className="mt-3">
+                    <h4 className="text-sm font-medium">{g.label}</h4>
+                    <ul className="mt-1 space-y-1 text-sm">
+                      {g.lines.map((l, i) => (
+                        <li key={`${g.posteIndex}-${i}`}>
+                          {l.quantity ? (
+                            <span className="tabular-nums">{l.quantity} · </span>
+                          ) : null}
+                          {l.item}
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                ))}
               </section>
             )}
           </>
