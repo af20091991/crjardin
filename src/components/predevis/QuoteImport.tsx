@@ -38,6 +38,10 @@ import { PosteSection, type ViewRow } from "@/components/predevis/PosteSection";
 import { PredevisShell, SideCard, type PredevisStep } from "@/components/predevis/PredevisShell";
 import { ChantierTotalsBar, PosteRow } from "@/components/predevis/PredevisPilotage";
 import { detectThemes } from "@/lib/predevis-themes";
+import { pdfFileToText } from "@/lib/assistant-ap-quote-import";
+import { groupFournituresByPoste } from "@/lib/predevis-from-ap";
+import { parseTabularQuoteDetailed } from "@/lib/assistant-ap-quote";
+import type { QuoteLine } from "@/lib/assistant-ap-catalogue";
 import { TARGET_MARGIN_PCT } from "@/lib/predevis-finance";
 import { ChantierRecap } from "@/components/predevis/ChantierRecap";
 import { chantierFinance, type PosteFinance } from "@/lib/predevis-finance";
@@ -73,6 +77,7 @@ type ParsedPoste = QuoteParse["postes"][number];
 
 export function QuoteImport({ onSaved }: { onSaved: (quoteId: string) => void }) {
   const [quote, setQuote] = useState<QuoteParse | null>(null);
+  const [apLines, setApLines] = useState<QuoteLine[]>([]);
   const [ctx, setCtx] = useState<Ctx | null>(null);
   const [choices, setChoices] = useState<MatchChoices>({});
   const [manual, setManual] = useState<ManualValues>({});
@@ -91,6 +96,9 @@ export function QuoteImport({ onSaved }: { onSaved: (quoteId: string) => void })
     try {
       const words = await pdfFileToWords(file);
       const parsed = parseQuote(words);
+      // Même lecture que l'Assistant AP, en information seulement : ne modifie aucune donnée.
+      const apText = await pdfFileToText(file).catch(() => "");
+      setApLines(apText.trim().length >= 20 ? parseTabularQuoteDetailed(apText, []).lines : []);
       setCtx(await loadMatchContext());
       setChoices({});
       setManual(
@@ -750,6 +758,35 @@ export function QuoteImport({ onSaved }: { onSaved: (quoteId: string) => void })
                   fin: finsByPoste.get(p.index)!,
                 }))}
               />
+            )}
+            {apLines.length > 0 && (
+              <section className="rounded-xl border bg-card p-6">
+                <h3 className="font-display text-lg">
+                  Fournitures lues dans le devis ({apLines.length})
+                </h3>
+                <p className="mt-2 text-sm text-muted-foreground">
+                  Même lecture que l'Assistant AP. Information seulement : rien n'est enregistré à
+                  partir de cette liste pour l'instant.
+                </p>
+                {groupFournituresByPoste(
+                  apLines,
+                  quote.postes.map((p) => ({ index: p.index, title: p.title, rows: p.rows })),
+                ).map((g) => (
+                  <div key={String(g.posteIndex)} className="mt-3">
+                    <h4 className="text-sm font-medium">{g.label}</h4>
+                    <ul className="mt-1 space-y-1 text-sm">
+                      {g.lines.map((l, i) => (
+                        <li key={`${g.posteIndex}-${i}`}>
+                          {l.quantity ? (
+                            <span className="tabular-nums">{l.quantity} · </span>
+                          ) : null}
+                          {l.item}
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                ))}
+              </section>
             )}
           </>
 

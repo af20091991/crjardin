@@ -1,5 +1,9 @@
 import { describe, expect, test } from "bun:test";
-import { apLinesToPredevisRows, quantityNumber } from "../predevis-from-ap";
+import {
+  apLinesToPredevisRows,
+  groupFournituresByPoste,
+  quantityNumber,
+} from "../predevis-from-ap";
 
 describe("quantityNumber", () => {
   test("lit le premier nombre de la quantité", () => {
@@ -46,5 +50,45 @@ describe("apLinesToPredevisRows", () => {
   });
   test("liste vide -> aucune ligne", () => {
     expect(apLinesToPredevisRows([])).toEqual([]);
+  });
+});
+
+describe("groupFournituresByPoste", () => {
+  const line = (item: string) => ({
+    item,
+    quantity: "1",
+    category: "autre" as const,
+    plant_type: null,
+    plant_liters: null,
+  });
+  test("rattache chaque fourniture au poste qui la désigne", () => {
+    const groups = groupFournituresByPoste(
+      [line("Dallage gris"), line("Lavande")],
+      [
+        {
+          index: 1,
+          title: "Terrasse",
+          rows: [{ designation: "Fourniture et pose de dallage gris" }],
+        },
+        { index: 2, title: "Plantations", rows: [{ designation: "Lavande 2L" }] },
+      ],
+    );
+    expect(groups.map((g) => [g.posteIndex, g.lines.map((l) => l.item)])).toEqual([
+      [1, ["Dallage gris"]],
+      [2, ["Lavande"]],
+    ]);
+  });
+  test("sans correspondance -> groupe « sans poste identifié »", () => {
+    const groups = groupFournituresByPoste(
+      [line("Gravier blanc")],
+      [{ index: 1, title: null, rows: [{ designation: "Dallage" }] }],
+    );
+    expect(groups).toEqual([
+      {
+        posteIndex: null,
+        label: "Fournitures sans poste identifié",
+        lines: [line("Gravier blanc")],
+      },
+    ]);
   });
 });
