@@ -8,7 +8,7 @@ import {
   type QuoteLine,
   type SupplierRef,
 } from "@/lib/assistant-ap-catalogue";
-import { parseTabularQuoteDetailed } from "@/lib/assistant-ap-quote";
+import { hasFreeTextSupplies, parseTabularQuoteDetailed } from "@/lib/assistant-ap-quote";
 import { countSupplies } from "@/lib/assistant-ap-comptage";
 import {
   buildPlantComments,
@@ -110,7 +110,7 @@ export async function importQuoteFromFile(
   const parsed = parseTabularQuoteDetailed(text, suppliers);
   let lines = parsed.lines;
   let rawCount = lines.length;
-  if (lines.length === 0) {
+  if (lines.length === 0 || hasFreeTextSupplies(text)) {
     const extracted = await ai.extractLines(text);
     // Texte libre : mêmes termes et unités additionnés, autres termes séparés.
     lines = countSupplies(extracted.lines);
