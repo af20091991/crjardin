@@ -9,6 +9,7 @@ import {
   type SupplierRef,
 } from "@/lib/assistant-ap-catalogue";
 import { parseTabularQuoteDetailed } from "@/lib/assistant-ap-quote";
+import { countSupplies } from "@/lib/assistant-ap-comptage";
 import {
   buildPlantComments,
   heuristicPlants,
@@ -111,7 +112,8 @@ export async function importQuoteFromFile(
   let rawCount = lines.length;
   if (lines.length === 0) {
     const extracted = await ai.extractLines(text);
-    lines = extracted.lines;
+    // Texte libre : mêmes termes et unités additionnés, autres termes séparés.
+    lines = countSupplies(extracted.lines);
     rawCount = extracted.rawCount;
   }
   if (lines.length === 0)
@@ -181,7 +183,7 @@ export async function importQuoteFromFile(
       mode: "retrait",
       fulfillment_date: today,
       comment:
-        [plantComments.get(line.group_key ?? ""), hint ? `Devis : ${hint}` : null]
+        [plantComments.get(line.group_key ?? ""), line.comment, hint ? `Devis : ${hint}` : null]
           .filter(Boolean)
           .join("\n") || null,
     });
