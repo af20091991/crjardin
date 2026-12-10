@@ -10,6 +10,7 @@ import {
 } from "@/lib/assistant-ap-catalogue";
 import { hasFreeTextSupplies, parseTabularQuoteDetailed } from "@/lib/assistant-ap-quote";
 import { countSupplies } from "@/lib/assistant-ap-comptage";
+import { extractTextQuoteLines } from "@/lib/assistant-ap-texte";
 import {
   buildPlantComments,
   heuristicPlants,
@@ -111,10 +112,16 @@ export async function importQuoteFromFile(
   let lines = parsed.lines;
   let rawCount = lines.length;
   if (lines.length === 0 || hasFreeTextSupplies(text)) {
-    const extracted = await ai.extractLines(text);
-    // Texte libre : mêmes termes et unités additionnés, autres termes séparés.
-    lines = countSupplies(extracted.lines);
-    rawCount = extracted.rawCount;
+    // Texte libre : lecture directe des lignes écrites, puis repli IA si rien n'est reconnu.
+    const direct = extractTextQuoteLines(text).lines;
+    if (direct.length > 0) {
+      lines = countSupplies(direct);
+      rawCount = direct.length;
+    } else {
+      const extracted = await ai.extractLines(text);
+      lines = countSupplies(extracted.lines);
+      rawCount = extracted.rawCount;
+    }
   }
   if (lines.length === 0)
     throw new Error(
