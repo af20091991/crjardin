@@ -107,12 +107,28 @@ export function QuoteImport({ onSaved }: { onSaved: (quoteId: string) => void })
       const tabular = apText.trim().length >= 20 ? parseTabularQuoteDetailed(apText, []).lines : [];
       if (apText.trim().length >= 20 && (tabular.length === 0 || hasFreeTextSupplies(apText))) {
         // Devis en texte libre : lecture par l'IA, puis fournitures sans quantité signalées.
-        const extracted = await extractWithAi({ data: { text: apText } }).catch(() => null);
+        let extracted: Awaited<ReturnType<typeof extractWithAi>> | null = null;
+        let aiError: string | null = null;
+        try {
+          extracted = await extractWithAi({ data: { text: apText } });
+        } catch (e) {
+          aiError = e instanceof Error ? e.message : "erreur inconnue";
+        }
         const lines = countSupplies(extracted?.lines ?? []);
         setApLines(lines);
-        setApDoubts(
-          lines.filter((l) => !l.quantity).map((l) => `« ${l.item} » : quantité à confirmer`),
-        );
+        const doubts: string[] = [];
+        if (aiError) {
+          doubts.push(`Lecture IA du devis impossible (${aiError}). Aucune fourniture lue.`);
+          toast.error("Lecture IA du devis impossible. Signalez ce message.");
+        } else if (lines.length === 0) {
+          doubts.push(
+            "Aucune fourniture détectée dans le texte du devis. Vérifiez-le avant d'enregistrer.",
+          );
+        }
+        for (const l of lines) {
+          if (!l.quantity) doubts.push(`« ${l.item} » : quantité à confirmer`);
+        }
+        setApDoubts(doubts);
       } else {
         setApLines(tabular);
         setApDoubts([]);
@@ -777,7 +793,7 @@ export function QuoteImport({ onSaved }: { onSaved: (quoteId: string) => void })
                 }))}
               />
             )}
-            {apLines.length > 0 && (
+            {(apLines.length > 0 || apDoubts.length > 0) && (
               <section className="rounded-xl border bg-card p-6">
                 <h3 className="font-display text-lg">
                   Fournitures lues dans le devis ({apLines.length})
