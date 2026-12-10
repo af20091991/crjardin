@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import {
+  catalogueRule,
   matchSupplier,
   type MatchContext,
   normKey,
@@ -83,6 +84,15 @@ describe("catalogue fournisseurs", () => {
     expect(mid.candidates).toEqual(["aef", "pc", "sj34"]);
     const big = matchSupplier(line("Arbre C30", { category: "vegetal", plant_liters: 30 }), ctx);
     expect(big.candidates).toEqual(["sj34", "ruiz", "pc"]);
+  });
+  test("couvre-sols AEF ; mise en BigBag et livraison : Livreur", () => {
+    expect(catalogueRule(line("Falkia"))).toEqual({ key: "aef" });
+    expect(catalogueRule(line("Dichondra argentea", { category: "vegetal" }))).toEqual({
+      key: "aef",
+    });
+    expect(catalogueRule(line("Trèfle rampant"))).toEqual({ key: "aef" });
+    expect(catalogueRule(line("Mise en Bigbag"))).toEqual({ key: "livreur" });
+    expect(catalogueRule(line("Livraison"))).toEqual({ key: "livreur" });
   });
   test("inconnu : reste vide", () => {
     expect(who("Objet décoratif")).toBeNull();
