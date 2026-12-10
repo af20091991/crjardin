@@ -40,7 +40,10 @@ import { ChantierTotalsBar, PosteRow } from "@/components/predevis/PredevisPilot
 import { detectThemes } from "@/lib/predevis-themes";
 import { pdfFileToText } from "@/lib/assistant-ap-quote-import";
 import { groupFournituresByPoste } from "@/lib/predevis-from-ap";
-import { parseTabularQuoteDetailed } from "@/lib/assistant-ap-quote";
+import { hasFreeTextSupplies, parseTabularQuoteDetailed } from "@/lib/assistant-ap-quote";
+import { extractApQuoteLines } from "@/lib/assistant-ap-quote.functions";
+import { countSupplies } from "@/lib/assistant-ap-comptage";
+import { useServerFn } from "@tanstack/react-start";
 import type { QuoteLine } from "@/lib/assistant-ap-catalogue";
 import { TARGET_MARGIN_PCT } from "@/lib/predevis-finance";
 import { ChantierRecap } from "@/components/predevis/ChantierRecap";
@@ -78,6 +81,9 @@ type ParsedPoste = QuoteParse["postes"][number];
 export function QuoteImport({ onSaved }: { onSaved: (quoteId: string) => void }) {
   const [quote, setQuote] = useState<QuoteParse | null>(null);
   const [apLines, setApLines] = useState<QuoteLine[]>([]);
+  /** Fournitures lues en texte libre (IA) dont la quantité est à confirmer. */
+  const [apDoubts, setApDoubts] = useState<string[]>([]);
+  const extractWithAi = useServerFn(extractApQuoteLines);
   const [ctx, setCtx] = useState<Ctx | null>(null);
   const [choices, setChoices] = useState<MatchChoices>({});
   const [manual, setManual] = useState<ManualValues>({});
@@ -98,7 +104,19 @@ export function QuoteImport({ onSaved }: { onSaved: (quoteId: string) => void })
       const parsed = parseQuote(words);
       // Même lecture que l'Assistant AP, en information seulement : ne modifie aucune donnée.
       const apText = await pdfFileToText(file).catch(() => "");
-      setApLines(apText.trim().length >= 20 ? parseTabularQuoteDetailed(apText, []).lines : []);
+      const tabular = apText.trim().length >= 20 ? parseTabularQuoteDetailed(apText, []).lines : [];
+      if (apText.trim().length >= 20 && (tabular.length === 0 || hasFreeTextSupplies(apText))) {
+        // Devis en texte libre : lecture par l'IA, puis fournitures sans quantité signalées.
+        const extracted = await extractWithAi({ data: { text: apText } }).catch(() => null);
+        const lines = countSupplies(extracted?.lines ?? []);
+        setApLines(lines);
+        setApDoubts(
+          lines.filter((l) => !l.quantity).map((l) => `« ${l.item} » : quantité à confirmer`),
+        );
+      } else {
+        setApLines(tabular);
+        setApDoubts([]);
+      }
       setCtx(await loadMatchContext());
       setChoices({});
       setManual(
@@ -768,6 +786,16 @@ export function QuoteImport({ onSaved }: { onSaved: (quoteId: string) => void })
                   Même lecture que l'Assistant AP. Information seulement : rien n'est enregistré à
                   partir de cette liste pour l'instant.
                 </p>
+                {apDoubts.length > 0 && (
+                  <div className="mt-3 rounded-md border border-amber-300 bg-amber-50 p-3 text-sm">
+                    <p className="font-medium">À confirmer avant enregistrement :</p>
+                    <ul className="mt-1 list-disc pl-5">
+                      {apDoubts.map((d) => (
+                        <li key={d}>{d}</li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
                 {groupFournituresByPoste(
                   apLines,
                   quote.postes.map((p) => ({ index: p.index, title: p.title, rows: p.rows })),
