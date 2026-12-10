@@ -43,7 +43,8 @@ export type SupplierKey =
   | "pc"
   | "lrm"
   | "granier"
-  | "dmd";
+  | "dmd"
+  | "livreur";
 
 const SUPPLIER_NAMES: Record<SupplierKey, string[]> = {
   berger: ["b&f", "berger et fils", "berger"],
@@ -55,6 +56,7 @@ const SUPPLIER_NAMES: Record<SupplierKey, string[]> = {
   lrm: ["lr merlin", "leroy merlin"],
   granier: ["granier"],
   dmd: ["dmd"],
+  livreur: ["livreur"],
 };
 
 const DISPLAY: Record<SupplierKey, string> = {
@@ -67,6 +69,7 @@ const DISPLAY: Record<SupplierKey, string> = {
   lrm: "LR Merlin",
   granier: "Granier",
   dmd: "DMD",
+  livreur: "Livreur",
 };
 
 export function stripAccents(value: string): string {
@@ -178,6 +181,12 @@ export function catalogueRule(line: QuoteLine): Rule {
   if (has(/terreau/) && has(/\bbio/)) return { key: has(/profession/) ? "touchat" : "sj34" };
   if (has(/terre vegetale/) && has(/\bbio/)) return { key: "sj34" };
   if (has(/haie/) && has(/\bh\s?[123]\b/)) return { key: "sj34" };
+
+  // Couvre-sols et plantes fournis par AEF
+  if (has(/falkia|dichondra|trefle rampant/)) return { key: "aef" };
+
+  // Mise en BigBag et livraison : fournisseur Livreur
+  if (has(/mise en big ?bag|livraison/)) return { key: "livreur" };
 
   // Tout ce qui concerne l'arrosage : DMD
   if (
