@@ -80,7 +80,8 @@ export const AP_GLOBAL_STATE_LABELS: Record<ApGlobalState, string> = {
 };
 
 export function worksiteGlobalState(supplies: Pick<ApSupply, "status">[]): ApGlobalState {
-  if (supplies.length === 0) return "a_verifier";
+  // Un chantier issu d'un devis (ou sans fourniture encore saisie) doit être à préparer.
+  if (supplies.length === 0) return "a_faire";
   if (supplies.some((s) => s.status === "a_relancer")) return "a_relancer";
   if (supplies.some((s) => s.status === "a_faire")) return "a_faire";
   if (supplies.every((s) => s.status === "ok")) return "ok";

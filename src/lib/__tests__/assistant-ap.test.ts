@@ -14,7 +14,7 @@ const s = (status: ApStatus) => ({ status });
 
 describe("worksiteGlobalState", () => {
   it("marque « à vérifier » un chantier sans approvisionnement", () => {
-    expect(worksiteGlobalState([])).toBe("a_verifier");
+    expect(worksiteGlobalState([])).toBe("a_faire");
   });
 
   it("priorise « à relancer »", () => {
