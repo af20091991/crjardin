@@ -1,5 +1,9 @@
 import { jsPDF } from "jspdf";
-import { MISSION_STATUS_META, type MissionStatus, type SubcontractorMission } from "@/lib/subcontractors";
+import {
+  MISSION_STATUS_META,
+  type MissionStatus,
+  type SubcontractorMission,
+} from "@/lib/subcontractors";
 
 export interface SstMissionPdfContext {
   subcontractorName: string;
@@ -13,12 +17,24 @@ const DARK: [number, number, number] = [45, 55, 40];
 const LIGHT: [number, number, number] = [240, 244, 236];
 
 const dateFr = (iso: string | null | undefined) =>
-  iso ? new Date(iso).toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long", year: "numeric" }) : "—";
+  iso
+    ? new Date(iso).toLocaleDateString("fr-FR", {
+        weekday: "long",
+        day: "numeric",
+        month: "long",
+        year: "numeric",
+      })
+    : "—";
 const money = (value: number | null | undefined) =>
-  value == null ? "—" : `${Number(value).toLocaleString("fr-FR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} €`;
+  value == null
+    ? "—"
+    : `${Number(value).toLocaleString("fr-FR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} €`;
 
 /** Fiche complète d'une mission SST, générée dans le navigateur (aucun appel réseau). */
-export function createSstMissionPdf(mission: SubcontractorMission, ctx: SstMissionPdfContext): Blob {
+export function createSstMissionPdf(
+  mission: SubcontractorMission,
+  ctx: SstMissionPdfContext,
+): Blob {
   const doc = new jsPDF({ unit: "mm", format: "a4" });
   const pageW = doc.internal.pageSize.getWidth();
   const pageH = doc.internal.pageSize.getHeight();
@@ -113,7 +129,10 @@ export function createSstMissionPdf(mission: SubcontractorMission, ctx: SstMissi
 
   section("Suivi et bilan");
   line("Heures déclarées", mission.hours_spent != null ? `${Number(mission.hours_spent)} h` : null);
-  line("Heures économisées", mission.hours_saved != null ? `${Number(mission.hours_saved)} h` : null);
+  line(
+    "Heures économisées",
+    mission.hours_saved != null ? `${Number(mission.hours_saved)} h` : null,
+  );
   line("Note interne", mission.internal_rating != null ? `${mission.internal_rating} / 5` : null);
   line("Parallèle à un autre chantier", mission.parallel_worksite);
   doc.setFont("helvetica", "bold");
@@ -143,14 +162,21 @@ export function createSstMissionPdf(mission: SubcontractorMission, ctx: SstMissi
   return doc.output("blob") as Blob;
 }
 
-export function downloadSstMissionPdf(mission: SubcontractorMission, ctx: SstMissionPdfContext): void {
+export function downloadSstMissionPdf(
+  mission: SubcontractorMission,
+  ctx: SstMissionPdfContext,
+): void {
   const blob = createSstMissionPdf(mission, ctx);
   const url = URL.createObjectURL(blob);
   const link = document.createElement("a");
   link.href = url;
   const dateSafe = (mission.mission_date ?? "").slice(0, 10);
   const name = ["Fiche mission SST", ctx.clientName?.trim(), dateSafe].filter(Boolean).join(" ");
-  link.download = name.replace(/[\\/:*?"<>|]+/g, " ").replace(/\s+/g, " ").trim() || "Fiche mission SST";
+  link.download =
+    name
+      .replace(/[\\/:*?"<>|]+/g, " ")
+      .replace(/\s+/g, " ")
+      .trim() || "Fiche mission SST";
   document.body.appendChild(link);
   link.click();
   link.remove();

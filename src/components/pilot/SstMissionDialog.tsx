@@ -4,8 +4,18 @@ import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
-import { MISSION_STATUS_META, type MissionStatus, type SubcontractorMission } from "@/lib/subcontractors";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogDescription,
+} from "@/components/ui/dialog";
+import {
+  MISSION_STATUS_META,
+  type MissionStatus,
+  type SubcontractorMission,
+} from "@/lib/subcontractors";
 import { downloadSstMissionPdf } from "@/lib/sst-mission-pdf";
 
 interface Props {
@@ -16,7 +26,12 @@ interface Props {
 }
 
 const dateFr = (iso: string) =>
-  new Date(iso).toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long", year: "numeric" });
+  new Date(iso).toLocaleDateString("fr-FR", {
+    weekday: "long",
+    day: "numeric",
+    month: "long",
+    year: "numeric",
+  });
 
 function Row({ label, value }: { label: string; value: string | null | undefined }) {
   if (!value || !value.trim()) return null;
@@ -29,7 +44,12 @@ function Row({ label, value }: { label: string; value: string | null | undefined
 }
 
 /** Fiche détaillée d'une mission SST, ouverte depuis le calendrier. */
-export function SstMissionDialog({ mission, subcontractorName, supplementaryNames, onClose }: Props) {
+export function SstMissionDialog({
+  mission,
+  subcontractorName,
+  supplementaryNames,
+  onClose,
+}: Props) {
   const clientQuery = useQuery({
     queryKey: ["sst-mission-client", mission?.client_id ?? null],
     enabled: !!mission?.client_id,
@@ -46,9 +66,13 @@ export function SstMissionDialog({ mission, subcontractorName, supplementaryName
 
   if (!mission) return null;
   const client = clientQuery.data;
-  const clientName = client ? [client.civility?.trim(), client.name?.trim()].filter(Boolean).join(" ") : null;
+  const clientName = client
+    ? [client.civility?.trim(), client.name?.trim()].filter(Boolean).join(" ")
+    : null;
   const clientContact = client
-    ? [client.address?.trim(), client.phone?.trim(), client.email?.trim()].filter(Boolean).join(" · ") || null
+    ? [client.address?.trim(), client.phone?.trim(), client.email?.trim()]
+        .filter(Boolean)
+        .join(" · ") || null
     : null;
   const status = MISSION_STATUS_META[mission.status as MissionStatus];
   const ctx = { subcontractorName, supplementaryNames, clientName, clientContact };
@@ -86,8 +110,14 @@ export function SstMissionDialog({ mission, subcontractorName, supplementaryName
           <Row label="Compte rendu" value={mission.report_notes} />
           <Row label="Anomalies" value={mission.anomalies} />
           <Row label="Recommandations" value={mission.recommendations} />
-          <Row label="Heures déclarées" value={mission.hours_spent != null ? `${Number(mission.hours_spent)} h` : null} />
-          <Row label="Prix client" value={mission.client_price != null ? `${Number(mission.client_price)} €` : null} />
+          <Row
+            label="Heures déclarées"
+            value={mission.hours_spent != null ? `${Number(mission.hours_spent)} h` : null}
+          />
+          <Row
+            label="Prix client"
+            value={mission.client_price != null ? `${Number(mission.client_price)} €` : null}
+          />
         </dl>
 
         <div className="flex justify-end pt-2">
