@@ -88,6 +88,8 @@ describe("Google Static Maps — export PDF SST", () => {
 
     expect(source).toContain("https://maps.googleapis.com/maps/api/staticmap?");
     expect(source).toContain("VITE_GOOGLE_MAPS_BROWSER_KEY");
+    // Repli sur la clé versionnée quand le secret GitHub est vide (|| et non ??).
+    expect(source).toContain("VITE_GOOGLE_MAPS_BROWSER_KEY ||");
     expect(source).toContain("Referer: SST_PDF_MAP_REFERER");
     expect(source).toContain("response.arrayBuffer()");
     expect(source).toContain('data:${contentType.split(";")[0]};base64,${base64}');

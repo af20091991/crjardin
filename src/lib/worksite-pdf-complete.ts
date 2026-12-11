@@ -5,6 +5,7 @@ import type { WorksiteSheet } from "@/lib/worksite";
 import { worksitePhotoUrl } from "@/lib/worksite";
 import { calculateStaticGardenMapMarkerLayout, staticGardenMap } from "@/lib/maps.functions";
 import { parseWorksiteIntervenants } from "@/lib/worksite-sst";
+import { savePdfFile } from "@/lib/native-file";
 const GREEN: [number, number, number] = [76, 138, 47];
 const DARK: [number, number, number] = [45, 55, 40];
 const MUTED: [number, number, number] = [120, 120, 110];
@@ -347,16 +348,9 @@ export async function createCompleteWorksiteSheetPdf(sheet: WorksiteSheet): Prom
 
 export async function exportCompleteWorksiteSheetPdf(sheet: WorksiteSheet): Promise<void> {
   const blob = await createCompleteWorksiteSheetPdf(sheet);
-  const url = URL.createObjectURL(blob);
-  const link = document.createElement("a");
-  link.href = url;
   const dateSafe = (sheet.intervention_date ?? "").slice(0, 10);
   const parts = ["Fiche chantier", sheet.civility?.trim(), sheet.client_name?.trim(), dateSafe]
     .filter(Boolean)
     .join(" ");
-  link.download = parts.replace(/[\\/:*?"<>|]+/g, " ").replace(/\s+/g, " ").trim() || "Fiche chantier";
-  document.body.appendChild(link);
-  link.click();
-  link.remove();
-  URL.revokeObjectURL(url);
+  await savePdfFile(blob, parts || "Fiche chantier");
 }
