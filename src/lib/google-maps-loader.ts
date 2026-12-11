@@ -16,7 +16,17 @@ export function loadGoogleMaps(): Promise<typeof google> {
 
   loaderPromise = new Promise((resolve, reject) => {
     const cbName = "__initGoogleMaps__";
-    (window as unknown as Record<string, unknown>)[cbName] = () => resolve(window.google);
+    // Avec loading=async, google.maps.Map / Marker n'existent qu'après importLibrary :
+    // on attend les bibliothèques avant de rendre la main au code appelant.
+    (window as unknown as Record<string, unknown>)[cbName] = () => {
+      Promise.all([
+        window.google.maps.importLibrary("maps"),
+        window.google.maps.importLibrary("marker"),
+        window.google.maps.importLibrary("places"),
+      ])
+        .then(() => resolve(window.google))
+        .catch(reject);
+    };
     const script = document.createElement("script");
     const params = new URLSearchParams({
       key,
