@@ -29,6 +29,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { SstChangesPanel, useUnseenSstChanges } from "@/components/pilot/SstChangesPanel";
+import { SstMissionDialog } from "@/components/pilot/SstMissionDialog";
 import { SstNotifyDialog } from "@/components/pilot/SstNotifyDialog";
 import { unseenCountByDate } from "@/lib/sst-calendar-changes";
 import { Button } from "@/components/ui/button";
@@ -300,6 +301,7 @@ function CalendrierSstPage() {
     queryFn: listSupplementaryProviders,
   });
   const sstNameOf = (id: string) => sstList.find((s) => s.id === id)?.name ?? "Sous-traitant";
+  const [selectedMission, setSelectedMission] = useState<SubcontractorMission | null>(null);
   const missionLabel = (m: SubcontractorMission) =>
     `${providersLabel(sstNameOf(m.subcontractor_id), (suppMap.get(m.id) ?? []).map(sstNameOf))} · ${m.service_requested}`;
   const missionsByDate = useMemo(() => {
@@ -832,7 +834,12 @@ function CalendrierSstPage() {
                       />
                     ))}
                     {(missionsByDate.get(iso) ?? []).map((m) => (
-                      <SubcontractorMissionChip key={m.id} label={missionLabel(m)} detailed />
+                      <SubcontractorMissionChip
+                        key={m.id}
+                        label={missionLabel(m)}
+                        detailed
+                        onOpen={() => setSelectedMission(m)}
+                      />
                     ))}
                   </div>
                 </div>
@@ -1003,6 +1010,7 @@ function CalendrierSstPage() {
                                     key={item.mission.id}
                                     label={missionLabel(item.mission)}
                                     detailed={detailed}
+                                    onOpen={() => setSelectedMission(item.mission)}
                                   />
                                 ) : (
                                   <WorksitePlanningChip
@@ -1089,21 +1097,42 @@ function CalendrierSstPage() {
         onRemove={(id) => remove.mutate(id)}
         pending={declare.isPending || updateComment.isPending || remove.isPending}
       />
+      <SstMissionDialog
+        mission={selectedMission}
+        subcontractorName={selectedMission ? sstNameOf(selectedMission.subcontractor_id) : ""}
+        supplementaryNames={
+          selectedMission ? (suppMap.get(selectedMission.id) ?? []).map(sstNameOf) : []
+        }
+        onClose={() => setSelectedMission(null)}
+      />
     </>
   );
 }
 
-function SubcontractorMissionChip({ label, detailed }: { label: string; detailed: boolean }) {
+function SubcontractorMissionChip({
+  label,
+  detailed,
+  onOpen,
+}: {
+  label: string;
+  detailed: boolean;
+  onOpen: () => void;
+}) {
   return (
-    <span
+    <button
+      type="button"
+      onClick={(event) => {
+        event.stopPropagation();
+        onOpen();
+      }}
       className={cn(
-        "block truncate rounded-md border border-violet-300 bg-violet-50 px-1.5 py-0.5 text-violet-900",
+        "block w-full truncate rounded-md border border-violet-300 bg-violet-50 px-1.5 py-0.5 text-left text-violet-900 hover:bg-violet-100",
         detailed ? "text-xs" : "text-[10px]",
       )}
       title={label}
     >
       Mission SST · {label}
-    </span>
+    </button>
   );
 }
 
