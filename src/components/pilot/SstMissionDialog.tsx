@@ -77,9 +77,9 @@ export function SstMissionDialog({
   const status = MISSION_STATUS_META[mission.status as MissionStatus];
   const ctx = { subcontractorName, supplementaryNames, clientName, clientContact };
 
-  const download = () => {
+  const download = async () => {
     try {
-      downloadSstMissionPdf(mission, ctx);
+      await downloadSstMissionPdf(mission, ctx);
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Échec de la génération de la fiche");
     }
@@ -121,7 +121,7 @@ export function SstMissionDialog({
         </dl>
 
         <div className="flex justify-end pt-2">
-          <Button onClick={download} disabled={clientQuery.isLoading}>
+          <Button onClick={() => void download()} disabled={clientQuery.isLoading}>
             <Download className="mr-1.5 h-4 w-4" />
             Télécharger la fiche PDF
           </Button>

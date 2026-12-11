@@ -7,9 +7,10 @@ export function loadGoogleMaps(): Promise<typeof google> {
   if (window.google?.maps) return Promise.resolve(window.google);
   if (loaderPromise) return loaderPromise;
 
-  const key = (import.meta.env.VITE_GOOGLE_MAPS_BROWSER_KEY ??
+  // `||` et non `??` : une variable vide (secret GitHub absent) doit laisser le repli opérer.
+  const key = (import.meta.env.VITE_GOOGLE_MAPS_BROWSER_KEY ||
     import.meta.env.VITE_LOVABLE_CONNECTOR_GOOGLE_MAPS_BROWSER_KEY) as string | undefined;
-  const channel = (import.meta.env.VITE_GOOGLE_MAPS_TRACKING_ID ??
+  const channel = (import.meta.env.VITE_GOOGLE_MAPS_TRACKING_ID ||
     import.meta.env.VITE_LOVABLE_CONNECTOR_GOOGLE_MAPS_TRACKING_ID) as string | undefined;
   if (!key) return Promise.reject(new Error("Clé Google Maps indisponible"));
 

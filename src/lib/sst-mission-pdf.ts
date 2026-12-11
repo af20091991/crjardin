@@ -1,4 +1,5 @@
 import { jsPDF } from "jspdf";
+import { savePdfFile } from "@/lib/native-file";
 import {
   MISSION_STATUS_META,
   type MissionStatus,
@@ -162,23 +163,12 @@ export function createSstMissionPdf(
   return doc.output("blob") as Blob;
 }
 
-export function downloadSstMissionPdf(
+export async function downloadSstMissionPdf(
   mission: SubcontractorMission,
   ctx: SstMissionPdfContext,
-): void {
+): Promise<void> {
   const blob = createSstMissionPdf(mission, ctx);
-  const url = URL.createObjectURL(blob);
-  const link = document.createElement("a");
-  link.href = url;
   const dateSafe = (mission.mission_date ?? "").slice(0, 10);
   const name = ["Fiche mission SST", ctx.clientName?.trim(), dateSafe].filter(Boolean).join(" ");
-  link.download =
-    name
-      .replace(/[\\/:*?"<>|]+/g, " ")
-      .replace(/\s+/g, " ")
-      .trim() || "Fiche mission SST";
-  document.body.appendChild(link);
-  link.click();
-  link.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
+  await savePdfFile(blob, name);
 }

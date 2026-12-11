@@ -39,6 +39,8 @@ jobs:
           VITE_SUPABASE_URL: https://wdygsbmivqxvgkgpbrqc.supabase.co
           SUPABASE_PUBLISHABLE_KEY: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6IndkeWdzYm1pdnF4dmdrZ3BicnFjIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODc3NTA1ODYsImV4cCI6MjEwMzMyNjU4Nn0.wjeh9V-sn8SLgppSz-J-gkGJRQ47-qcUkBQS8UFK_O0
           VITE_SUPABASE_PUBLISHABLE_KEY: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6IndkeWdzYm1pdnF4dmdrZ3BicnFjIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODc3NTA1ODYsImV4cCI6MjEwMzMyNjU4Nn0.wjeh9V-sn8SLgppSz-J-gkGJRQ47-qcUkBQS8UFK_O0
+          # Clé navigateur Google Maps (secret GitHub). Vide = repli sur la clé versionnée dans .env.
+          VITE_GOOGLE_MAPS_BROWSER_KEY: ${{ secrets.GOOGLE_MAPS_BROWSER_KEY }}
         run: |
           node --input-type=module <<'NODE'
           const expected = "wdygsbmivqxvgkgpbrqc";
