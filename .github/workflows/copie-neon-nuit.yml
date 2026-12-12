@@ -41,9 +41,31 @@ jobs:
           sed -i -E '/^CREATE EXTENSION/d; /^COMMENT ON EXTENSION/d' public.sql
           sed -i '/^CREATE SCHEMA public;$/d' public.sql
 
-      - name: Remise à zéro du schéma public (Neon uniquement)
+      - name: Remise à zéro du schéma public et schémas de compatibilité (Neon uniquement)
         run: |
-          psql "$NEON_DATABASE_URL" -v ON_ERROR_STOP=1 -c "DROP SCHEMA IF EXISTS public CASCADE; CREATE SCHEMA public;"
+          # Le dump contient des politiques et fonctions qui citent les schémas Supabase (auth, storage, extensions).
+          # Neon ne les fournit pas : on crée des coquilles vides pour que le chargement passe.
+          # auth.uid() renvoie NULL : les politiques ne servent pas à l'accès sur la copie, seulement les données.
+          psql "$NEON_DATABASE_URL" -v ON_ERROR_STOP=1 <<'SQL'
+          DROP SCHEMA IF EXISTS public CASCADE;
+          CREATE SCHEMA public;
+          CREATE SCHEMA IF NOT EXISTS auth;
+          -- Rôles référencés par les politiques (TO authenticated, etc.) : sans connexion, sans droits
+          DO $$ BEGIN
+            IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'anon') THEN CREATE ROLE anon NOLOGIN; END IF;
+            IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'authenticated') THEN CREATE ROLE authenticated NOLOGIN; END IF;
+            IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'service_role') THEN CREATE ROLE service_role NOLOGIN; END IF;
+          END $$;
+          CREATE SCHEMA IF NOT EXISTS storage;
+          CREATE SCHEMA IF NOT EXISTS extensions;
+          -- Extensions disponibles sur Neon et utilisées par le dump (ex. similarity de pg_trgm)
+          CREATE EXTENSION IF NOT EXISTS pg_trgm WITH SCHEMA extensions;
+          CREATE EXTENSION IF NOT EXISTS btree_gist WITH SCHEMA extensions;
+          CREATE TABLE IF NOT EXISTS auth.users (id uuid PRIMARY KEY, email text);
+          CREATE OR REPLACE FUNCTION auth.uid() RETURNS uuid LANGUAGE sql STABLE AS $$ SELECT NULL::uuid $$;
+          CREATE OR REPLACE FUNCTION auth.role() RETURNS text LANGUAGE sql STABLE AS $$ SELECT NULL::text $$;
+          CREATE OR REPLACE FUNCTION auth.jwt() RETURNS jsonb LANGUAGE sql STABLE AS $$ SELECT NULL::jsonb $$;
+          SQL
 
       - name: Chargement (Neon)
         run: |
