@@ -27,7 +27,7 @@ jobs:
     env:
       GH_TOKEN: ${{ github.token }}
       DEV_TIME_SECRET: ${{ secrets.DEV_TIME_SECRET }}
-      PP_APP_URL: https://crjardin.lovable.app
+      PP_APP_URL: https://pp.delagraineaujardin.com
     steps:
       - name: Calculer la durée (PR fusionnée)
         if: github.event_name == 'pull_request'
