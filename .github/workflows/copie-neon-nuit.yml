@@ -52,6 +52,9 @@ jobs:
           CREATE SCHEMA IF NOT EXISTS auth;
           CREATE SCHEMA IF NOT EXISTS storage;
           CREATE SCHEMA IF NOT EXISTS extensions;
+          -- Extensions disponibles sur Neon et utilisées par le dump (ex. similarity de pg_trgm)
+          CREATE EXTENSION IF NOT EXISTS pg_trgm WITH SCHEMA extensions;
+          CREATE EXTENSION IF NOT EXISTS btree_gist WITH SCHEMA extensions;
           CREATE TABLE IF NOT EXISTS auth.users (id uuid PRIMARY KEY, email text);
           CREATE OR REPLACE FUNCTION auth.uid() RETURNS uuid LANGUAGE sql STABLE AS $$ SELECT NULL::uuid $$;
           CREATE OR REPLACE FUNCTION auth.role() RETURNS text LANGUAGE sql STABLE AS $$ SELECT NULL::text $$;
