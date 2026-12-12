@@ -1,0 +1,63 @@
+name: Copie nocturne vers Neon (secours externe)
+
+# Copie le schéma public de la production vers une base Neon (hors Supabase), chaque nuit.
+# Sert uniquement de copie de sauvegarde externe : ni la production, ni pp-secours ne sont modifiées.
+# Déclenchement automatique désactivé tant que la PR n'est pas validée : lancement manuel uniquement.
+#
+# Secrets requis (Settings > Secrets and variables > Actions) :
+#   PROD_DB_URL       : chaîne de connexion de la production (session pooler)
+#   NEON_DATABASE_URL : chaîne de connexion Neon (dédiée à cette copie)
+
+on:
+  # schedule:
+  #   - cron: "0 2 * * *"   # 02:00 UTC = 03:00 heure de Paris (hiver), à activer après validation
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  copie:
+    runs-on: ubuntu-latest
+    container:
+      image: postgres:17
+    env:
+      PROD_DB_URL: ${{ secrets.PROD_DB_URL }}
+      NEON_DATABASE_URL: ${{ secrets.NEON_DATABASE_URL }}
+    steps:
+      - name: Vérifications préalables
+        run: |
+          if [ -z "$PROD_DB_URL" ] || [ -z "$NEON_DATABASE_URL" ]; then
+            echo "Secret PROD_DB_URL ou NEON_DATABASE_URL absent"; exit 1
+          fi
+          case "$PROD_DB_URL" in *wdygsbmivqxvgkgpbrqc*) ;; *) echo "PROD_DB_URL ne pointe pas sur la production"; exit 1;; esac
+          case "$NEON_DATABASE_URL" in *neon.tech*) ;; *) echo "NEON_DATABASE_URL ne pointe pas sur Neon"; exit 1;; esac
+          case "$NEON_DATABASE_URL" in *wdygsbmivqxvgkgpbrqc*|*twvtczjoepbufltsqzzm*|*mgkeqwwzhcodntkakqaz*) echo "Refus : la cible est une base Supabase"; exit 1;; esac
+
+      - name: Export du schéma et des données public (production)
+        run: |
+          pg_dump "$PROD_DB_URL" --schema=public --no-owner --no-privileges -f public.sql
+          # Neon n'autorise pas forcément les extensions présentes en production : on les retire du dump
+          sed -i -E '/^CREATE EXTENSION/d; /^COMMENT ON EXTENSION/d' public.sql
+          sed -i '/^CREATE SCHEMA public;$/d' public.sql
+
+      - name: Remise à zéro du schéma public (Neon uniquement)
+        run: |
+          psql "$NEON_DATABASE_URL" -v ON_ERROR_STOP=1 -c "DROP SCHEMA IF EXISTS public CASCADE; CREATE SCHEMA public;"
+
+      - name: Chargement (Neon)
+        run: |
+          {
+            echo "SET session_replication_role = replica;"
+            cat public.sql
+          } > public-load.sql
+          psql "$NEON_DATABASE_URL" -v ON_ERROR_STOP=1 -f public-load.sql
+
+      - name: Contrôle des volumes
+        run: |
+          for t in clients interventions pilot_ca_entries dev_time_log client_premium client_messages; do
+            p=$(psql "$PROD_DB_URL" -At -c "SELECT count(*) FROM public.$t")
+            n=$(psql "$NEON_DATABASE_URL" -At -c "SELECT count(*) FROM public.$t")
+            echo "$t : production=$p neon=$n"
+            [ "$p" = "$n" ] || { echo "Écart de volume sur $t"; exit 1; }
+          done
