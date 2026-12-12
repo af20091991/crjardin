@@ -9,8 +9,8 @@ name: Copie nocturne vers Neon (secours externe)
 #   NEON_DATABASE_URL : chaîne de connexion Neon (dédiée à cette copie)
 
 on:
-  # schedule:
-  #   - cron: "0 2 * * *"   # 02:00 UTC = 03:00 heure de Paris (hiver), à activer après validation
+  schedule:
+    - cron: "0 2 * * *"   # 02:00 UTC = 03:00 heure de Paris (hiver)
   workflow_dispatch:
 
 permissions:
