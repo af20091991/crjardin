@@ -47,11 +47,10 @@ jobs:
 
       - name: Chargement (Neon)
         run: |
-          {
-            echo "SET session_replication_role = replica;"
-            cat public.sql
-          } > public-load.sql
-          psql "$NEON_DATABASE_URL" -v ON_ERROR_STOP=1 -f public-load.sql
+          # Neon n'autorise pas session_replication_role : les clés étrangères sont créées en NOT VALID
+          # (lignes orphelines présentes en production), puis le chargement se fait sans désactiver les contrôles.
+          sed -i -E '/^\s+ADD CONSTRAINT .* FOREIGN KEY .*;$/s/;$/ NOT VALID;/' public.sql
+          psql "$NEON_DATABASE_URL" -v ON_ERROR_STOP=1 -f public.sql
 
       - name: Contrôle des volumes
         run: |
