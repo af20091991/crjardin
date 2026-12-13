@@ -117,7 +117,7 @@ describe("page CA — un seul encart rémunération, après les charges", () => 
       {
         kind: "charge",
         month: 1,
-        year: 2027,
+        year: 2026,
         amount_ht: 100,
         is_investment: false,
         charge_category: "Achats",
