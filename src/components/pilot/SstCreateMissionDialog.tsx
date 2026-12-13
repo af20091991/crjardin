@@ -55,6 +55,8 @@ export function SstCreateMissionDialog({ open, onOpenChange, subcontractors, onC
     mission_date: new Date().toISOString().slice(0, 10),
     service_requested: "",
     category: "",
+    // Classement autonome / accompagnée : aucune valeur par défaut (« non classée » tant que vide).
+    sst_mode: "",
     status: "planned" as MissionStatus,
     hours_spent: "",
     invoiced_amount: "",
@@ -123,6 +125,7 @@ export function SstCreateMissionDialog({ open, onOpenChange, subcontractors, onC
         payment_method: null,
         invoice_ref: null,
         hours_saved: null,
+        sst_mode: (form.sst_mode || null) as "autonome" | "accompagnee" | null,
         autonomy: form.autonomy.trim() || null,
         parallel_worksite: form.parallel_worksite.trim() || null,
       });
@@ -167,7 +170,7 @@ export function SstCreateMissionDialog({ open, onOpenChange, subcontractors, onC
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-h-[90vh] max-w-3xl overflow-y-auto">
+      <DialogContent className="max-h-[90dvh] w-[calc(100vw-1.5rem)] max-w-3xl overflow-y-auto p-4 sm:p-6">
         <DialogHeader>
           <DialogTitle>Nouvelle mission SST</DialogTitle>
         </DialogHeader>
@@ -245,6 +248,22 @@ export function SstCreateMissionDialog({ open, onOpenChange, subcontractors, onC
             </Select>
           </div>
           <div className="space-y-1.5">
+            <Label>Type de sous-traitance</Label>
+            <Select
+              value={form.sst_mode || "none"}
+              onValueChange={(v) => set("sst_mode", v === "none" ? "" : v)}
+            >
+              <SelectTrigger>
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="none">Non classée</SelectItem>
+                <SelectItem value="autonome">Autonome</SelectItem>
+                <SelectItem value="accompagnee">Chantier (accompagnée)</SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
+          <div className="space-y-1.5">
             <Label>Statut</Label>
             <Select value={form.status} onValueChange={(v) => set("status", v)}>
               <SelectTrigger>
@@ -281,10 +300,19 @@ export function SstCreateMissionDialog({ open, onOpenChange, subcontractors, onC
           />
         </div>
         <DialogFooter>
-          <Button variant="outline" onClick={() => onOpenChange(false)} disabled={saving}>
+          <Button
+            variant="outline"
+            className="w-full sm:w-auto"
+            onClick={() => onOpenChange(false)}
+            disabled={saving}
+          >
             Annuler
           </Button>
-          <Button onClick={save} disabled={saving || !form.subcontractor_id}>
+          <Button
+            className="w-full sm:w-auto"
+            onClick={save}
+            disabled={saving || !form.subcontractor_id}
+          >
             {saving ? "Enregistrement…" : "Créer la mission"}
           </Button>
         </DialogFooter>

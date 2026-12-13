@@ -606,7 +606,7 @@ export function SstProfitabilityTab({ journalOnly = false }: { journalOnly?: boo
               audit={{
                 sources: ["subcontractor_missions"],
                 calcul:
-                  "Somme des heures économisées saisies (hours_saved), à défaut des heures SST réalisées (hours_spent).",
+                  "Somme des heures économisées saisies (hours_saved) uniquement ; les missions sans cette saisie ne sont pas comptées (aucune substitution par les heures réalisées).",
                 periode:
                   "Exercice sélectionné (ou toutes années) ; missions non archivées dont la date est ≤ aujourd'hui en mode réel.",
               }}
