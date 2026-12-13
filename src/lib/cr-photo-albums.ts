@@ -107,9 +107,11 @@ export async function syncCrPhotoAlbums(clientId: string): Promise<void> {
     if (!albumId) continue;
 
     // Ne classe que les photos sans album : aucune photo déplacée à la main n'est touchée.
+    // client_id est renseigné : le trigger check_photo_album_client exige que la photo
+    // et son album appartiennent au même client (les photos de CR n'ont pas ce champ en base).
     const { error: photoError } = await db
       .from("intervention_photos")
-      .update({ album_id: albumId })
+      .update({ album_id: albumId, client_id: clientId })
       .eq("intervention_id", iv.id)
       .eq("include_in_report", true)
       .is("album_id", null);
