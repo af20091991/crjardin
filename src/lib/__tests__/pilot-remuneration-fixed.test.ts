@@ -114,8 +114,22 @@ describe("page CA — un seul encart rémunération, après les charges", () => 
 
   it("le total des charges sociales compte dans les charges de l'entreprise", () => {
     const entries = [
-      { kind: "charge", month: 1, year: 2027, amount_ht: 100, is_investment: false, charge_category: "Achats" },
-      { kind: "charge", month: 1, year: 2027, amount_ht: socialChargesFor(2000), is_investment: false, charge_category: SOCIAL_CHARGES_CATEGORY },
+      {
+        kind: "charge",
+        month: 1,
+        year: 2027,
+        amount_ht: 100,
+        is_investment: false,
+        charge_category: "Achats",
+      },
+      {
+        kind: "charge",
+        month: 1,
+        year: 2027,
+        amount_ht: socialChargesFor(2000),
+        is_investment: false,
+        charge_category: SOCIAL_CHARGES_CATEGORY,
+      },
     ] as never;
     expect(monthTotals(entries, 1).chargesHt).toBe(1000);
   });
