@@ -1,6 +1,12 @@
 import { describe, expect, it } from "bun:test";
 import { readFileSync } from "node:fs";
-import { isRemunerationGrossed } from "@/lib/pilot-ca";
+import {
+  isRemunerationGrossed,
+  isRemunerationSocialSplit,
+  socialChargesFor,
+  monthTotals,
+  SOCIAL_CHARGES_CATEGORY,
+} from "@/lib/pilot-ca";
 import {
   remunerationBreakdown,
   fixedChargesSum,
@@ -89,9 +95,28 @@ describe("page CA — un seul encart rémunération, après les charges", () => 
     );
   });
 
-  it("la ligne charges fixes n'est pas dépliable et reste non ressaisie", () => {
-    expect(page).not.toContain("FixedChargesDetail");
-    expect(page).not.toContain("ca-fixed-row-toggle");
+  it("la ligne charges fixes est dépliable (détail des postes) et son montant reste la somme du détail", () => {
+    expect(page).toContain("FixedChargesDetail");
+    expect(page).toContain('data-testid="ca-fixed-row-toggle"');
     expect(page).toContain('data-testid="ca-fixed-row-amount"');
+    expect(page).toContain("onSumChange");
+  });
+
+  it("à partir de 2027 : rémunération nette, pas de majoration, ligne Charges sociales séparée", () => {
+    expect(isRemunerationGrossed(2027, 1)).toBe(false);
+    expect(isRemunerationGrossed(2026, 12)).toBe(true);
+    expect(isRemunerationSocialSplit(2027)).toBe(true);
+    expect(isRemunerationSocialSplit(2026)).toBe(false);
+    expect(socialChargesFor(2000)).toBe(900);
+    expect(socialChargesFor(0)).toBe(0);
+    expect(page).toContain('data-testid="ca-social-row-amount"');
+  });
+
+  it("le total des charges sociales compte dans les charges de l'entreprise", () => {
+    const entries = [
+      { kind: "charge", month: 1, year: 2027, amount_ht: 100, is_investment: false, charge_category: "Achats" },
+      { kind: "charge", month: 1, year: 2027, amount_ht: socialChargesFor(2000), is_investment: false, charge_category: SOCIAL_CHARGES_CATEGORY },
+    ] as never;
+    expect(monthTotals(entries, 1).chargesHt).toBe(1000);
   });
 });
