@@ -24,11 +24,15 @@ import {
   categoryTotals,
   CA_CATEGORIES,
   isRemunerationGrossed,
+  isRemunerationSocialSplit,
+  socialChargesFor,
+  SOCIAL_CHARGES_CATEGORY,
   type CaEntry,
   type CaKind,
   type CaCategory,
 } from "@/lib/pilot-ca";
 import { monthForecastHt } from "@/lib/pilot-ca-forecast";
+import { FixedChargesDetail } from "@/components/pilot/FixedChargesPanel";
 
 // Le temps de gestion déclaré est toujours inclus dans le taux horaire.
 import { gestionHoursForMonth } from "@/lib/pilot-gestion-hours";
@@ -172,6 +176,7 @@ function CaPage() {
   const [month, setMonth] = useState(() => new Date().getMonth() + 1);
   const [pending, setPending] = useState<number | null>(null);
   const [openNote, setOpenNote] = useState<Record<string, boolean>>({});
+  const [openFixed, setOpenFixed] = useState<Record<string, boolean>>({});
   const toggleNote = (id: string) => setOpenNote((s) => ({ ...s, [id]: !s[id] }));
   const [originFor, setOriginFor] = useState<CaEntry | null>(null);
   // L'ancien contrôle de densité n'est plus affiché, mais le workbench conserve
@@ -563,7 +568,40 @@ function CaPage() {
    * Saisie en net : le net est stocké tel quel (ressaisie sans dérive) et la
    * ligne porte le montant consommé par les totaux (majoré dès août 2026).
    */
+  /** À partir de 2027 : la ligne « Charges sociales » (45 % du net) suit la rémunération. */
+  const syncSocialCharges = (net: number) => {
+    const amount = socialChargesFor(net);
+    const list = monthRows("charge");
+    const existing = list.find((e) => e.charge_category === SOCIAL_CHARGES_CATEGORY);
+    if (existing) {
+      if (existing.amount_ht !== amount) save(existing.id, { amount_ht: amount });
+      return;
+    }
+    createMut.mutate({
+      year,
+      month,
+      kind: "charge",
+      position: list.length ? Math.max(...list.map((r) => r.position)) + 1 : 0,
+      designation: SOCIAL_CHARGES_CATEGORY,
+      category: null,
+      charge_category: SOCIAL_CHARGES_CATEGORY,
+      charge_class: "fixe",
+      is_investment: false,
+      amount_ht: amount,
+      net_amount_ht: null,
+      hours: null,
+      intervention_type: null,
+    });
+  };
+
   const saveRemuneration = (row: CaEntry, net: number) => {
+    if (isRemunerationSocialSplit(year)) {
+      if (!(net === Number(row.net_amount_ht ?? NaN) && net === row.amount_ht)) {
+        save(row.id, { net_amount_ht: net, amount_ht: net });
+      }
+      syncSocialCharges(net);
+      return;
+    }
     const amount = remuGrossed ? Math.round(remunerationBreakdown(net).total * 100) / 100 : net;
     if (net === Number(row.net_amount_ht ?? NaN) && amount === row.amount_ht) return;
     save(row.id, { net_amount_ht: net, amount_ht: amount });
@@ -1357,12 +1395,35 @@ function CaPage() {
                     // Ligne « Charges fixes » : son montant est la somme du
                     // détail (pilot_fixed_charges), jamais ressaisi à part.
                     const isFixed = !!row.is_fixed;
+                    // Ligne automatique « Charges sociales » (2027+) : lecture seule.
+                    const isSocial = row.charge_category === SOCIAL_CHARGES_CATEGORY;
                     return (
                       <Fragment key={row.id}>
                         <TableRow>
                           <TableCell>
-                            {isFixed ? (
-                              <span className="flex h-8 items-center text-sm font-medium">
+                            {isSocial ? (
+                              <span
+                                className="flex h-8 items-center text-sm font-medium"
+                                title="Calculée automatiquement : 45 % de la rémunération nette du mois"
+                              >
+                                {SOCIAL_CHARGES_CATEGORY}
+                              </span>
+                            ) : isFixed ? (
+                              <span className="flex h-8 items-center gap-1 text-sm font-medium">
+                                <button
+                                  type="button"
+                                  data-testid="ca-fixed-row-toggle"
+                                  aria-expanded={!!openFixed[row.id]}
+                                  title="Afficher le détail des charges fixes"
+                                  onClick={() =>
+                                    setOpenFixed((s) => ({ ...s, [row.id]: !s[row.id] }))
+                                  }
+                                  className="rounded p-0.5 hover:bg-muted/40"
+                                >
+                                  <ChevronDown
+                                    className={`h-4 w-4 transition-transform ${openFixed[row.id] ? "" : "-rotate-90"}`}
+                                  />
+                                </button>
                                 {row.designation || "Charges fixes"}
                               </span>
                             ) : (
@@ -1398,7 +1459,11 @@ function CaPage() {
                             )}
                           </TableCell>
                           <TableCell>
-                            {isFixed ? (
+                            {isSocial ? (
+                              <span className="text-sm font-medium text-muted-foreground">
+                                Automatique · 45 %
+                              </span>
+                            ) : isFixed ? (
                               <span className="text-sm font-medium text-muted-foreground">
                                 Charges fixes
                               </span>
@@ -1527,7 +1592,15 @@ function CaPage() {
                           </TableCell>
 
                           <TableCell className="text-right">
-                            {isFixed ? (
+                            {isSocial ? (
+                              <span
+                                data-testid="ca-social-row-amount"
+                                className="block px-3 text-sm font-semibold"
+                                title="Calculé automatiquement : 45 % de la rémunération nette"
+                              >
+                                {formatEuro(row.amount_ht)}
+                              </span>
+                            ) : isFixed ? (
                               <span
                                 data-testid="ca-fixed-row-amount"
                                 className="block px-3 text-sm font-semibold"
@@ -1563,12 +1636,26 @@ function CaPage() {
                               size="icon"
                               variant="ghost"
                               className="h-8 w-8 text-destructive"
+                              disabled={isSocial}
                               onClick={() => deleteMut.mutate(row.id)}
                             >
                               <Trash2 className="h-4 w-4" />
                             </Button>
                           </TableCell>
                         </TableRow>
+                        {isFixed && openFixed[row.id] && (
+                          <TableRow>
+                            <TableCell colSpan={4} className="bg-muted/20 py-2">
+                              <FixedChargesDetail
+                                caEntryId={row.id}
+                                year={year}
+                                onSumChange={(sum) => {
+                                  if (sum !== row.amount_ht) save(row.id, { amount_ht: sum });
+                                }}
+                              />
+                            </TableCell>
+                          </TableRow>
+                        )}
                         {hasNote && !opened && (
                           <TableRow>
                             <TableCell colSpan={4} className="py-1">
@@ -1657,7 +1744,13 @@ function CaPage() {
                         size="icon"
                         variant="ghost"
                         className="h-8 w-8 text-destructive"
-                        onClick={() => deleteMut.mutate(remus[0].id)}
+                        onClick={() => {
+                          deleteMut.mutate(remus[0].id);
+                          const soc = monthRows("charge").find(
+                            (e) => e.charge_category === SOCIAL_CHARGES_CATEGORY,
+                          );
+                          if (isRemunerationSocialSplit(year) && soc) deleteMut.mutate(soc.id);
+                        }}
                       >
                         <Trash2 className="h-4 w-4" />
                       </Button>

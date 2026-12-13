@@ -1,3 +1,4 @@
+import { SOCIAL_CONTRIBUTION_RATE } from "@/lib/pilot-fixed-charges";
 import { supabase } from "@/integrations/supabase/client";
 import { effectiveCategory } from "@/lib/pilot-ca-designation";
 import { fetchAllCaRows } from "@/lib/pilot-ca-fetch";
@@ -110,10 +111,30 @@ export type CaEntryInput = {
  */
 export const REMUNERATION_GROSS_FROM = { year: 2026, month: 8 } as const;
 
-/** true si la ligne de rémunération de ce mois stocke le total majoré. */
+/**
+ * Première année où la rémunération est saisie en net et ses cotisations
+ * sont suivies à part, sous forme de ligne « Charges sociales » (comptée dans
+ * les charges de l'entreprise). Aucune majoration à partir de cette date.
+ */
+export const REMUNERATION_SOCIAL_SPLIT_FROM_YEAR = 2027;
+export const SOCIAL_CHARGES_CATEGORY = "Charges sociales";
+
+/** true à partir de 2027 : rémunération nette + ligne « Charges sociales » séparée. */
+export function isRemunerationSocialSplit(year: number): boolean {
+  return year >= REMUNERATION_SOCIAL_SPLIT_FROM_YEAR;
+}
+
+/** true si la ligne de rémunération de ce mois stocke le total majoré (août 2026 à 2026). */
 export function isRemunerationGrossed(year: number, month: number): boolean {
+  if (isRemunerationSocialSplit(year)) return false;
   if (year !== REMUNERATION_GROSS_FROM.year) return year > REMUNERATION_GROSS_FROM.year;
   return month >= REMUNERATION_GROSS_FROM.month;
+}
+
+/** Montant des charges sociales d'un net de rémunération (cotisations à 45 %). */
+export function socialChargesFor(net: number): number {
+  const n = Number.isFinite(net) && net > 0 ? net : 0;
+  return Math.round(n * SOCIAL_CONTRIBUTION_RATE * 100) / 100;
 }
 
 export async function listCaEntries(year: number): Promise<CaEntry[]> {
