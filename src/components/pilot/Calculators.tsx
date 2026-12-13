@@ -3,7 +3,15 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
-import { Calculator, Trash2, ArrowLeftRight, Percent, Coins, HeartHandshake } from "lucide-react";
+import {
+  Calculator,
+  Trash2,
+  ArrowLeftRight,
+  Percent,
+  Coins,
+  HeartHandshake,
+  ChevronDown,
+} from "lucide-react";
 import {
   calcHtToTtc,
   calcTtcToHt,
@@ -75,20 +83,31 @@ function CalculatorBlock({
   icon: ComponentType<{ className?: string }>;
   children: ReactNode;
 }) {
+  const [open, setOpen] = useState(false);
   return (
-    <section className="rounded-lg border border-border/70 bg-background p-3">
-      <h3 className="mb-2 flex items-center gap-2 text-sm font-medium">
-        <Icon className="h-4 w-4 text-primary" />
-        {title}
-      </h3>
-      <div className="space-y-2">{children}</div>
+    <section className="rounded-lg border border-border/70 bg-background">
+      <button
+        type="button"
+        aria-expanded={open}
+        onClick={() => setOpen((o) => !o)}
+        className="flex w-full items-center justify-between gap-2 rounded-lg px-3 py-2 text-left text-sm font-medium hover:bg-muted/40"
+      >
+        <span className="flex items-center gap-2">
+          <Icon className="h-4 w-4 text-primary" />
+          {title}
+        </span>
+        <ChevronDown
+          className={`h-4 w-4 text-muted-foreground transition-transform ${open ? "rotate-180" : ""}`}
+        />
+      </button>
+      {open && <div className="space-y-2 border-t px-3 py-2.5">{children}</div>}
     </section>
   );
 }
 
 /**
- * All calculation tools share one compact panel and are divided into visual
- * blocks. Calculation formulas and the « Utiliser » callback are unchanged.
+ * All calculation tools share one compact panel, listed as collapsible blocks
+ * (closed by default, opened by a click). Formulas and « Utiliser » are unchanged.
  */
 export function Calculators({ onUse }: { onUse: (v: number) => void }) {
   const [htv, setHtv] = useState("");
@@ -116,7 +135,7 @@ export function Calculators({ onUse }: { onUse: (v: number) => void }) {
         </CardTitle>
       </CardHeader>
       <CardContent className="pt-0">
-        <div className="grid gap-3 md:grid-cols-2">
+        <div className="grid gap-2">
           <CalculatorBlock title="HT ⇆ TTC (20 %)" icon={ArrowLeftRight}>
             <NumField label="Montant HT" value={htv} onChange={setHtv} />
             <ResultLine label="TVA" value={htToTtc.tva} />
