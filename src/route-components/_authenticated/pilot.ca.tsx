@@ -868,12 +868,6 @@ function CaPage() {
               montant HT, le temps et le type d'intervention. Largeur des colonnes ajustable en
               glissant leur bord droit.
             </p>
-            <div className="flex justify-start px-4 py-2">
-              <Button size="sm" variant="outline" onClick={() => addRow("vente")}>
-                <Plus className="mr-1 h-4 w-4" />
-                Ajouter ligne
-              </Button>
-            </div>
             <div className="overflow-x-auto">
               <Table style={{ tableLayout: "fixed", width: "max-content", minWidth: "100%" }}>
                 <colgroup>
@@ -1310,12 +1304,6 @@ function CaPage() {
               </Button>
             }
           >
-            <div className="flex justify-start px-4 py-2">
-              <Button size="sm" variant="outline" onClick={() => addRow("charge")}>
-                <Plus className="mr-1 h-4 w-4" />
-                Ajouter ligne
-              </Button>
-            </div>
             <div className="overflow-x-auto">
               <Table style={{ tableLayout: "fixed", width: "max-content", minWidth: "100%" }}>
                 <colgroup>
