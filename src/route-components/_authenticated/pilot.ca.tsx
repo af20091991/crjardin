@@ -594,6 +594,13 @@ function CaPage() {
     });
   };
 
+  /** Supprime la rémunération du mois (et sa ligne de charges sociales en 2027+). */
+  const deleteRemuneration = () => {
+    if (remus[0]) deleteMut.mutate(remus[0].id);
+    const soc = monthRows("charge").find((e) => e.charge_category === SOCIAL_CHARGES_CATEGORY);
+    if (isRemunerationSocialSplit(year) && soc) deleteMut.mutate(soc.id);
+  };
+
   const saveRemuneration = (row: CaEntry, net: number) => {
     if (isRemunerationSocialSplit(year)) {
       if (!(net === Number(row.net_amount_ht ?? NaN) && net === row.amount_ht)) {
@@ -1377,6 +1384,53 @@ function CaPage() {
                   </TableRow>
                 </TableHeader>
                 <TableBody>
+                  {isRemunerationSocialSplit(year) && (
+                    <TableRow data-testid="ca-remuneration-row">
+                      <TableCell>
+                        <span className="flex h-8 items-center text-sm font-medium">
+                          Rémunération nette
+                        </span>
+                      </TableCell>
+                      <TableCell>
+                        <span className="text-sm text-muted-foreground">
+                          Dirigeant · saisie en net
+                        </span>
+                      </TableCell>
+                      <TableCell className="text-right">
+                        {remus.length === 0 ? (
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            onClick={() => addRow("remuneration")}
+                          >
+                            <Plus className="mr-1 h-4 w-4" />
+                            Définir
+                          </Button>
+                        ) : (
+                          <Input
+                            key={remus[0].id + remuNet}
+                            defaultValue={remuNet || ""}
+                            type="number"
+                            inputMode="decimal"
+                            className="h-8 text-right"
+                            onBlur={(e) => saveRemuneration(remus[0], num(e.target.value))}
+                          />
+                        )}
+                      </TableCell>
+                      <TableCell className="whitespace-nowrap">
+                        {remus.length > 0 && (
+                          <Button
+                            size="icon"
+                            variant="ghost"
+                            className="h-8 w-8 text-destructive"
+                            onClick={deleteRemuneration}
+                          >
+                            <Trash2 className="h-4 w-4" />
+                          </Button>
+                        )}
+                      </TableCell>
+                    </TableRow>
+                  )}
                   {charges.length === 0 && (
                     <TableRow>
                       <TableCell
@@ -1707,66 +1761,62 @@ function CaPage() {
            * Saisie en net ; à partir d'août 2026 la ligne stocke le total
            * majoré (net + cotisations) et le net reste conservé à part.
            */}
-          <div data-testid="ca-remuneration-card">
-            <CaSection
-              id="remuneration"
-              label={`Rémunération ${MONTH_NAMES[month - 1]}`}
-              open={sections.remuneration}
-              onToggle={toggleSection}
-              icon={<Landmark className="h-4 w-4 text-primary" />}
-              action={
-                remus.length === 0 ? (
-                  <Button size="sm" variant="outline" onClick={() => addRow("remuneration")}>
-                    <Plus className="mr-1 h-4 w-4" />
-                    Définir
-                  </Button>
-                ) : undefined
-              }
-            >
-              <div className="space-y-2 p-4">
-                {remus.length === 0 ? (
-                  <p className="text-sm text-muted-foreground">
-                    Aucune rémunération saisie pour ce mois.
-                  </p>
-                ) : (
-                  <>
-                    <div className="flex items-center gap-2">
-                      <span className="flex-1 text-sm">Rémunération nette</span>
-                      <Input
-                        key={remus[0].id + remuNet}
-                        defaultValue={remuNet || ""}
-                        type="number"
-                        inputMode="decimal"
-                        className="h-8 w-32 text-right"
-                        onBlur={(e) => saveRemuneration(remus[0], num(e.target.value))}
-                      />
-                      <Button
-                        size="icon"
-                        variant="ghost"
-                        className="h-8 w-8 text-destructive"
-                        onClick={() => {
-                          deleteMut.mutate(remus[0].id);
-                          const soc = monthRows("charge").find(
-                            (e) => e.charge_category === SOCIAL_CHARGES_CATEGORY,
-                          );
-                          if (isRemunerationSocialSplit(year) && soc) deleteMut.mutate(soc.id);
-                        }}
-                      >
-                        <Trash2 className="h-4 w-4" />
-                      </Button>
-                    </div>
-                    <RemunerationBreakdown net={remuNet} />
-                    {remuGrossed && (
-                      <p className="text-xs text-muted-foreground">
-                        La ligne enregistrée vaut {formatEuro(remus[0].amount_ht)} (coût total
-                        majoré).
-                      </p>
-                    )}
-                  </>
-                )}
-              </div>
-            </CaSection>
-          </div>
+          {!isRemunerationSocialSplit(year) && (
+            <div data-testid="ca-remuneration-card">
+              <CaSection
+                id="remuneration"
+                label={`Rémunération ${MONTH_NAMES[month - 1]}`}
+                open={sections.remuneration}
+                onToggle={toggleSection}
+                icon={<Landmark className="h-4 w-4 text-primary" />}
+                action={
+                  remus.length === 0 ? (
+                    <Button size="sm" variant="outline" onClick={() => addRow("remuneration")}>
+                      <Plus className="mr-1 h-4 w-4" />
+                      Définir
+                    </Button>
+                  ) : undefined
+                }
+              >
+                <div className="space-y-2 p-4">
+                  {remus.length === 0 ? (
+                    <p className="text-sm text-muted-foreground">
+                      Aucune rémunération saisie pour ce mois.
+                    </p>
+                  ) : (
+                    <>
+                      <div className="flex items-center gap-2">
+                        <span className="flex-1 text-sm">Rémunération nette</span>
+                        <Input
+                          key={remus[0].id + remuNet}
+                          defaultValue={remuNet || ""}
+                          type="number"
+                          inputMode="decimal"
+                          className="h-8 w-32 text-right"
+                          onBlur={(e) => saveRemuneration(remus[0], num(e.target.value))}
+                        />
+                        <Button
+                          size="icon"
+                          variant="ghost"
+                          className="h-8 w-8 text-destructive"
+                          onClick={deleteRemuneration}
+                        >
+                          <Trash2 className="h-4 w-4" />
+                        </Button>
+                      </div>
+                      <RemunerationBreakdown net={remuNet} />
+                      {remuGrossed && (
+                        <p className="text-xs text-muted-foreground">
+                          La ligne enregistrée vaut {formatEuro(remus[0].amount_ht)} (coût total
+                          majoré).
+                        </p>
+                      )}
+                    </>
+                  )}
+                </div>
+              </CaSection>
+            </div>
+          )}
 
           {/* Calculateurs — dernier encart, repliable */}
           <CaSection
