@@ -1,4 +1,5 @@
 import { supabase } from "@/integrations/supabase/client";
+import { isHeicFile, isPhotoFile } from "@/lib/image-files";
 
 const BUCKET = "chantier-photos";
 
@@ -29,7 +30,7 @@ export async function uploadPhoto(file: File): Promise<UploadedPhoto> {
 }
 // Compresse une image côté client (max 1600px, JPEG qualité 0.8)
 export async function compressImage(file: File, maxDim = 1600, quality = 0.8): Promise<Blob> {
-  if (!file.type.startsWith("image/")) return file;
+  if (!isPhotoFile(file) || isHeicFile(file)) return file;
   const bitmap = await createImageBitmap(file).catch(() => null);
   if (!bitmap) return file;
   let { width, height } = bitmap;

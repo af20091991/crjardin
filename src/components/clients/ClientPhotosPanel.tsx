@@ -1,3 +1,4 @@
+import { isPhotoFile, PHOTO_ACCEPT } from "@/lib/image-files";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
@@ -442,9 +443,7 @@ export function ClientPhotosPanel({
       onDrop={(event) => {
         if (!event.dataTransfer.types.includes("Files")) return;
         event.preventDefault();
-        const files = Array.from(event.dataTransfer.files).filter((f) =>
-          f.type.startsWith("image/"),
-        );
+        const files = Array.from(event.dataTransfer.files).filter(isPhotoFile);
         if (files.length === 0) {
           toast.error("Seules les images peuvent être déposées ici.");
           return;
@@ -473,7 +472,7 @@ export function ClientPhotosPanel({
           <input
             ref={fileInput}
             type="file"
-            accept="image/*"
+            accept={PHOTO_ACCEPT}
             multiple
             className="hidden"
             aria-hidden="true"

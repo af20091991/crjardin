@@ -1,3 +1,4 @@
+import { isPhotoFile, PHOTO_ACCEPT } from "@/lib/image-files";
 import { useEffect, useRef, useState, type ChangeEvent } from "react";
 import { getClient } from "@/lib/clients";
 import { ClientCompletenessCard } from "@/components/clients/ClientCompletenessCard";
@@ -667,7 +668,7 @@ function CoverPhotoPicker({
     const file = e.target.files?.[0];
     e.target.value = "";
     if (!file) return;
-    if (!file.type.startsWith("image/")) {
+    if (!isPhotoFile(file)) {
       toast.error("Veuillez choisir une image");
       return;
     }
@@ -725,7 +726,13 @@ function CoverPhotoPicker({
             )}
             Importer depuis mon PC
           </Button>
-          <input ref={fileRef} type="file" accept="image/*" className="hidden" onChange={onFile} />
+          <input
+            ref={fileRef}
+            type="file"
+            accept={PHOTO_ACCEPT}
+            className="hidden"
+            onChange={onFile}
+          />
         </div>
 
         {images.length > 0 && (
