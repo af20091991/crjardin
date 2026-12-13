@@ -1246,6 +1246,12 @@ function CaPage() {
                 </TableBody>
               </Table>
             </div>
+            <div className="flex justify-start border-t px-4 py-2">
+              <Button size="sm" variant="outline" onClick={() => addRow("vente")}>
+                <Plus className="mr-1 h-4 w-4" />
+                Ajouter ligne
+              </Button>
+            </div>
             {ventes.length > 0 && personalization.showStatusLegend && (
               <div className="flex flex-wrap items-center gap-3 border-t px-4 py-2 text-[11px] text-muted-foreground">
                 <span className="uppercase tracking-wide">Statut :</span>
@@ -1596,6 +1602,12 @@ function CaPage() {
                   })}
                 </TableBody>
               </Table>
+            </div>
+            <div className="flex justify-start border-t px-4 py-2">
+              <Button size="sm" variant="outline" onClick={() => addRow("charge")}>
+                <Plus className="mr-1 h-4 w-4" />
+                Ajouter ligne
+              </Button>
             </div>
             <div className="flex items-center justify-between border-t px-4 py-2.5 text-sm">
               <span className="font-medium">Total charges {MONTH_NAMES[month - 1]}</span>
