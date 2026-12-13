@@ -110,6 +110,7 @@ describe("page CA — un seul encart rémunération, après les charges", () => 
     expect(socialChargesFor(2000)).toBe(900);
     expect(socialChargesFor(0)).toBe(0);
     expect(page).toContain('data-testid="ca-social-row-amount"');
+    expect(page).toContain('data-testid="ca-remuneration-row"');
   });
 
   it("le total des charges sociales compte dans les charges de l'entreprise", () => {
