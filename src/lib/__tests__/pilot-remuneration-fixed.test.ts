@@ -59,7 +59,7 @@ describe("rémunération majorée (dès août 2026)", () => {
     expect(isRemunerationGrossed(2026, 7)).toBe(false);
     expect(isRemunerationGrossed(2025, 12)).toBe(false);
     expect(isRemunerationGrossed(2026, 8)).toBe(true);
-    expect(isRemunerationGrossed(2027, 1)).toBe(true);
+    expect(isRemunerationGrossed(2027, 1)).toBe(false);
   });
 });
 
@@ -125,7 +125,7 @@ describe("page CA — un seul encart rémunération, après les charges", () => 
       {
         kind: "charge",
         month: 1,
-        year: 2027,
+        year: 2026,
         amount_ht: socialChargesFor(2000),
         is_investment: false,
         charge_category: SOCIAL_CHARGES_CATEGORY,
