@@ -16,6 +16,7 @@
 // mêmes lignes (périmètre strictement identique au numérateur).
 // -----------------------------------------------------------------------------
 
+import { classifyClientZone } from "@/lib/pilot-client-zone";
 import { saleRateRowOf, type PilotEntry } from "@/lib/pilot";
 import { hourlyRate, saleRateEligible } from "@/lib/pilot-sale-time";
 import { canonicalPrestation } from "@/lib/pilot-ca-designation";
@@ -425,22 +426,16 @@ export function analyzeTimeValue(params: {
     });
   }
 
-  // Zones : médiane des heures pour l'axe temps, cible horaire pour l'axe valeur.
+  // Zones : médiane des heures pour l'axe temps ; seuil de taux horaire NET
+  // (cible affichée) pour l'axe rentabilité. Même périmètre que le taux horaire.
   const classifiable = rows.filter((r) => r.hours > 0 && r.caHt > 0);
   const medHours = median(classifiable.map((r) => r.hours));
   for (const r of rows) {
-    if (r.hours <= 0 || r.caHt <= 0) continue;
-    const perHour = r.resultPerHour ?? r.caPerHour;
-    if (perHour == null || targetHourlyRate <= 0) continue;
-    const lowTime = r.hours <= medHours;
-    const good = perHour >= targetHourlyRate;
-    r.zone = lowTime
-      ? good
-        ? "strategique"
-        : "a_developper"
-      : good
-        ? "a_optimiser"
-        : "chronophage";
+    r.zone = classifyClientZone(
+      { hours: r.hours, caHt: r.caHt, netRate: r.resultPerHour },
+      medHours,
+      targetHourlyRate,
+    );
   }
 
   // Rang de rentabilité (meilleur €/h = 1), uniquement sur les clients classés.

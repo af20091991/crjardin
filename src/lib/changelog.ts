@@ -24,6 +24,17 @@ export const THEME_LABELS: ChangeTheme[] = [
 export const CHANGELOG: ChangeEntry[] = [
   {
     date: "2026-12-14",
+    version: "2.8.27",
+    theme: "Général",
+    title: "Temps & rentabilité : zones et seuil sur le taux horaire net",
+    details: [
+      "Les zones clients comparent désormais le taux horaire net à la cible nette, et non plus un résultat net à une cible brute : les clients rentables ne sont plus classés chronophages à tort.",
+      "Le graphique affiche le seuil de taux horaire net ; l'axe vertical est exprimé en €/h.",
+      "Sans charges calculables, un client reste non classé au lieu de recevoir une valeur de repli.",
+    ],
+  },
+  {
+    date: "2026-12-14",
     version: "2.8.26",
     theme: "Clients",
     title: "Pilotage : positionnement stratégique des clients",
