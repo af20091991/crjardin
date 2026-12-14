@@ -43,9 +43,6 @@ function PilotagePage() {
         <TabsContent value="sante" className="mt-4">
           <SantePanel />
         </TabsContent>
-        <TabsContent value="positionnement" className="mt-4">
-          <PositionnementPanel />
-        </TabsContent>
         <TabsContent value="objectifs" className="mt-4">
           <ObjectifsPanel
             filter={filter}
@@ -54,6 +51,9 @@ function PilotagePage() {
         </TabsContent>
         <TabsContent value="benchmark" className="mt-4">
           <BenchmarkPanel />
+        </TabsContent>
+        <TabsContent value="positionnement" className="mt-4">
+          <PositionnementPanel />
         </TabsContent>
       </Tabs>
     </div>
