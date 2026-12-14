@@ -23,6 +23,17 @@ export const THEME_LABELS: ChangeTheme[] = [
 // Historique des évolutions de l'application — du plus récent au plus ancien.
 export const CHANGELOG: ChangeEntry[] = [
   {
+    date: "2026-12-14",
+    version: "2.8.26",
+    theme: "Clients",
+    title: "Pilotage : positionnement stratégique des clients",
+    details: [
+      "Nouvel onglet Positionnement clients dans le module Pilotage.",
+      "Chaque client est classé selon sa rentabilité horaire réelle et sa fidélité (exercices et ventes enregistrés).",
+      "Les clients sans temps réel ou sans rentabilité calculable sont signalés comme non classés, sans valeur inventée.",
+    ],
+  },
+  {
     date: "2026-12-04",
     version: "2.8.25",
     theme: "Général",

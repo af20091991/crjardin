@@ -4,6 +4,7 @@ import { DirectionPanel } from "@/components/pilot/panels/DirectionPanel";
 import { FinancePanel } from "@/components/pilot/panels/FinancePanel";
 import { SantePanel } from "@/components/pilot/panels/SantePanel";
 import { ObjectifsPanel } from "@/components/pilot/panels/ObjectifsPanel";
+import { PositionnementPanel } from "@/components/pilot/panels/PositionnementPanel";
 import { BenchmarkPanel } from "@/components/pilot/panels/BenchmarkPanel";
 import { Route } from "@/routes/_authenticated/pilot.pilotage";
 import { Vue, VUES } from "@/routes/_authenticated/pilot.pilotage";
@@ -12,6 +13,7 @@ const VUE_LABELS: Record<Vue, string> = {
   direction: "Direction",
   finance: "Finance",
   sante: "Santé de l'activité",
+  positionnement: "Positionnement clients",
   objectifs: "Objectifs",
   benchmark: "Comparatifs et prévisions",
 };
@@ -40,6 +42,9 @@ function PilotagePage() {
         </TabsContent>
         <TabsContent value="sante" className="mt-4">
           <SantePanel />
+        </TabsContent>
+        <TabsContent value="positionnement" className="mt-4">
+          <PositionnementPanel />
         </TabsContent>
         <TabsContent value="objectifs" className="mt-4">
           <ObjectifsPanel
