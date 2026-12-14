@@ -10,9 +10,9 @@ export const VUES = [
   "direction",
   "finance",
   "sante",
-  "positionnement",
   "objectifs",
   "benchmark",
+  "positionnement",
 ] as const;
 export type Vue = (typeof VUES)[number];
 
