@@ -21,18 +21,16 @@ import { listChargeRows } from "@/lib/pilot-charges";
 import { entriesForMode, hoursLedgerForMode, chargeRowsForMode } from "@/lib/pilot-realized";
 import {
   analyzeTimeValue,
+  CLIENT_ZONE_META,
   defaultTimeValueFilters,
+  type ClientZone,
   type TimeValueFilters,
 } from "@/lib/pilot-time-value";
 import {
-  classifyPositioning,
-  FIDELITY_THRESHOLD,
-  POSITIONING_META,
-  summarizePositioning,
-  type PositioningQuadrant,
+  nonClassedReason,
+  POSITIONING_ZONE_ORDER,
+  summarizeByZone,
 } from "@/lib/pilot-client-positioning";
-
-const QUADRANTS: PositioningQuadrant[] = ["cultiver", "fideliser", "optimiser", "requalifier"];
 
 export function PositionnementPanel() {
   const { mode } = usePilotMode();
@@ -69,6 +67,7 @@ export function PositionnementPanel() {
 
   const target = settings.data?.target_hourly_rate ?? DEFAULT_SETTINGS.target_hourly_rate;
 
+  // Même calcul que l'onglet Temps : une seule source de zones.
   const analysis = useMemo(
     () =>
       analyzeTimeValue({
@@ -82,26 +81,27 @@ export function PositionnementPanel() {
     [realEntries, realLedger, realCharges, clientNames, filters, target],
   );
 
-  const positioned = useMemo(
-    () =>
-      classifyPositioning({
-        rows: analysis.clients,
-        entries: realEntries,
-        targetHourlyRate: target,
-      }),
-    [analysis.clients, realEntries, target],
-  );
+  const rows = analysis.clients;
+  const summary = useMemo(() => summarizeByZone(rows), [rows]);
 
-  const summary = useMemo(() => summarizePositioning(positioned), [positioned]);
+  const medHours = useMemo(() => {
+    const hs = rows
+      .filter((r) => r.hours > 0 && r.caHt > 0)
+      .map((r) => r.hours)
+      .sort((a, b) => a - b);
+    if (!hs.length) return 0;
+    const mid = Math.floor(hs.length / 2);
+    return hs.length % 2 ? hs[mid] : (hs[mid - 1] + hs[mid]) / 2;
+  }, [rows]);
 
-  const points = positioned
-    .filter((p) => p.quadrant !== "non_classe" && p.fidelity != null && p.rate != null)
-    .map((p) => ({
-      x: p.fidelity as number,
-      y: Math.round(p.rate as number),
-      z: p.caHt,
-      name: p.name,
-      quadrant: p.quadrant,
+  const points = rows
+    .filter((r) => r.zone !== "non_classe" && r.resultPerHour != null)
+    .map((r) => ({
+      x: Number(r.hours.toFixed(1)),
+      y: Math.round(r.resultPerHour as number),
+      z: Math.round(r.caHt),
+      name: r.name,
+      zone: r.zone,
     }));
 
   const loading = entries.isLoading || ledger.isLoading || charges.isLoading;
@@ -114,49 +114,34 @@ export function PositionnementPanel() {
           Positionnement stratégique des clients
         </h2>
         <p className="text-sm text-muted-foreground">
-          Rentabilité horaire réelle (axe vertical, cible {formatEuro(target)}/h) croisée avec la
-          fidélité du client (axe horizontal, à partir des ventes enregistrées). Le score de
-          fidélité repose sur des pondérations de départ, à valider.
+          Zones calculées comme dans Temps ↔ valeur : temps des ventes et taux horaire net, comparé
+          à la cible nette ({formatEuro(target)}/h). La taille des bulles représente le CA HT.
         </p>
       </header>
 
       <div className="grid grid-cols-2 gap-3 md:grid-cols-5">
-        {QUADRANTS.map((q) => (
-          <Card key={q}>
+        {POSITIONING_ZONE_ORDER.map((z: ClientZone) => (
+          <Card key={z}>
             <CardContent className="space-y-1 p-4">
-              <Badge variant="outline" className={POSITIONING_META[q].badge}>
-                {POSITIONING_META[q].label}
+              <Badge variant="outline" className={CLIENT_ZONE_META[z].badge}>
+                {CLIENT_ZONE_META[z].label}
               </Badge>
-              <p className="text-2xl font-semibold">{summary[q].count}</p>
-              <p className="text-xs text-muted-foreground">{formatEuro(summary[q].caHt)} HT</p>
+              <p className="text-2xl font-semibold">{summary[z].count}</p>
+              <p className="text-xs text-muted-foreground">{formatEuro(summary[z].caHt)} HT</p>
             </CardContent>
           </Card>
         ))}
-        <Card>
-          <CardContent className="space-y-1 p-4">
-            <Badge variant="outline" className={POSITIONING_META.non_classe.badge}>
-              {POSITIONING_META.non_classe.label}
-            </Badge>
-            <p className="text-2xl font-semibold">{summary.non_classe.count}</p>
-            <p className="text-xs text-muted-foreground">
-              {formatEuro(summary.non_classe.caHt)} HT
-            </p>
-          </CardContent>
-        </Card>
       </div>
 
       <Card>
         <CardHeader>
-          <CardTitle className="text-base">Rentabilité horaire et fidélité</CardTitle>
+          <CardTitle className="text-base">Temps consommé et taux horaire net</CardTitle>
         </CardHeader>
         <CardContent>
           {loading ? (
             <p className="text-sm text-muted-foreground">Chargement…</p>
           ) : points.length === 0 ? (
-            <p className="text-sm text-muted-foreground">
-              Données insuffisantes : aucun client n'a un temps réel et une rentabilité calculables
-              sur la période.
-            </p>
+            <p className="text-sm text-muted-foreground">Aucun client classable sur la période.</p>
           ) : (
             <ChartContainer config={{}} className="h-[300px] w-full sm:h-[380px]">
               <ScatterChart margin={{ top: 10, right: 16, bottom: 24, left: 8 }}>
@@ -164,11 +149,10 @@ export function PositionnementPanel() {
                 <XAxis
                   type="number"
                   dataKey="x"
-                  domain={[0, 100]}
-                  name="Fidélité"
+                  name="Heures"
                   fontSize={11}
                   label={{
-                    value: "Fidélité (0–100)",
+                    value: "Temps consommé (h)",
                     position: "insideBottom",
                     offset: -14,
                     fontSize: 11,
@@ -177,10 +161,10 @@ export function PositionnementPanel() {
                 <YAxis
                   type="number"
                   dataKey="y"
-                  name="Rentabilité"
+                  name="Taux net"
                   fontSize={11}
                   width={62}
-                  label={{ value: "€/h", angle: -90, position: "insideLeft", fontSize: 11 }}
+                  label={{ value: "€/h net", angle: -90, position: "insideLeft", fontSize: 11 }}
                 />
                 <ZAxis type="number" dataKey="z" range={[40, 420]} name="CA HT" />
                 <ChartTooltip
@@ -190,48 +174,47 @@ export function PositionnementPanel() {
                     return (
                       <div className="rounded-md border bg-background p-2 text-xs shadow-sm">
                         <p className="font-medium">{d.name}</p>
-                        <p>Fidélité : {d.x}/100</p>
-                        <p>Rentabilité : {d.y} €/h</p>
+                        <p>Temps : {d.x} h</p>
+                        <p>Taux net : {d.y} €/h</p>
                         <p>CA HT : {formatEuro(d.z)}</p>
-                        <p className="text-muted-foreground">
-                          {POSITIONING_META[d.quadrant].label}
-                        </p>
+                        <p className="text-muted-foreground">{CLIENT_ZONE_META[d.zone].label}</p>
                       </div>
                     );
                   }}
                 />
-                <ReferenceLine y={target} stroke="var(--pp-neutral)" strokeDasharray="4 4" />
-                <ReferenceLine
-                  x={FIDELITY_THRESHOLD}
-                  stroke="var(--pp-neutral)"
-                  strokeDasharray="4 4"
-                />
+                <ReferenceLine x={medHours} stroke="var(--pp-neutral)" strokeDasharray="4 4" />
+                <ReferenceLine y={target} stroke="var(--pp-charges)" strokeDasharray="4 4" />
                 <Scatter data={points} fill="var(--primary)" />
               </ScatterChart>
             </ChartContainer>
           )}
+          <p className="mt-2 text-xs text-muted-foreground">
+            Ligne verticale : médiane du temps ({medHours.toFixed(1)} h). Ligne horizontale : cible
+            nette ({formatEuro(target)}/h).
+          </p>
         </CardContent>
       </Card>
 
-      {QUADRANTS.map((q) => {
-        const list = positioned.filter((p) => p.quadrant === q);
+      {POSITIONING_ZONE_ORDER.filter((z) => z !== "non_classe").map((z) => {
+        const list = rows.filter((r) => r.zone === z);
         if (!list.length) return null;
         return (
-          <Card key={q}>
+          <Card key={z}>
             <CardHeader>
               <CardTitle className="text-base">
-                {POSITIONING_META[q].label} · {list.length}
+                {CLIENT_ZONE_META[z].label} · {list.length}
               </CardTitle>
-              <p className="text-xs text-muted-foreground">{POSITIONING_META[q].action}</p>
+              <p className="text-xs text-muted-foreground">{CLIENT_ZONE_META[z].hint}</p>
             </CardHeader>
             <CardContent>
               <ul className="divide-y text-sm">
-                {list.map((p) => (
-                  <li key={p.clientId} className="flex flex-wrap justify-between gap-2 py-2">
-                    <span className="font-medium">{p.name}</span>
+                {list.map((r) => (
+                  <li key={r.clientId} className="flex flex-wrap justify-between gap-2 py-2">
+                    <span className="font-medium">{r.name}</span>
                     <span className="text-muted-foreground">
-                      {p.rate != null ? `${Math.round(p.rate)} €/h` : "—"} · fidélité{" "}
-                      {p.fidelity ?? "—"}/100 · {formatEuro(p.caHt)} HT
+                      {r.hours.toFixed(1)} h ·{" "}
+                      {r.resultPerHour != null ? `${Math.round(r.resultPerHour)} €/h net` : "—"} ·{" "}
+                      {formatEuro(r.caHt)} HT
                     </span>
                   </li>
                 ))}
@@ -245,18 +228,18 @@ export function PositionnementPanel() {
         <Card>
           <CardHeader>
             <CardTitle className="text-base">
-              {POSITIONING_META.non_classe.label} · {summary.non_classe.count}
+              {CLIENT_ZONE_META.non_classe.label} · {summary.non_classe.count}
             </CardTitle>
-            <p className="text-xs text-muted-foreground">{POSITIONING_META.non_classe.action}</p>
+            <p className="text-xs text-muted-foreground">{CLIENT_ZONE_META.non_classe.hint}</p>
           </CardHeader>
           <CardContent>
             <ul className="divide-y text-sm">
-              {positioned
-                .filter((p) => p.quadrant === "non_classe")
-                .map((p) => (
-                  <li key={p.clientId} className="flex flex-wrap justify-between gap-2 py-2">
-                    <span className="font-medium">{p.name}</span>
-                    <span className="text-muted-foreground">{p.reason}</span>
+              {rows
+                .filter((r) => r.zone === "non_classe")
+                .map((r) => (
+                  <li key={r.clientId} className="flex flex-wrap justify-between gap-2 py-2">
+                    <span className="font-medium">{r.name}</span>
+                    <span className="text-muted-foreground">{nonClassedReason(r)}</span>
                   </li>
                 ))}
             </ul>
