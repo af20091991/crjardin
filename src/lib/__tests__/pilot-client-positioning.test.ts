@@ -82,13 +82,22 @@ describe("classifyPositioning", () => {
     expect(c.quadrant).toBe("requalifier");
   });
 
-  test("temps non réel : non classé, sans valeur inventée", () => {
+  test("aucun temps documenté : non classé, sans valeur inventée", () => {
     const [c] = classifyPositioning({
-      rows: [row({ clientId: "a", hoursBasis: "historique" })],
+      rows: [row({ clientId: "a", hours: 0, hoursBasis: "aucune" })],
       entries: sales("a", [2026], 2),
       targetHourlyRate: target,
     });
     expect(c.quadrant).toBe("non_classe");
+  });
+
+  test("temps issu des ventes (vendues) : classé comme les autres", () => {
+    const [c] = classifyPositioning({
+      rows: [row({ clientId: "a", resultPerHour: 90, hoursBasis: "vendues" })],
+      entries: sales("a", [2024, 2025, 2026], 5),
+      targetHourlyRate: target,
+    });
+    expect(c.quadrant).toBe("cultiver");
   });
 
   test("aucune rentabilité calculable : non classé", () => {
@@ -104,7 +113,7 @@ describe("classifyPositioning", () => {
     const rows = classifyPositioning({
       rows: [
         row({ clientId: "a", caHt: 500, resultPerHour: 90 }),
-        row({ clientId: "b", caHt: 300, hoursBasis: "historique" }),
+        row({ clientId: "b", caHt: 300, hours: 0 }),
       ],
       entries: [...sales("a", [2024, 2025, 2026], 5), ...sales("b", [2026], 1)],
       targetHourlyRate: target,

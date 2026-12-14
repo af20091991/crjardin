@@ -74,7 +74,7 @@ export interface ClientPositioning {
   name: string;
   caHt: number;
   hours: number;
-  /** Rentabilité horaire utilisée (résultat/h si disponible, sinon CA/h). */
+  /** Taux horaire NET utilisé (CA/h − charges/h). */
   rate: number | null;
   yearsActive: number;
   salesCount: number;
@@ -124,7 +124,8 @@ export function classifyPositioning(params: {
     const yearsActive = yearsByClient.get(r.clientId)?.size ?? 0;
     const salesCount = salesByClient.get(r.clientId) ?? 0;
     const fidelity = fidelityScore(yearsActive, salesCount);
-    const rate = r.resultPerHour ?? r.caPerHour ?? null;
+    // Taux net seul : pas de repli sur le CA/h brut (cible nette).
+    const rate = r.resultPerHour ?? null;
     const base = {
       clientId: r.clientId,
       name: r.name,
@@ -136,7 +137,7 @@ export function classifyPositioning(params: {
       fidelity,
     };
 
-    if (r.hoursBasis !== "reelles" || r.hours <= 0 || r.caHt <= 0 || rate == null) {
+    if (r.hours <= 0 || r.caHt <= 0 || rate == null) {
       return {
         ...base,
         quadrant: "non_classe" as const,
