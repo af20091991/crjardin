@@ -65,7 +65,7 @@ export const POSITIONING_META: Record<
 };
 
 export interface PositioningEntryLike {
-  client_id: string;
+  client_id: string | null;
   entry_date: string;
 }
 
@@ -112,6 +112,7 @@ export function classifyPositioning(params: {
   const yearsByClient = new Map<string, Set<number>>();
   const salesByClient = new Map<string, number>();
   for (const e of entries) {
+    if (!e.client_id) continue;
     const year = new Date(e.entry_date).getFullYear();
     if (!Number.isFinite(year)) continue;
     if (!yearsByClient.has(e.client_id)) yearsByClient.set(e.client_id, new Set());
