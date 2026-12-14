@@ -26,7 +26,12 @@ export const FIDELITY_CAPS = { years: 3, sales: 5 } as const;
 /** Seuil à partir duquel un client est « fidèle » (axe Y). */
 export const FIDELITY_THRESHOLD = 50;
 
-export type PositioningQuadrant = "cultiver" | "fideliser" | "optimiser" | "requalifier" | "non_classe";
+export type PositioningQuadrant =
+  | "cultiver"
+  | "fideliser"
+  | "optimiser"
+  | "requalifier"
+  | "non_classe";
 
 export const POSITIONING_META: Record<
   PositioningQuadrant,
@@ -89,8 +94,7 @@ export function fidelityScore(yearsActive: number, salesCount: number): number |
   if (salesCount <= 0) return null;
   const recurrence = clamp01(yearsActive / FIDELITY_CAPS.years);
   const volume = clamp01(salesCount / FIDELITY_CAPS.sales);
-  const score =
-    (recurrence * FIDELITY_WEIGHTS.recurrence + volume * FIDELITY_WEIGHTS.volume) * 100;
+  const score = (recurrence * FIDELITY_WEIGHTS.recurrence + volume * FIDELITY_WEIGHTS.volume) * 100;
   return Math.round(score);
 }
 
@@ -165,10 +169,9 @@ export function classifyPositioning(params: {
 }
 
 /** Synthèse par quadrant : nombre de clients et CA HT. */
-export function summarizePositioning(rows: ClientPositioning[]): Record<
-  PositioningQuadrant,
-  { count: number; caHt: number }
-> {
+export function summarizePositioning(
+  rows: ClientPositioning[],
+): Record<PositioningQuadrant, { count: number; caHt: number }> {
   const out = {
     cultiver: { count: 0, caHt: 0 },
     fideliser: { count: 0, caHt: 0 },

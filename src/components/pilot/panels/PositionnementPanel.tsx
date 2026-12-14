@@ -46,10 +46,7 @@ export function PositionnementPanel() {
   });
   const charges = useQuery({ queryKey: ["pilot-charge-rows"], queryFn: listChargeRows });
 
-  const filters: TimeValueFilters = useMemo(
-    () => defaultTimeValueFilters(pilotYear),
-    [pilotYear],
-  );
+  const filters: TimeValueFilters = useMemo(() => defaultTimeValueFilters(pilotYear), [pilotYear]);
 
   const realEntries = useMemo(
     () => entriesForMode(entries.data ?? [], mode, undefined, period),
@@ -78,7 +75,7 @@ export function PositionnementPanel() {
         entries: realEntries,
         ledger: realLedger,
         chargeRows: realCharges,
-                clientNames,
+        clientNames,
         filters,
         targetHourlyRate: target,
       }),
@@ -99,7 +96,13 @@ export function PositionnementPanel() {
 
   const points = positioned
     .filter((p) => p.quadrant !== "non_classe" && p.fidelity != null && p.rate != null)
-    .map((p) => ({ x: p.fidelity as number, y: Math.round(p.rate as number), z: p.caHt, name: p.name, quadrant: p.quadrant }));
+    .map((p) => ({
+      x: p.fidelity as number,
+      y: Math.round(p.rate as number),
+      z: p.caHt,
+      name: p.name,
+      quadrant: p.quadrant,
+    }));
 
   const loading = entries.isLoading || ledger.isLoading || charges.isLoading;
 
@@ -164,7 +167,12 @@ export function PositionnementPanel() {
                   domain={[0, 100]}
                   name="Fidélité"
                   fontSize={11}
-                  label={{ value: "Fidélité (0–100)", position: "insideBottom", offset: -14, fontSize: 11 }}
+                  label={{
+                    value: "Fidélité (0–100)",
+                    position: "insideBottom",
+                    offset: -14,
+                    fontSize: 11,
+                  }}
                 />
                 <YAxis
                   type="number"
@@ -185,13 +193,19 @@ export function PositionnementPanel() {
                         <p>Fidélité : {d.x}/100</p>
                         <p>Rentabilité : {d.y} €/h</p>
                         <p>CA HT : {formatEuro(d.z)}</p>
-                        <p className="text-muted-foreground">{POSITIONING_META[d.quadrant].label}</p>
+                        <p className="text-muted-foreground">
+                          {POSITIONING_META[d.quadrant].label}
+                        </p>
                       </div>
                     );
                   }}
                 />
                 <ReferenceLine y={target} stroke="var(--pp-neutral)" strokeDasharray="4 4" />
-                <ReferenceLine x={FIDELITY_THRESHOLD} stroke="var(--pp-neutral)" strokeDasharray="4 4" />
+                <ReferenceLine
+                  x={FIDELITY_THRESHOLD}
+                  stroke="var(--pp-neutral)"
+                  strokeDasharray="4 4"
+                />
                 <Scatter data={points} fill="var(--primary)" />
               </ScatterChart>
             </ChartContainer>
