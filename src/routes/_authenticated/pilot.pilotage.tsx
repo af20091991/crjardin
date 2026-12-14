@@ -6,7 +6,14 @@ import { SantePanel } from "@/components/pilot/panels/SantePanel";
 import { ObjectifsPanel } from "@/components/pilot/panels/ObjectifsPanel";
 import { BenchmarkPanel } from "@/components/pilot/panels/BenchmarkPanel";
 
-export const VUES = ["direction", "finance", "sante", "objectifs", "benchmark"] as const;
+export const VUES = [
+  "direction",
+  "finance",
+  "sante",
+  "positionnement",
+  "objectifs",
+  "benchmark",
+] as const;
 export type Vue = (typeof VUES)[number];
 
 export const Route = createFileRoute("/_authenticated/pilot/pilotage")({
