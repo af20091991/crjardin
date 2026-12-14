@@ -56,8 +56,10 @@ bun test           # tests unitaires (src/lib/__tests__)
 2. **Avant 2026 le Temps n'existe pas** : ce n'est jamais une anomalie.
    `TIME_TRACKING_START_YEAR` dans `src/lib/pilot-time-scope.ts` — toute file d'anomalies
    doit exclure l'historique.
-3. **Taux horaire** = CA TOTAL du périmètre ÷ temps interne (Vente → Temps).
-   Une mission SST à 0 h compte son CA et ajoute 0 h. Voir `hourlyRateFromSales`.
+3. **Taux horaire** = CA HT des lignes de vente **avec temps documenté** ÷ temps de ces mêmes lignes
+   (Vente → Temps). Une mission SST à 0 h compte son CA et ajoute 0 h. Voir `src/lib/pilot-sale-time.ts`.
+   **Positionnement client** : taux horaire **net** (CA/h − charges/h) comparé à la cible **nette** ; sans charges, non classé.
+   Zones : `src/lib/pilot-client-zone.ts`.
 4. **Interventions** dans les vues économiques = nombre de lignes de vente
    (`src/lib/pilot-intervention-count.ts`), jamais les CR ni les missions SST.
 5. **Comptabilisation** : le temps compte dès 🟠 Facturé, le CA seulement à 🟢 Réglé

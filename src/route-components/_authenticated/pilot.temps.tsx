@@ -233,7 +233,8 @@ function TimeValueAnalysis() {
   const ratedPrestations = useMemo(
     () =>
       [...prestationRows]
-        .map((p) => ({ name: p.prestation, rate: Math.round(p.resultPerHour ?? p.caPerHour ?? 0) }))
+        .filter((p) => p.resultPerHour != null)
+        .map((p) => ({ name: p.prestation, rate: Math.round(p.resultPerHour as number) }))
         .sort((a, b) => b.rate - a.rate),
     [prestationRows],
   );
@@ -249,14 +250,14 @@ function TimeValueAnalysis() {
   const scatterData = useMemo(
     () =>
       analysis.clients
-        .filter((c) => c.hours > 0 && c.caHt > 0)
+        .filter((c) => c.hours > 0 && c.caHt > 0 && c.resultPerHour != null)
         .map((c) => ({
           x: Number(c.hours.toFixed(1)),
-          y: Math.round(c.resultatBrut ?? c.caHt),
+          y: Math.round(c.resultPerHour as number),
           z: Math.round(c.caHt),
           name: c.name,
           zone: c.zone,
-          perHour: c.resultPerHour ?? c.caPerHour,
+          perHour: c.resultPerHour as number,
         })),
     [analysis.clients],
   );
@@ -627,11 +628,11 @@ function TimeValueAnalysis() {
                     <YAxis
                       type="number"
                       dataKey="y"
-                      name="Résultat brut"
+                      name="Résultat net"
                       fontSize={11}
                       width={62}
                       label={{
-                        value: "Résultat brut (€)",
+                        value: "Résultat net (€/h)",
                         angle: -90,
                         position: "insideLeft",
                         fontSize: 11,
@@ -646,7 +647,7 @@ function TimeValueAnalysis() {
                           <div className="rounded-md border bg-background p-2 text-xs shadow-sm">
                             <p className="font-medium">{d.name}</p>
                             <p>{formatHours(d.x)} consommées</p>
-                            <p>Résultat brut : {formatEuro(d.y)}</p>
+                            <p>Résultat net : {d.y} €/h</p>
                             <p>CA HT : {formatEuro(d.z)}</p>
                             <p>{euroPerHour(d.perHour)}</p>
                             <p className="text-muted-foreground">
@@ -657,7 +658,7 @@ function TimeValueAnalysis() {
                       }}
                     />
                     <ReferenceLine x={medHours} stroke="var(--pp-neutral)" strokeDasharray="4 4" />
-                    <ReferenceLine y={0} stroke="var(--pp-neutral)" />
+                    <ReferenceLine y={target} stroke="var(--pp-charges)" strokeDasharray="4 4" />
                     <Scatter data={scatterData}>
                       {scatterData.map((d, i) => (
                         <Cell key={i} fill={ZONE_COLORS[d.zone]} fillOpacity={0.75} />
@@ -678,7 +679,8 @@ function TimeValueAnalysis() {
                   ))}
                   <p className="sm:col-span-2">
                     Repères : ligne verticale = médiane du temps consommé ({formatHours(medHours)})
-                    ; seuil de rentabilité horaire = {target} €/h (règles de calcul Pilot Pro).
+                    ; ligne horizontale = seuil de taux horaire net, {target} €/h (cible Pilot Pro,
+                    nette des charges).
                   </p>
                 </div>
               </CardContent>
