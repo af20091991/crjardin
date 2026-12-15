@@ -5,7 +5,11 @@ import type { ChargeRow } from "@/lib/pilot-charges";
 mock.module("@/integrations/supabase/client", () => ({ supabase: {} }));
 const { buildCostBasis, defaultTimeValueFilters } = await import("@/lib/pilot-time-value");
 
-function charge(amount: number, charge_class: ChargeRow["charge_class"], kind: ChargeRow["kind"] = "charge"): ChargeRow {
+function charge(
+  amount: number,
+  charge_class: ChargeRow["charge_class"],
+  kind: ChargeRow["kind"] = "charge",
+): ChargeRow {
   return {
     id: `${charge_class}-${amount}-${kind}`,
     year: 2026,

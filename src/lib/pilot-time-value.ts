@@ -125,8 +125,7 @@ export function buildCostBasis(
     hoursTotal,
     chargesFixe,
     chargesVariables,
-    costPerHour:
-      hoursTotal > 0 && chargesVariables > 0 ? chargesVariables / hoursTotal : null,
+    costPerHour: hoursTotal > 0 && chargesVariables > 0 ? chargesVariables / hoursTotal : null,
     fixedCostPerHour: hoursTotal > 0 && chargesFixe > 0 ? chargesFixe / hoursTotal : null,
   };
 }
