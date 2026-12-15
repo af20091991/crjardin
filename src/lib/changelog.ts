@@ -23,6 +23,17 @@ export const THEME_LABELS: ChangeTheme[] = [
 // Historique des évolutions de l'application — du plus récent au plus ancien.
 export const CHANGELOG: ChangeEntry[] = [
   {
+    date: "2026-12-15",
+    version: "2.8.28",
+    theme: "Général",
+    title: "Temps & rentabilité : charges fixes non réparties à l'heure",
+    details: [
+      "Le taux horaire net ne retire plus que les charges variables réparties à l'heure.",
+      "Les charges fixes sont affichées à part, en €/h à couvrir par l'entreprise.",
+      "Les charges non classées restent comptées par prudence.",
+    ],
+  },
+  {
     date: "2026-12-14",
     version: "2.8.27",
     theme: "Général",
