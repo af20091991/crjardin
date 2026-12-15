@@ -114,8 +114,13 @@ export function PositionnementPanel() {
           Positionnement stratégique des clients
         </h2>
         <p className="text-sm text-muted-foreground">
-          Zones calculées comme dans Temps ↔ valeur : temps des ventes et taux horaire net, comparé
-          à la cible nette ({formatEuro(target)}/h). La taille des bulles représente le CA HT.
+          Zones calculées comme dans Temps ↔ valeur : taux horaire net = CA/h − charges variables/h,
+          comparé à la cible nette ({formatEuro(target)}/h). Les charges fixes ne sont pas réparties
+          à l'heure
+          {analysis.cost.fixedCostPerHour != null
+            ? ` (${formatEuro(analysis.cost.fixedCostPerHour)}/h à couvrir par l'entreprise)`
+            : ""}
+          . La taille des bulles représente le CA HT.
         </p>
       </header>
 

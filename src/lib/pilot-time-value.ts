@@ -85,8 +85,14 @@ export interface CostBasis {
   chargesUnclassified: number;
   /** Heures retenues au total (base de répartition). */
   hoursTotal: number;
-  /** chargesTotal / hoursTotal, `null` si non calculable. */
+  /** Charges fixes de la période : NON réparties à l'heure (seuil de l'entreprise). */
+  chargesFixe: number;
+  /** Charges variables et non classées : réparties à l'heure (lignes de vente). */
+  chargesVariables: number;
+  /** chargesVariables / hoursTotal : seul coût retiré du taux horaire, `null` si non calculable. */
   costPerHour: number | null;
+  /** chargesFixe / hoursTotal : charge fixe par heure, affichée à titre indicatif. */
+  fixedCostPerHour: number | null;
 }
 
 /**
@@ -102,15 +108,26 @@ export function buildCostBasis(
   const scoped = operatingCharges(chargeRows).filter(
     (c) => !c.is_investment && inScopeYearMonth(filters, c.year, c.month),
   );
-  const chargesTotal = scoped.reduce((s, c) => s + (Number(c.amount_ht) || 0), 0);
+  const amount = (c: { amount_ht: number }) => Number(c.amount_ht) || 0;
+  const chargesTotal = scoped.reduce((s, c) => s + amount(c), 0);
   const chargesUnclassified = scoped
     .filter((c) => c.charge_class === "a_classer")
-    .reduce((s, c) => s + (Number(c.amount_ht) || 0), 0);
+    .reduce((s, c) => s + amount(c), 0);
+  // Charges fixes : affichées au niveau de l'entreprise, jamais réparties à l'heure.
+  const chargesFixe = scoped
+    .filter((c) => c.charge_class === "fixe")
+    .reduce((s, c) => s + amount(c), 0);
+  // Variables + non classées (conservatif : tant qu'une charge n'est pas classée, elle pèse sur le taux).
+  const chargesVariables = chargesTotal - chargesFixe;
   return {
     chargesTotal,
     chargesUnclassified,
     hoursTotal,
-    costPerHour: hoursTotal > 0 && chargesTotal > 0 ? chargesTotal / hoursTotal : null,
+    chargesFixe,
+    chargesVariables,
+    costPerHour:
+      hoursTotal > 0 && chargesVariables > 0 ? chargesVariables / hoursTotal : null,
+    fixedCostPerHour: hoursTotal > 0 && chargesFixe > 0 ? chargesFixe / hoursTotal : null,
   };
 }
 
