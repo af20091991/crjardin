@@ -452,7 +452,7 @@ function TimeValueAnalysis() {
                 sub={
                   analysis.cost.costPerHour == null
                     ? "Charges non exploitables sur la période"
-                    : `${formatEuro(analysis.cost.chargesTotal)} de charges réparties`
+                    : `${formatEuro(analysis.cost.chargesVariables)} de charges variables réparties · ${formatEuro(analysis.cost.chargesFixe)} de charges fixes non réparties`
                 }
                 icon={Info}
                 audit={{
