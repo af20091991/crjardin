@@ -1,0 +1,30 @@
+name: Sonde de santé PP (alerte seule)
+
+# Interroge toutes les 5 minutes la route de santé de Pilot Pro.
+# Phase 2 : ALERTE UNIQUEMENT. Aucune bascule, aucune modification de production.
+# En cas d'échec, le run passe en erreur : GitHub notifie le propriétaire du dépôt.
+
+on:
+  schedule:
+    - cron: "*/5 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  sonde:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Interroger /api/public/health
+        run: |
+          URL="https://pp.delagraineaujardin.com/api/public/health"
+          code=$(curl -s -o body.json -w '%{http_code}' --max-time 20 "$URL" || echo 000)
+          echo "HTTP $code - $(date -u +%FT%TZ)"
+          cat body.json 2>/dev/null || true
+          echo
+          if [ "$code" != "200" ]; then
+            echo "::error::Pilot Pro indisponible (HTTP $code)"
+            exit 1
+          fi
