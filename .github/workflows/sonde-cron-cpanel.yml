@@ -1,0 +1,49 @@
+name: Ajout de la sonde PP dans le cron cPanel (manuel)
+
+# Ajoute, dans le cron O2switch, une vérification toutes les 5 minutes de
+# /api/public/health. En cas d'échec, cPanel envoie la sortie du cron par e-mail
+# au compte d'hébergement. Ne dépend pas du planificateur GitHub.
+# Aucune modification de l'application ni de la base.
+# Déclenchement manuel uniquement. Secrets requis : CPANEL_USER, CPANEL_API_TOKEN.
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  ajout-cron:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      CPANEL_USER: ${{ secrets.CPANEL_USER }}
+      CPANEL_API_TOKEN: ${{ secrets.CPANEL_API_TOKEN }}
+      CPANEL_HOST: https://bois.o2switch.net:2083
+    steps:
+      - name: Vérifier les secrets
+        run: |
+          if [ -z "$CPANEL_USER" ] || [ -z "$CPANEL_API_TOKEN" ]; then
+            echo "::error::Secrets CPANEL_USER ou CPANEL_API_TOKEN absents"
+            exit 1
+          fi
+
+      - name: Ajouter la ligne de cron si absente
+        run: |
+          CMD='curl -fsS --max-time 20 https://pp.delagraineaujardin.com/api/public/health >/dev/null || echo "Pilot Pro indisponible le $(date)"'
+          AUTH="Authorization: cpanel ${CPANEL_USER}:${CPANEL_API_TOKEN}"
+          LIGNES=$(curl -sS -H "$AUTH" "${CPANEL_HOST}/execute/Cron/fetch_lines")
+          if echo "$LIGNES" | grep -q "api/public/health"; then
+            echo "Ligne déjà présente, aucune modification."
+            exit 0
+          fi
+          RESULTAT=$(curl -sS -H "$AUTH" \
+            --data-urlencode "minute=*/5" \
+            --data-urlencode "hour=*" \
+            --data-urlencode "day=*" \
+            --data-urlencode "month=*" \
+            --data-urlencode "weekday=*" \
+            --data-urlencode "command=$CMD" \
+            "${CPANEL_HOST}/execute/Cron/add_line")
+          echo "$RESULTAT"
+          echo "$RESULTAT" | grep -q '"status":1' || { echo "::error::Ajout refusé par cPanel"; exit 1; }
