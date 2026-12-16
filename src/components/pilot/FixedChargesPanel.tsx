@@ -7,40 +7,59 @@ import { Plus, Trash2, Repeat } from "lucide-react";
 import { toast } from "sonner";
 import { formatEuro } from "@/lib/pilot";
 import {
-  listFixedCharges, listFixedChargesForEntry, createFixedCharge, updateFixedCharge,
-  deleteFixedCharge, fixedChargesTotals, fixedChargesSum,
+  listReferenceFixedCharges,
+  listFixedChargesForEntry,
+  createFixedCharge,
+  updateFixedCharge,
+  deleteFixedCharge,
+  fixedChargesTotals,
+  fixedChargesSum,
+  syncEntryAmountFromDetail,
 } from "@/lib/pilot-fixed-charges";
 
 const num = (v: string) => Number(v.replace(",", ".")) || 0;
 
-/** Liste modifiable des charges fixes récurrentes de l'année (montants mensuels). */
+/**
+ * Liste modifiable des charges fixes de l'année. Elle porte sur le mois de
+ * référence (janvier) ; la ligne de janvier du classeur suit toujours la somme.
+ */
 export function FixedChargesPanel({ year }: { year: number }) {
   const qc = useQueryClient();
   const key = ["pilot-fixed-charges", year];
-  const q = useQuery({ queryKey: key, queryFn: () => listFixedCharges(year) });
+  const q = useQuery({ queryKey: key, queryFn: () => listReferenceFixedCharges(year) });
+  const entryId = q.data?.entryId ?? null;
+  const rows = q.data?.rows ?? [];
   const invalidate = () => qc.invalidateQueries({ queryKey: key });
   const onError = (e: Error) => toast.error(e.message);
 
+  // Après chaque modification du détail, la ligne de janvier est recalculée.
+  const afterChange = async () => {
+    if (entryId) await syncEntryAmountFromDetail(entryId);
+    await invalidate();
+  };
+
   const add = useMutation({
-    mutationFn: () =>
-      createFixedCharge({
+    mutationFn: () => {
+      if (!entryId) throw new Error("Ligne « Charges fixes » de janvier introuvable");
+      return createFixedCharge({
         year,
         label: "",
         monthly_amount: 0,
-        position: (q.data?.length ?? 0),
-      }),
-    onSuccess: invalidate,
+        position: rows.length,
+        ca_entry_id: entryId,
+      });
+    },
+    onSuccess: afterChange,
     onError,
   });
   const upd = useMutation({
     mutationFn: (p: { id: string; input: Parameters<typeof updateFixedCharge>[1] }) =>
       updateFixedCharge(p.id, p.input),
-    onSuccess: invalidate,
+    onSuccess: afterChange,
     onError,
   });
-  const del = useMutation({ mutationFn: deleteFixedCharge, onSuccess: invalidate, onError });
+  const del = useMutation({ mutationFn: deleteFixedCharge, onSuccess: afterChange, onError });
 
-  const rows = q.data ?? [];
   const t = fixedChargesTotals(rows);
 
   return (
@@ -51,7 +70,8 @@ export function FixedChargesPanel({ year }: { year: number }) {
           Charges fixes {year}
         </CardTitle>
         <Button size="sm" variant="outline" onClick={() => add.mutate()}>
-          <Plus className="mr-1 h-4 w-4" />Poste
+          <Plus className="mr-1 h-4 w-4" />
+          Poste
         </Button>
       </CardHeader>
       <CardContent className="space-y-2">
@@ -68,7 +88,8 @@ export function FixedChargesPanel({ year }: { year: number }) {
               placeholder="Libellé du poste"
               className="h-8 flex-1"
               onBlur={(e) => {
-                if (e.target.value !== r.label) upd.mutate({ id: r.id, input: { label: e.target.value } });
+                if (e.target.value !== r.label)
+                  upd.mutate({ id: r.id, input: { label: e.target.value } });
               }}
             />
             <Input
