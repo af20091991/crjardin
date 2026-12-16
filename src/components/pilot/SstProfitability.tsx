@@ -487,7 +487,7 @@ export function SstProfitabilityTab({ journalOnly = false }: { journalOnly?: boo
           </SelectTrigger>
           <SelectContent>
             <SelectItem value="year">Exercice {pilotYear}</SelectItem>
-            <SelectItem value="all">Toutes années</SelectItem>
+            <SelectItem value="all">Cumul toutes années</SelectItem>
           </SelectContent>
         </Select>
         <Select value={sstFilter} onValueChange={setSstFilter}>

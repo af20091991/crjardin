@@ -23,6 +23,16 @@ export const THEME_LABELS: ChangeTheme[] = [
 // Historique des évolutions de l'application — du plus récent au plus ancien.
 export const CHANGELOG: ChangeEntry[] = [
   {
+    date: "2026-12-16",
+    version: "2.8.29",
+    theme: "Général",
+    title: "Onglet de période sur les pages Pilot Pro",
+    details: [
+      "Chaque page qui se réfère à une date, un mois ou une année affiche en haut à droite la date et le mode « À date » ou « Exercice ».",
+      "Le calendrier SST affiche le mois consulté avec le mode de période.",
+    ],
+  },
+  {
     date: "2026-12-15",
     version: "2.8.28",
     theme: "Général",
