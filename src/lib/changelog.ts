@@ -23,6 +23,16 @@ export const THEME_LABELS: ChangeTheme[] = [
 // Historique des évolutions de l'application — du plus récent au plus ancien.
 export const CHANGELOG: ChangeEntry[] = [
   {
+    date: "2026-12-16",
+    version: "2.8.29",
+    theme: "Clients",
+    title: "Espace Premium : désactivation de l'accès client",
+    details: [
+      "Désactiver l'espace Premium d'un client supprime tout accès à son lien partagé, qui affiche un message « Espace suspendu ».",
+      "Aucune donnée n'est supprimée : la réactivation rétablit l'espace sans réimport du PDF.",
+    ],
+  },
+  {
     date: "2026-12-15",
     version: "2.8.28",
     theme: "Général",
