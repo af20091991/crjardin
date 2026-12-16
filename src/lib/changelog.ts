@@ -24,12 +24,22 @@ export const THEME_LABELS: ChangeTheme[] = [
 export const CHANGELOG: ChangeEntry[] = [
   {
     date: "2026-12-16",
-    version: "2.8.29",
+    version: "2.8.30",
     theme: "Clients",
     title: "Espace Premium : désactivation de l'accès client",
     details: [
       "Désactiver l'espace Premium d'un client supprime tout accès à son lien partagé, qui affiche un message « Espace suspendu ».",
       "Aucune donnée n'est supprimée : la réactivation rétablit l'espace sans réimport du PDF.",
+    ],
+  },
+  {
+    date: "2026-12-16",
+    version: "2.8.29",
+    theme: "Général",
+    title: "Onglet de période sur les pages Pilot Pro",
+    details: [
+      "Chaque page qui se réfère à une date, un mois ou une année affiche en haut à droite la date et le mode « À date » ou « Exercice ».",
+      "Le calendrier SST affiche le mois consulté avec le mode de période.",
     ],
   },
   {

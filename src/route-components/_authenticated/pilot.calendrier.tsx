@@ -31,6 +31,7 @@ import { toast } from "sonner";
 import { SstChangesPanel, useUnseenSstChanges } from "@/components/pilot/SstChangesPanel";
 import { SstMissionDialog } from "@/components/pilot/SstMissionDialog";
 import { SstNotifyDialog } from "@/components/pilot/SstNotifyDialog";
+import { PeriodTab } from "@/components/pilot/PeriodTab";
 import { unseenCountByDate } from "@/lib/sst-calendar-changes";
 import { Button } from "@/components/ui/button";
 import {
@@ -524,6 +525,9 @@ function CalendrierSstPage() {
 
   return (
     <>
+      <div className="mb-3 flex justify-end">
+        <PeriodTab date={monthLabel(cursor.year, cursor.month)} />
+      </div>
       <SstNotifyDialog />
       <SstChangesPanel changes={unseenChanges} onShowDay={showChangedDay} />
       <SstPlanningByPerson
