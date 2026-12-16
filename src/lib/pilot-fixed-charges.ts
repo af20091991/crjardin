@@ -19,7 +19,6 @@ export interface FixedCharge {
   ca_entry_id: string | null;
 }
 
-
 /** Taux de cotisations sociales appliqué à une rémunération nette saisie. */
 export const SOCIAL_CONTRIBUTION_RATE = 0.45;
 
@@ -63,6 +62,44 @@ export async function listFixedChargesForEntry(caEntryId: string): Promise<Fixed
   }));
 }
 
+/**
+ * Mois de référence du panneau « Charges fixes » : la ligne « Charges fixes »
+ * de janvier de l'exercice. Le panneau édite ce détail ; février et mars
+ * restent modifiables séparément depuis la page Chiffre d'affaires.
+ */
+export async function getReferenceFixedChargesEntry(year: number): Promise<string | null> {
+  const { data, error } = await supabase
+    .from("pilot_ca_entries")
+    .select("id")
+    .eq("year", year)
+    .eq("month", 1)
+    .eq("kind", "charge")
+    .eq("is_fixed", true)
+    .maybeSingle();
+  if (error) throw error;
+  return data ? (data.id as string) : null;
+}
+
+/** Détail du mois de référence (liste vide si la ligne n'existe pas encore). */
+export async function listReferenceFixedCharges(year: number): Promise<{
+  entryId: string | null;
+  rows: FixedCharge[];
+}> {
+  const entryId = await getReferenceFixedChargesEntry(year);
+  if (!entryId) return { entryId: null, rows: [] };
+  return { entryId, rows: await listFixedChargesForEntry(entryId) };
+}
+
+/** Recalcule le montant de la ligne du classeur à partir de son détail (somme exacte). */
+export async function syncEntryAmountFromDetail(caEntryId: string): Promise<void> {
+  const rows = await listFixedChargesForEntry(caEntryId);
+  const { error } = await supabase
+    .from("pilot_ca_entries")
+    .update({ amount_ht: fixedChargesSum(rows) } as never)
+    .eq("id", caEntryId);
+  if (error) throw error;
+}
+
 export async function createFixedCharge(input: {
   year: number;
   label: string;
@@ -77,12 +114,14 @@ export async function createFixedCharge(input: {
   if (error) throw error;
 }
 
-
 export async function updateFixedCharge(
   id: string,
   input: Partial<Pick<FixedCharge, "label" | "monthly_amount" | "is_active" | "position">>,
 ): Promise<void> {
-  const { error } = await supabase.from("pilot_fixed_charges").update(input as never).eq("id", id);
+  const { error } = await supabase
+    .from("pilot_fixed_charges")
+    .update(input as never)
+    .eq("id", id);
   if (error) throw error;
 }
 
