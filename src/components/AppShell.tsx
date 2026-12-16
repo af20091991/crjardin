@@ -62,6 +62,7 @@ import { DevTimeCounter } from "@/components/DevTimeCounter";
 import { useAppearance } from "@/lib/appearance";
 import { usePilotPeriod, usePilotYear } from "@/lib/pilot-mode";
 import { PERIOD_LABELS, type PeriodMode } from "@/lib/pilot-realized";
+import { PeriodTab } from "@/components/pilot/PeriodTab";
 import {
   Select,
   SelectContent,
@@ -239,6 +240,26 @@ function useAppVersion(): string {
   return version;
 }
 
+/** Pages Pilot Pro affichant l'onglet de période (date + « à date » / « exercice »). */
+const PERIOD_TAB_EXACT = new Set<string>([
+  "/pilot/dashboard",
+  "/pilot/ca",
+  "/pilot/ceev",
+  "/pilot/ceev-live",
+  "/pilot/charges",
+  "/pilot/temps",
+  "/pilot/stock",
+  "/pilot/assistant-ap",
+  "/pilot/ceev-contrats",
+  "/statistiques",
+  "/interventions",
+  "/fiches",
+  "/clients",
+  "/admin",
+  "/sst",
+]);
+const PERIOD_TAB_PREFIXES = ["/pilot/ceev-contrats/", "/pilot/focus/"];
+
 export function AppShell({ children, title }: { children: ReactNode; title?: string }) {
   const appVersion = useAppVersion();
   const { pulling, refreshing } = usePullToRefresh(true);
@@ -250,6 +271,10 @@ export function AppShell({ children, title }: { children: ReactNode; title?: str
   const { appearance, setAppearance } = useAppearance();
   // Sélecteur « à date / année » : réservé au module Chiffre d'affaires.
   const showPilotPeriod = pathname === "/pilot/ca";
+  // Onglet de période (date + « à date » / « exercice ») : pages qui se réfèrent à une date,
+  // un mois ou une année. Le calendrier SST l'affiche lui-même (mois affiché).
+  const showPeriodTab =
+    PERIOD_TAB_EXACT.has(pathname) || PERIOD_TAB_PREFIXES.some((p) => pathname.startsWith(p));
 
   const [collapsed, setCollapsed] = useState<boolean>(appearance.sidebarCollapsed);
 
@@ -854,6 +879,12 @@ export function AppShell({ children, title }: { children: ReactNode; title?: str
           </div>
         </header>
 
+        {showPeriodTab && (
+          <div className="flex justify-end px-4 pt-3 md:hidden">
+            <PeriodTab />
+          </div>
+        )}
+
         {showPilotPeriod && (
           <div className="flex items-center gap-2 border-b border-border bg-card px-4 py-2 md:hidden">
             <PilotPeriodSwitcher compact />
@@ -874,10 +905,15 @@ export function AppShell({ children, title }: { children: ReactNode; title?: str
               ) : null}
               <h1 className="font-serif text-2xl font-semibold">{title}</h1>
             </div>
-            {showPilotPeriod && (
+            {(showPeriodTab || showPilotPeriod) && (
               <div className="flex items-center gap-2">
-                <PilotPeriodSwitcher />
-                <PilotYearSwitcher />
+                {showPeriodTab && <PeriodTab />}
+                {showPilotPeriod && (
+                  <>
+                    <PilotPeriodSwitcher />
+                    <PilotYearSwitcher />
+                  </>
+                )}
               </div>
             )}
           </div>
