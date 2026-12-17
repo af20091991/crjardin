@@ -29,7 +29,16 @@ type SortKey = "date_desc" | "date_asc" | "client";
 
 /** Ligne de la liste : une fiche de chantier ou une mission sous-traitée (SST). */
 type Entry =
-  | { kind: "fiche"; id: string; date: string | null; label: string; sheet: WorksiteSheet }
+  | {
+      kind: "fiche";
+      id: string;
+      date: string | null;
+      label: string;
+      sheet: WorksiteSheet;
+      /** Mission SST liée à cette fiche (même intervention, une seule ligne à l'écran). */
+      mission: SubcontractorMission | null;
+      sstName: string | null;
+    }
   | {
       kind: "mission";
       id: string;
@@ -118,6 +127,16 @@ export function FichesIndex() {
     const matches = (values: (string | null | undefined)[]) =>
       !q || values.some((f) => f?.toLowerCase().includes(q));
 
+    // Une intervention = une fiche + sa mission liée : une seule ligne est affichée.
+    const sstById = new Map(ssts.map((x) => [x.id, x.name]));
+    const clientById = new Map(clients.map((c) => [c.id, c.name]));
+    const sheetIds = new Set((sheets ?? []).map((x) => x.id));
+    const missionBySheet = new Map<string, SubcontractorMission>();
+    for (const m of missions ?? []) {
+      if (!m.archived_at && m.worksite_sheet_id && sheetIds.has(m.worksite_sheet_id))
+        missionBySheet.set(m.worksite_sheet_id, m);
+    }
+
     const fiches: Entry[] = [];
     for (const sheet of sheets ?? []) {
       if (
@@ -137,22 +156,25 @@ export function FichesIndex() {
         ])
       )
         continue;
+      const linked = missionBySheet.get(sheet.id) ?? null;
       fiches.push({
         kind: "fiche",
         id: sheet.id,
         date: sheet.intervention_date,
         label: sheetName(sheet),
         sheet,
+        mission: linked,
+        sstName: linked ? (sstById.get(linked.subcontractor_id) ?? "Sous-traitant") : null,
       });
     }
 
-    // Les missions SST ne sont filtrées par intervenant que si ce filtre désigne un sous-traitant.
-    const sstById = new Map(ssts.map((x) => [x.id, x.name]));
-    const clientById = new Map(clients.map((c) => [c.id, c.name]));
+    // Missions sans fiche (ou dont la fiche n'existe plus) : une ligne « Mission SST ».
+    // Filtrées par intervenant seulement si ce filtre n'est pas actif (il vise les fiches).
     const missionEntries: Entry[] = [];
     if (intervenant === "all") {
       for (const m of missions ?? []) {
         if (m.archived_at) continue;
+        if (m.worksite_sheet_id && sheetIds.has(m.worksite_sheet_id)) continue;
         if (!inPeriod(m.mission_date)) continue;
         const sstName = sstById.get(m.subcontractor_id) ?? "Sous-traitant";
         const clientName = m.client_id ? (clientById.get(m.client_id) ?? "Client") : "Sans client";
@@ -328,6 +350,11 @@ export function FichesIndex() {
                       <Badge variant="outline" className="shrink-0">
                         <ClipboardList className="mr-1 h-3 w-3" /> Fiche
                       </Badge>
+                      {e.mission && (
+                        <Badge className="shrink-0">
+                          <CalendarClock className="mr-1 h-3 w-3" /> Mission SST
+                        </Badge>
+                      )}
                       <div className="min-w-0 flex-1">
                         <p className="truncate text-sm font-medium">{e.label}</p>
                         <p className="truncate text-xs text-muted-foreground">
@@ -335,6 +362,11 @@ export function FichesIndex() {
                           {e.sheet.tasks.length ? ` · ${e.sheet.tasks.length} tâche(s)` : ""}
                         </p>
                       </div>
+                      {e.sstName && (
+                        <Badge variant="secondary" className="shrink-0">
+                          {e.sstName}
+                        </Badge>
+                      )}
                       {parseWorksiteIntervenants(e.sheet.intervenant).map((n) => (
                         <Badge key={n} variant="secondary" className="shrink-0">
                           {n}

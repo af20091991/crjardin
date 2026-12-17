@@ -277,22 +277,33 @@ function CalendrierSstPage() {
   const [filters, setFilters] = useState<CalendarFilters>(DEFAULT_CALENDAR_FILTERS);
 
   const entries = useMemo(() => data ?? [], [data]);
+  // Missions SST (sous-traitance) : affichées sur leur date, avec tous les prestataires.
+  const { data: sstMissions = [] } = useQuery({
+    queryKey: ["sst-missions"],
+    queryFn: listMissions,
+  });
+  const linkedSheetIds = useMemo(
+    () =>
+      new Set(
+        sstMissions
+          .filter((m) => !m.archived_at && m.worksite_sheet_id)
+          .map((m) => m.worksite_sheet_id as string),
+      ),
+    [sstMissions],
+  );
+  // Une intervention liée à une mission SST est affichée une seule fois : par sa mission.
   const planningSheets = useMemo(
     () =>
       worksiteSheets.filter(
         (sheet) =>
           sheet.intervention_date &&
           sheet.intervention_date >= dateWindow.start &&
-          sheet.intervention_date <= dateWindow.end,
+          sheet.intervention_date <= dateWindow.end &&
+          !linkedSheetIds.has(sheet.id),
       ),
-    [worksiteSheets, dateWindow],
+    [worksiteSheets, dateWindow, linkedSheetIds],
   );
   const byDate = useMemo(() => groupByDate(entries), [entries]);
-  // Missions SST (sous-traitance) : affichées sur leur date, avec tous les prestataires.
-  const { data: sstMissions = [] } = useQuery({
-    queryKey: ["sst-missions"],
-    queryFn: listMissions,
-  });
   const { data: sstList = [] } = useQuery({
     queryKey: ["sst-list"],
     queryFn: listSubcontractors,

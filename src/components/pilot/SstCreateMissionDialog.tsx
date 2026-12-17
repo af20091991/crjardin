@@ -18,12 +18,13 @@ import {
 } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import {
-  createMission,
   MISSION_STATUS_META,
   type MissionStatus,
   type SubcontractorMission,
 } from "@/lib/subcontractors";
 import { listClients } from "@/lib/clients";
+import { createMissionWithSheet } from "@/lib/mission-sheet";
+import { emptyWorksiteSheet } from "@/lib/worksite";
 import { setSupplementaryProviders } from "@/lib/subcontractors";
 import { SstInfoTip, PRIX_CLIENT_TIP } from "@/components/pilot/SstInfoTip";
 import { toast } from "sonner";
@@ -98,33 +99,41 @@ export function SstCreateMissionDialog({ open, onOpenChange, subcontractors, onC
     }
     setSaving(true);
     try {
-      const created = await createMission({
-        subcontractor_id: form.subcontractor_id,
-        client_id: form.client_id === "none" ? null : form.client_id,
-        worksite_sheet_id: null,
-        intervention_id: null,
-        service_id: null,
-        mission_date: form.mission_date,
-        service_requested: form.service_requested.trim(),
-        objective: null,
-        context_notes: null,
-        instructions: form.instructions.trim() || null,
-        status: form.status,
-        report_notes: form.report_notes.trim() || null,
-        anomalies: null,
-        recommendations: null,
-        hours_spent: num(form.hours_spent),
-        internal_rating: num(form.internal_rating),
-        agreed_price: null,
-        invoiced_amount: num(form.invoiced_amount),
-        client_price: num(form.client_price),
-        prestation: null,
-        category: form.category.trim() || null,
-        payment_method: null,
-        invoice_ref: null,
-        hours_saved: null,
-        autonomy: form.autonomy.trim() || null,
-        parallel_worksite: form.parallel_worksite.trim() || null,
+      const clientId = form.client_id === "none" ? null : form.client_id;
+      const clientName = clients.find((c) => c.id === clientId)?.name ?? "Sans client";
+      const { mission: created } = await createMissionWithSheet({
+        sheet: {
+          ...emptyWorksiteSheet(),
+          client_id: clientId,
+          client_name: clientName,
+          intervention_date: form.mission_date,
+          tasks: [form.service_requested.trim()],
+        },
+        mission: {
+          subcontractor_id: form.subcontractor_id,
+          intervention_id: null,
+          service_id: null,
+          service_requested: form.service_requested.trim(),
+          objective: null,
+          context_notes: null,
+          instructions: form.instructions.trim() || null,
+          status: form.status,
+          report_notes: form.report_notes.trim() || null,
+          anomalies: null,
+          recommendations: null,
+          hours_spent: num(form.hours_spent),
+          internal_rating: num(form.internal_rating),
+          agreed_price: null,
+          invoiced_amount: num(form.invoiced_amount),
+          client_price: num(form.client_price),
+          prestation: null,
+          category: form.category.trim() || null,
+          payment_method: null,
+          invoice_ref: null,
+          hours_saved: null,
+          autonomy: form.autonomy.trim() || null,
+          parallel_worksite: form.parallel_worksite.trim() || null,
+        },
       });
       if (extraIds.length > 0) {
         await setSupplementaryProviders(
