@@ -54,6 +54,7 @@ import {
   providersLabel,
   setSupplementaryProviders,
 } from "@/lib/subcontractors";
+import { syncSheetFromMission } from "@/lib/mission-sheet";
 import { listClients } from "@/lib/clients";
 import { listChargeRows, listSalesByYear } from "@/lib/pilot-charges";
 import { sstChargeLines, sstChargeTotals } from "@/lib/sst-charges";
@@ -1158,6 +1159,11 @@ function SstRowDialog({
         report_notes: form.report_notes || null,
       };
       await updateMission(mission.id, patch);
+      await syncSheetFromMission({
+        worksite_sheet_id: mission.worksite_sheet_id,
+        mission_date: patch.mission_date,
+        client_id: mission.client_id,
+      });
       await setSupplementaryProviders(
         mission.id,
         extraIds.filter((id) => id !== mission.subcontractor_id),
