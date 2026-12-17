@@ -1,3 +1,4 @@
+import { syncMissionFromSheet } from "@/lib/mission-sheet";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { LoadingState } from "@/components/pilot/LoadingState";
 import { useEffect, useState } from "react";
@@ -46,7 +47,11 @@ function EditFiche() {
   const [exporting, setExporting] = useState(false);
 
   const save = useMutation({
-    mutationFn: (input: WorksiteSheetInput) => updateWorksiteSheet(ficheId, input),
+    mutationFn: async (input: WorksiteSheetInput) => {
+      const updated = await updateWorksiteSheet(ficheId, input);
+      await syncMissionFromSheet(updated);
+      return updated;
+    },
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["worksite-sheets"] });
       qc.invalidateQueries({ queryKey: ["worksite-sheet", ficheId] });

@@ -1,4 +1,10 @@
-import { createMission, type MissionInput, type SubcontractorMission } from "@/lib/subcontractors";
+import { supabase } from "@/integrations/supabase/client";
+import {
+  createMission,
+  updateMission,
+  type MissionInput,
+  type SubcontractorMission,
+} from "@/lib/subcontractors";
 import { missionFieldsFromSheet } from "@/lib/mission-sheet-fields";
 import {
   createWorksiteSheet,
@@ -25,5 +31,24 @@ export async function createMissionWithSheet(params: {
   } catch (err) {
     await deleteWorksiteSheet(sheet.id).catch(() => undefined);
     throw err;
+  }
+}
+
+/**
+ * Reporte la date et le client de la fiche sur la mission SST liée, pour que le calendrier
+ * et les finances restent cohérents après une modification de la fiche.
+ */
+export async function syncMissionFromSheet(
+  sheet: Pick<WorksiteSheet, "id" | "client_id" | "intervention_date">,
+): Promise<void> {
+  if (!sheet.intervention_date) return;
+  const { data, error } = await supabase
+    .from("subcontractor_missions")
+    .select("id")
+    .eq("worksite_sheet_id", sheet.id);
+  if (error) throw error;
+  const fields = { client_id: sheet.client_id, mission_date: sheet.intervention_date };
+  for (const row of (data ?? []) as { id: string }[]) {
+    await updateMission(row.id, fields);
   }
 }
