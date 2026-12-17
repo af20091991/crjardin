@@ -38,11 +38,17 @@ export const getSharedAlbum = createServerFn({ method: "GET" })
 
     const { data: album } = await db
       .from("client_photo_albums")
-      .select("id,name")
+      .select("id,name,client_id")
       .eq("share_token", data.token)
       .maybeSingle();
     if (!album) return null;
-    const row = album as { id: string; name: string };
+    const row = album as { id: string; name: string; client_id: string };
+    const { data: owner } = await supabaseAdmin
+      .from("clients")
+      .select("espace_client_suspendu")
+      .eq("id", row.client_id)
+      .maybeSingle();
+    if (owner?.espace_client_suspendu) throw new Error("ESPACE_SUSPENDU");
 
     const { data: photosData } = await db
       .from("intervention_photos")

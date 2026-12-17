@@ -895,10 +895,11 @@ async function assertTokenNotSuspended(token: string) {
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
   const { data: client } = await supabaseAdmin
     .from("clients")
-    .select("id")
+    .select("id, espace_client_suspendu")
     .eq("share_token", token)
     .maybeSingle();
   if (!client) return;
+  if (client.espace_client_suspendu) throw new Error(PREMIUM_SUSPENDED_ERROR);
   const { data: premium } = await supabaseAdmin
     .from("client_premium")
     .select("enabled")
@@ -915,6 +916,7 @@ async function requireEnabledPremiumClient(token: string) {
     .eq("share_token", token)
     .maybeSingle();
   if (!client) throw new Error("Lien invalide");
+  await assertTokenNotSuspended(token);
   if (client.contract_type !== "Entretien annuel") {
     throw new Error("Espace Premium réservé aux clients en entretien annuel");
   }
