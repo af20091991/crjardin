@@ -65,6 +65,8 @@ export function sstRows(params: {
   mode?: RealProjectionMode;
   includeArchived?: boolean;
   year?: number | "all";
+  /** Inclut les missions datées après aujourd'hui, même en mode réel (ex. vue « Cumul toutes années »). */
+  includeFuture?: boolean;
   /** Coût retenu par mission quand la charge comptabilisée fait foi (missionId → montant). */
   costOverride?: Map<string, number>;
 }): SstRow[] {
@@ -75,6 +77,7 @@ export function sstRows(params: {
     mode = "reel",
     includeArchived = false,
     year = "all",
+    includeFuture = false,
     costOverride,
   } = params;
   const sstById = new Map(ssts.map((s) => [s.id, s]));
@@ -84,7 +87,7 @@ export function sstRows(params: {
   return missions
     .filter((m) => (includeArchived ? true : !m.archived_at))
     .filter((m) => (year === "all" ? true : new Date(m.mission_date).getFullYear() === year))
-    .filter((m) => (mode === "reel" ? m.mission_date <= today : true))
+    .filter((m) => (mode === "reel" && !includeFuture ? m.mission_date <= today : true))
     .map((m) => {
       const override = costOverride?.get(m.id);
       // Mission accompagnée : son coût SST est une charge de chantier (comptée à part),
