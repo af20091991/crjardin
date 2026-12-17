@@ -24,6 +24,16 @@ export const THEME_LABELS: ChangeTheme[] = [
 export const CHANGELOG: ChangeEntry[] = [
   {
     date: "2026-12-17",
+    version: "2.8.33",
+    theme: "Clients",
+    title: "Calendrier SST : vos commentaires en initiales",
+    details: [
+      "En vue calendrier SST, vos commentaires affichent vos initiales en rouge au lieu de votre nom.",
+      "Le début du commentaire reste visible directement dans l'encart du jour.",
+    ],
+  },
+  {
+    date: "2026-12-17",
     version: "2.8.32",
     theme: "Clients",
     title: "Espace client : suspension et réactivation",
