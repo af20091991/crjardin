@@ -12,6 +12,7 @@ import {
   clientEmails,
   REPORT_POLICY_META,
   type ReportPolicy,
+  type Client,
 } from "@/lib/clients";
 import { listInterventionsByClient } from "@/lib/interventions";
 import {
@@ -105,6 +106,7 @@ import { useRole } from "@/hooks/use-role";
 import { ClientOpportunitiesWidget } from "@/components/ClientOpportunitiesWidget";
 import { ClientPremiumTab } from "@/components/ClientPremiumTab";
 import { EspaceClientSwitch } from "@/components/clients/EspaceClientSwitch";
+import type { ClientEspaceFlags } from "@/lib/client-espace";
 import { ClientPilotageTabs } from "@/components/pilot/ClientPilotageTabs";
 import { Route } from "@/routes/_authenticated/clients.$clientId";
 
@@ -396,7 +398,7 @@ function ClientDetail() {
         {client.share_token && (
           <EspaceClientSwitch
             clientId={client.id}
-            suspended={!!client.espace_client_suspendu}
+            suspended={!!(client as Client & ClientEspaceFlags).espace_client_suspendu}
             canEdit={canEdit}
           />
         )}

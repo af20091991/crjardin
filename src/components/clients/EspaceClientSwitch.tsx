@@ -1,7 +1,7 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { PauseCircle } from "lucide-react";
 import { toast } from "sonner";
-import { setEspaceClientSuspendu } from "@/lib/clients";
+import { setEspaceClientSuspendu } from "@/lib/client-espace";
 import { Card, CardContent } from "@/components/ui/card";
 import { Switch } from "@/components/ui/switch";
 
