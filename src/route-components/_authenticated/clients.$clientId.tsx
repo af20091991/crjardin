@@ -104,6 +104,7 @@ import { useEffect, useState } from "react";
 import { useRole } from "@/hooks/use-role";
 import { ClientOpportunitiesWidget } from "@/components/ClientOpportunitiesWidget";
 import { ClientPremiumTab } from "@/components/ClientPremiumTab";
+import { EspaceClientSwitch } from "@/components/clients/EspaceClientSwitch";
 import { ClientPilotageTabs } from "@/components/pilot/ClientPilotageTabs";
 import { Route } from "@/routes/_authenticated/clients.$clientId";
 
@@ -390,6 +391,13 @@ function ClientDetail() {
             token={client.share_token}
             copied={copied}
             setCopied={setCopied}
+          />
+        )}
+        {client.share_token && (
+          <EspaceClientSwitch
+            clientId={client.id}
+            suspended={!!client.espace_client_suspendu}
+            canEdit={canEdit}
           />
         )}
 

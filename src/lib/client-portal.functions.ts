@@ -214,9 +214,10 @@ export const getCeevPlanningUrl = createServerFn({ method: "POST" })
     const db = admin();
     const { data: client, error } = await db
       .from("clients")
-      .select("ceev_enabled,ceev_planning_path")
+      .select("ceev_enabled,ceev_planning_path,espace_client_suspendu")
       .eq("share_token", data.token)
       .single();
+    if (client?.espace_client_suspendu) throw new Error("ESPACE_SUSPENDU");
     if (error || !client?.ceev_enabled || !client.ceev_planning_path)
       throw new Error("Aucun calendrier disponible");
     const { data: signed, error: signedError } = await db.storage

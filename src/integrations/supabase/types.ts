@@ -1067,6 +1067,7 @@ export type Database = {
           phone: string | null;
           report_policy: string;
           share_token: string;
+          espace_client_suspendu: boolean;
           source: string | null;
           source_confidence: string | null;
           suggested_entity_name: string | null;
@@ -1106,6 +1107,7 @@ export type Database = {
           phone?: string | null;
           report_policy?: string;
           share_token?: string;
+          espace_client_suspendu?: boolean;
           source?: string | null;
           source_confidence?: string | null;
           suggested_entity_name?: string | null;
@@ -1145,6 +1147,7 @@ export type Database = {
           phone?: string | null;
           report_policy?: string;
           share_token?: string;
+          espace_client_suspendu?: boolean;
           source?: string | null;
           source_confidence?: string | null;
           suggested_entity_name?: string | null;

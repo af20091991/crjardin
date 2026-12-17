@@ -24,6 +24,16 @@ export const THEME_LABELS: ChangeTheme[] = [
 export const CHANGELOG: ChangeEntry[] = [
   {
     date: "2026-12-17",
+    version: "2.8.32",
+    theme: "Clients",
+    title: "Espace client : suspension et réactivation",
+    details: [
+      "La fiche client affiche un interrupteur « Espace client » : suspendu, le lien client affiche « Espace suspendu » (classique et Premium).",
+      "Aucune donnée n'est supprimée. La vue client de l'admin reste disponible après réactivation.",
+    ],
+  },
+  {
+    date: "2026-12-17",
     version: "2.8.31",
     theme: "Clients",
     title: "Comptes Premium : espaces désactivés et réactivation",
