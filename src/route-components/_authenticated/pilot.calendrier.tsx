@@ -1720,8 +1720,14 @@ function CommentChip({
         >
           <span className="flex min-w-0 items-center gap-1">
             <UserIdentityBadge entry={entry} isMine={isMine} />
-            <span className={cn("font-semibold", detailed ? "break-words" : "shrink-0")}>
-              {entry.userLabel}
+            <span
+              className={cn(
+                "font-semibold",
+                detailed ? "break-words" : "shrink-0",
+                isMine && "text-destructive",
+              )}
+            >
+              {isMine ? initialsOf(entry.userLabel) : entry.userLabel}
             </span>
             {!detailed && entry.comment ? (
               <span className="truncate opacity-80">· {entry.comment}</span>
@@ -1769,6 +1775,14 @@ function normalizedUserName(entry: SstAvailabilityWithUser) {
     .normalize("NFD")
     .replace(/[\u0300-\u036f]/g, "")
     .toLowerCase();
+}
+
+/** Initiales d'un libellé (« Anthony Dupont » → « AD », « Anthony » → « AN »). */
+function initialsOf(label: string) {
+  const words = label.trim().split(/\s+/).filter(Boolean);
+  if (words.length === 0) return "?";
+  if (words.length === 1) return words[0].slice(0, 2).toUpperCase();
+  return (words[0][0] + words[words.length - 1][0]).toUpperCase();
 }
 
 function identityTone(entry: SstAvailabilityWithUser, isMine: boolean) {
