@@ -23,6 +23,16 @@ export const THEME_LABELS: ChangeTheme[] = [
 // Historique des évolutions de l'application — du plus récent au plus ancien.
 export const CHANGELOG: ChangeEntry[] = [
   {
+    date: "2026-12-17",
+    version: "2.8.31",
+    theme: "Clients",
+    title: "Comptes Premium : espaces désactivés et réactivation",
+    details: [
+      "La page Comptes Premium affiche la liste des espaces désactivés, avec le nom du client et la date de désactivation.",
+      "Un bouton « Réactiver » rétablit l'espace Premium sans réimport du PDF.",
+    ],
+  },
+  {
     date: "2026-12-16",
     version: "2.8.30",
     theme: "Clients",

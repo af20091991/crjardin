@@ -7,6 +7,10 @@ import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useIsAdmin } from "@/hooks/use-admin";
 import { usePremiumAdminData } from "@/components/premium-admin/data";
+import {
+  DisabledPremiumAccounts,
+  useDisabledPremiumAccounts,
+} from "@/components/premium-admin/DisabledPremiumAccounts";
 import { OverviewTab } from "@/components/premium-admin/OverviewTab";
 import { AlertsTab } from "@/components/premium-admin/AlertsTab";
 import { InboxTab } from "@/components/premium-admin/InboxTab";
@@ -21,6 +25,7 @@ function CountBadge({ value }: { value: number }) {
 function PremiumClientsPage() {
   const { isAdmin, isLoading: adminLoading } = useIsAdmin();
   const data = usePremiumAdminData(isAdmin);
+  const disabled = useDisabledPremiumAccounts(isAdmin);
   const [tab, setTab] = useState("overview");
   const [calendarClientId, setCalendarClientId] = useState<string | null>(null);
   const [composeFor, setComposeFor] = useState<{ clientId: string; nonce: number } | null>(null);
@@ -66,6 +71,7 @@ function PremiumClientsPage() {
           <Badge variant="secondary" className="gap-1.5 px-3 py-1.5">
             <Crown className="h-3.5 w-3.5 text-primary" />
             {data.rows.length} actif{data.rows.length > 1 ? "s" : ""}
+            {(disabled.data?.length ?? 0) > 0 && ` · ${disabled.data?.length} désactivé(s)`}
           </Badge>
         </header>
 
@@ -76,53 +82,56 @@ function PremiumClientsPage() {
             {data.error instanceof Error ? data.error.message : "Erreur de chargement de Premium."}
           </div>
         ) : (
-          <Tabs value={tab} onValueChange={setTab} className="space-y-6">
-            <TabsList className="h-auto flex-wrap justify-start gap-1">
-              <TabsTrigger value="overview">Vue d'ensemble</TabsTrigger>
-              <TabsTrigger value="alerts">
-                Alertes
-                <CountBadge value={alertCount} />
-              </TabsTrigger>
-              <TabsTrigger value="inbox">
-                Messagerie
-                <CountBadge value={pendingMessages} />
-              </TabsTrigger>
-              <TabsTrigger value="calendars">Calendriers</TabsTrigger>
-              <TabsTrigger value="activity">Activité</TabsTrigger>
-            </TabsList>
+          <div className="space-y-6">
+            <DisabledPremiumAccounts rows={disabled.data ?? []} />
+            <Tabs value={tab} onValueChange={setTab} className="space-y-6">
+              <TabsList className="h-auto flex-wrap justify-start gap-1">
+                <TabsTrigger value="overview">Vue d'ensemble</TabsTrigger>
+                <TabsTrigger value="alerts">
+                  Alertes
+                  <CountBadge value={alertCount} />
+                </TabsTrigger>
+                <TabsTrigger value="inbox">
+                  Messagerie
+                  <CountBadge value={pendingMessages} />
+                </TabsTrigger>
+                <TabsTrigger value="calendars">Calendriers</TabsTrigger>
+                <TabsTrigger value="activity">Activité</TabsTrigger>
+              </TabsList>
 
-            <TabsContent value="overview">
-              <OverviewTab
-                rows={data.rows}
-                access={data.access}
-                onOpenCalendar={openCalendar}
-                onOpenMessage={openMessage}
-              />
-            </TabsContent>
-            <TabsContent value="alerts">
-              <AlertsTab rows={data.rows} onOpenCalendar={openCalendar} />
-            </TabsContent>
-            <TabsContent value="inbox">
-              <InboxTab rows={data.rows} messages={data.messages} composeFor={composeFor} />
-            </TabsContent>
-            <TabsContent value="calendars">
-              <CalendarsTab
-                rows={data.rows}
-                selectedClientId={calendarClientId}
-                onSelectClient={setCalendarClientId}
-              />
-            </TabsContent>
-            <TabsContent value="activity">
-              <ActivityTab
-                rows={data.rows}
-                access={data.access}
-                documents={data.documents}
-                documentViews={data.documentViews}
-                recommendations={data.recommendations}
-                sentReports={data.sentReports}
-              />
-            </TabsContent>
-          </Tabs>
+              <TabsContent value="overview">
+                <OverviewTab
+                  rows={data.rows}
+                  access={data.access}
+                  onOpenCalendar={openCalendar}
+                  onOpenMessage={openMessage}
+                />
+              </TabsContent>
+              <TabsContent value="alerts">
+                <AlertsTab rows={data.rows} onOpenCalendar={openCalendar} />
+              </TabsContent>
+              <TabsContent value="inbox">
+                <InboxTab rows={data.rows} messages={data.messages} composeFor={composeFor} />
+              </TabsContent>
+              <TabsContent value="calendars">
+                <CalendarsTab
+                  rows={data.rows}
+                  selectedClientId={calendarClientId}
+                  onSelectClient={setCalendarClientId}
+                />
+              </TabsContent>
+              <TabsContent value="activity">
+                <ActivityTab
+                  rows={data.rows}
+                  access={data.access}
+                  documents={data.documents}
+                  documentViews={data.documentViews}
+                  recommendations={data.recommendations}
+                  sentReports={data.sentReports}
+                />
+              </TabsContent>
+            </Tabs>
+          </div>
         )}
       </div>
     </AppShell>
