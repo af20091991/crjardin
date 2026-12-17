@@ -131,9 +131,15 @@ export const Route = createFileRoute("/partage/$token")({
     ],
   }),
   component: lazyRouteComponent(() => import("@/route-components/partage.$token"), "SharePage"),
-  errorComponent: () => (
-    <Centered title="Lien indisponible" text="Ce lien de partage n'est plus accessible." />
-  ),
+  errorComponent: ({ error }) =>
+    error instanceof Error && error.message === "ESPACE_SUSPENDU" ? (
+      <Centered
+        title="Espace suspendu"
+        text="Cet espace n'est plus accessible. Pour toute question, contactez De la graine au jardin."
+      />
+    ) : (
+      <Centered title="Lien indisponible" text="Ce lien de partage n'est plus accessible." />
+    ),
   notFoundComponent: () => (
     <Centered title="Lien introuvable" text="Ce lien de partage est invalide ou a été révoqué." />
   ),

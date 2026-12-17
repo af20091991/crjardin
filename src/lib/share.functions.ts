@@ -186,6 +186,7 @@ export const markSharedRead = createServerFn({ method: "POST" })
     return { token: data.token };
   })
   .handler(async ({ data }) => {
+    await assertTokenNotSuspended(data.token);
     assertNotApercu();
     const fwd = getRequestHeader("x-forwarded-for") ?? "";
     const ip = fwd.split(",")[0].trim() || getRequestHeader("cf-connecting-ip") || null;
@@ -207,6 +208,7 @@ export const markRecommendationsViewed = createServerFn({ method: "POST" })
     return { token: data.token };
   })
   .handler(async ({ data }) => {
+    await assertTokenNotSuspended(data.token);
     assertNotApercu();
     const fwd = getRequestHeader("x-forwarded-for") ?? "";
     const ip = fwd.split(",")[0].trim() || getRequestHeader("cf-connecting-ip") || null;
@@ -229,6 +231,7 @@ export const markGardenerMessagesRead = createServerFn({ method: "POST" })
     return { token: data.token };
   })
   .handler(async ({ data }) => {
+    await assertTokenNotSuspended(data.token);
     assertNotApercu();
     // Fonction absente des types générés (migration 20261117140000)
     const untyped = (await serviceDb()) as unknown as {
@@ -247,6 +250,7 @@ export const getSharedMessages = createServerFn({ method: "GET" })
     return { token: data.token };
   })
   .handler(async ({ data }): Promise<ClientMessage[]> => {
+    await assertTokenNotSuspended(data.token);
     const { data: rows, error } = await (
       await serviceDb()
     ).rpc("get_shared_messages", {
@@ -291,6 +295,7 @@ export const addClientMessage = createServerFn({ method: "POST" })
     },
   )
   .handler(async ({ data }) => {
+    await assertTokenNotSuspended(data.token);
     assertNotApercu();
     const attachment = data.attachment;
     const content =
@@ -404,6 +409,7 @@ export const getSharedMessageAttachmentUrl = createServerFn({ method: "POST" })
     return data;
   })
   .handler(async ({ data }) => {
+    await assertTokenNotSuspended(data.token);
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { data: client } = await supabaseAdmin
       .from("clients")
@@ -451,6 +457,7 @@ export const setRecommendationInterest = createServerFn({ method: "POST" })
     },
   )
   .handler(async ({ data }) => {
+    await assertTokenNotSuspended(data.token);
     assertNotApercu();
     const { error } = await (
       await serviceDb()
@@ -469,6 +476,7 @@ export const getSharedClient = createServerFn({ method: "GET" })
     return { token: data.token };
   })
   .handler(async ({ data }): Promise<SharedClientData | null> => {
+    await assertTokenNotSuspended(data.token);
     const publicClient = await serviceDb();
 
     const { data: payload, error } = await publicClient.rpc("get_shared_client", {
@@ -600,6 +608,7 @@ export const getSharedPremium = createServerFn({ method: "GET" })
     return { token: data.token };
   })
   .handler(async ({ data }): Promise<SharedPremiumData | null> => {
+    await assertTokenNotSuspended(data.token);
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { data: client } = await supabaseAdmin
       .from("clients")
@@ -840,6 +849,7 @@ export const getSharedInterventionPdfUrl = createServerFn({ method: "POST" })
     return { token: data.token, interventionId: data.interventionId };
   })
   .handler(async ({ data }): Promise<{ url: string }> => {
+    await assertTokenNotSuspended(data.token);
     assertNotApercu();
     const fwd = getRequestHeader("x-forwarded-for") ?? "";
     const ip = fwd.split(",")[0].trim() || getRequestHeader("cf-connecting-ip") || null;
@@ -874,7 +884,27 @@ async function requireSharedClientByToken(token: string) {
     .eq("share_token", token)
     .maybeSingle();
   if (!client) throw new Error("Lien invalide");
+  await assertTokenNotSuspended(token);
   return { supabaseAdmin, client };
+}
+
+/** Espace Premium désactivé par l'administration : aucun accès au lien partagé. */
+export const PREMIUM_SUSPENDED_ERROR = "ESPACE_SUSPENDU";
+
+async function assertTokenNotSuspended(token: string) {
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  const { data: client } = await supabaseAdmin
+    .from("clients")
+    .select("id")
+    .eq("share_token", token)
+    .maybeSingle();
+  if (!client) return;
+  const { data: premium } = await supabaseAdmin
+    .from("client_premium")
+    .select("enabled")
+    .eq("client_id", client.id)
+    .maybeSingle();
+  if (premium && premium.enabled === false) throw new Error(PREMIUM_SUSPENDED_ERROR);
 }
 
 async function requireEnabledPremiumClient(token: string) {
@@ -1251,6 +1281,7 @@ export const markSharedDocumentViewed = createServerFn({ method: "POST" })
     return data;
   })
   .handler(async ({ data }) => {
+    await assertTokenNotSuspended(data.token);
     assertNotApercu();
     const { supabaseAdmin, client } = await requireEnabledPremiumClient(data.token);
     const db = supabaseAdmin as unknown as PremiumPlanningDb;
@@ -1283,6 +1314,7 @@ export const trackPremiumRecommendationsConsulted = createServerFn({ method: "PO
     return data;
   })
   .handler(async ({ data }) => {
+    await assertTokenNotSuspended(data.token);
     assertNotApercu();
     const { supabaseAdmin, client } = await requireEnabledPremiumClient(data.token);
     const now = new Date().toISOString();
