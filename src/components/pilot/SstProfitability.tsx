@@ -181,6 +181,7 @@ export function SstProfitabilityTab({ journalOnly = false }: { journalOnly?: boo
         mode,
         includeArchived: showArchived,
         year,
+        includeFuture: allYears,
         costOverride,
       }).filter((r) => {
         if (sstFilter !== "all" && r.mission.subcontractor_id !== sstFilter) return false;
@@ -197,6 +198,7 @@ export function SstProfitabilityTab({ journalOnly = false }: { journalOnly?: boo
       mode,
       showArchived,
       year,
+      allYears,
       sstFilter,
       search,
       costOverride,
