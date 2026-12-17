@@ -14,16 +14,37 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { Plus, ClipboardList, ChevronRight, Search, X } from "lucide-react";
+import { Plus, ClipboardList, ChevronRight, Search, X, CalendarClock } from "lucide-react";
 import { listWorksiteSheets, INTERVENANTS } from "@/lib/worksite";
+import { listClients } from "@/lib/clients";
+import { listMissions, listSubcontractors } from "@/lib/subcontractors";
 import { useRole } from "@/hooks/use-role";
 import { parseWorksiteIntervenants } from "@/lib/worksite-sst";
+import type { WorksiteSheet } from "@/lib/worksite";
+import type { SubcontractorMission } from "@/lib/subcontractors";
 
 type Period = "all" | "upcoming" | "30d" | "year" | "undated";
 
 type SortKey = "date_desc" | "date_asc" | "client";
 
+/** Ligne de la liste : une fiche de chantier ou une mission sous-traitée (SST). */
+type Entry =
+  | { kind: "fiche"; id: string; date: string | null; label: string; sheet: WorksiteSheet }
+  | {
+      kind: "mission";
+      id: string;
+      date: string | null;
+      label: string;
+      mission: SubcontractorMission;
+      sstName: string;
+      clientName: string;
+    };
+
 const PAGE = 25;
+
+function sheetName(s: WorksiteSheet) {
+  return [s.civility?.trim(), s.client_name?.trim()].filter(Boolean).join(" ") || "Sans nom";
+}
 
 function monthKey(d: string | null) {
   if (!d) return "sans-date";
@@ -61,56 +82,110 @@ export function FichesIndex() {
     queryFn: listWorksiteSheets,
     enabled: canView,
   });
+  const { data: missions } = useQuery({
+    queryKey: ["sst-missions"],
+    queryFn: listMissions,
+    enabled: canView,
+  });
+  const { data: ssts = [] } = useQuery({
+    queryKey: ["sst-list"],
+    queryFn: listSubcontractors,
+    enabled: canView,
+  });
+  const { data: clients = [] } = useQuery({
+    queryKey: ["clients"],
+    queryFn: listClients,
+    enabled: canView,
+  });
   const [search, setSearch] = useState("");
   const [intervenant, setIntervenant] = useState("all");
   const [period, setPeriod] = useState<Period>("all");
   const [sort, setSort] = useState<SortKey>("date_desc");
   const [limit, setLimit] = useState(PAGE);
   const q = search.trim().toLowerCase();
-  const name = (s: NonNullable<typeof sheets>[number]) =>
-    [s.civility?.trim(), s.client_name?.trim()].filter(Boolean).join(" ") || "Sans nom";
-  const filtered = useMemo(() => {
+  const entries = useMemo<Entry[]>(() => {
     const now = new Date();
-    let list = [...(sheets ?? [])];
-    if (intervenant !== "all")
-      list = list.filter((s) => parseWorksiteIntervenants(s.intervenant).includes(intervenant));
-    if (period !== "all") {
-      list = list.filter((s) => {
-        if (!s.intervention_date) return period === "undated";
-        const d = new Date(s.intervention_date);
-        if (period === "undated") return false;
-        if (period === "upcoming") return d.getTime() >= now.setHours(0, 0, 0, 0);
-        if (period === "30d") return Date.now() - d.getTime() <= 30 * 864e5;
-        return d.getFullYear() === new Date().getFullYear();
+    const todayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+    const inPeriod = (date: string | null) => {
+      if (period === "all") return true;
+      if (!date) return period === "undated";
+      if (period === "undated") return false;
+      const t = new Date(date).getTime();
+      if (period === "upcoming") return t >= todayStart;
+      if (period === "30d") return Date.now() - t <= 30 * 864e5;
+      return new Date(date).getFullYear() === now.getFullYear();
+    };
+    const matches = (values: (string | null | undefined)[]) =>
+      !q || values.some((f) => f?.toLowerCase().includes(q));
+
+    const fiches: Entry[] = [];
+    for (const sheet of sheets ?? []) {
+      if (
+        intervenant !== "all" &&
+        !parseWorksiteIntervenants(sheet.intervenant).includes(intervenant)
+      )
+        continue;
+      if (!inPeriod(sheet.intervention_date)) continue;
+      if (
+        !matches([
+          sheetName(sheet),
+          sheet.address,
+          ...parseWorksiteIntervenants(sheet.intervenant),
+          sheet.intervenant,
+          sheet.contact_person,
+          ...sheet.tasks,
+        ])
+      )
+        continue;
+      fiches.push({
+        kind: "fiche",
+        id: sheet.id,
+        date: sheet.intervention_date,
+        label: sheetName(sheet),
+        sheet,
       });
     }
-    if (q) {
-      list = list.filter((s) =>
-        [
-          name(s),
-          s.address,
-          ...parseWorksiteIntervenants(s.intervenant),
-          s.intervenant,
-          s.contact_person,
-          ...s.tasks,
-        ].some((f) => f?.toLowerCase().includes(q)),
-      );
+
+    // Les missions SST ne sont filtrées par intervenant que si ce filtre désigne un sous-traitant.
+    const sstById = new Map(ssts.map((x) => [x.id, x.name]));
+    const clientById = new Map(clients.map((c) => [c.id, c.name]));
+    const missionEntries: Entry[] = [];
+    if (intervenant === "all") {
+      for (const m of missions ?? []) {
+        if (m.archived_at) continue;
+        if (!inPeriod(m.mission_date)) continue;
+        const sstName = sstById.get(m.subcontractor_id) ?? "Sous-traitant";
+        const clientName = m.client_id ? (clientById.get(m.client_id) ?? "Client") : "Sans client";
+        if (!matches([clientName, m.service_requested, sstName, m.objective])) continue;
+        missionEntries.push({
+          kind: "mission",
+          id: m.id,
+          date: m.mission_date,
+          label: clientName,
+          mission: m,
+          sstName,
+          clientName,
+        });
+      }
     }
+
+    const list = [...fiches, ...missionEntries];
     list.sort((a, b) => {
-      if (sort === "client") return name(a).localeCompare(name(b), "fr");
-      const da = a.intervention_date ? new Date(a.intervention_date).getTime() : 0;
-      const db = b.intervention_date ? new Date(b.intervention_date).getTime() : 0;
+      if (sort === "client") return a.label.localeCompare(b.label, "fr");
+      const da = a.date ? new Date(a.date).getTime() : 0;
+      const db = b.date ? new Date(b.date).getTime() : 0;
       return sort === "date_asc" ? da - db : db - da;
     });
     return list;
-  }, [sheets, q, intervenant, period, sort]);
+  }, [sheets, missions, ssts, clients, q, intervenant, period, sort]);
+  const filtered = entries;
   const visible = filtered.slice(0, limit);
   const groups = useMemo(() => {
-    const map = new Map<string, typeof visible>();
-    for (const s of visible) {
-      const key = sort === "client" ? name(s) : monthKey(s.intervention_date);
+    const map = new Map<string, Entry[]>();
+    for (const e of visible) {
+      const key = sort === "client" ? e.label : monthKey(e.date);
       const arr = map.get(key) ?? [];
-      arr.push(s);
+      arr.push(e);
       map.set(key, arr);
     }
     return [...map.entries()];
@@ -239,33 +314,58 @@ export function FichesIndex() {
                 <span className="text-[11px] text-muted-foreground">{rows.length}</span>
               </div>
               <div className="divide-y divide-border overflow-hidden rounded-xl border border-border bg-card">
-                {rows.map((s) => (
-                  <Link
-                    key={s.id}
-                    to="/fiches/$ficheId"
-                    params={{ ficheId: s.id }}
-                    className="flex items-center gap-3 px-3 py-2.5 transition-colors hover:bg-accent/40"
-                  >
-                    <div className="w-24 shrink-0 text-xs tabular-nums text-muted-foreground">
-                      {s.intervention_date
-                        ? new Date(s.intervention_date).toLocaleDateString("fr-FR")
-                        : "—"}
-                    </div>
-                    <div className="min-w-0 flex-1">
-                      <p className="truncate text-sm font-medium">{name(s)}</p>
-                      <p className="truncate text-xs text-muted-foreground">
-                        {s.address ?? "Adresse non renseignée"}
-                        {s.tasks.length ? ` · ${s.tasks.length} tâche(s)` : ""}
-                      </p>
-                    </div>
-                    {parseWorksiteIntervenants(s.intervenant).map((name) => (
-                      <Badge key={name} variant="secondary" className="shrink-0">
-                        {name}
+                {rows.map((e) =>
+                  e.kind === "fiche" ? (
+                    <Link
+                      key={`fiche-${e.id}`}
+                      to="/fiches/$ficheId"
+                      params={{ ficheId: e.id }}
+                      className="flex items-center gap-3 px-3 py-2.5 transition-colors hover:bg-accent/40"
+                    >
+                      <div className="w-24 shrink-0 text-xs tabular-nums text-muted-foreground">
+                        {e.date ? new Date(e.date).toLocaleDateString("fr-FR") : "—"}
+                      </div>
+                      <Badge variant="outline" className="shrink-0">
+                        <ClipboardList className="mr-1 h-3 w-3" /> Fiche
                       </Badge>
-                    ))}
-                    <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" />
-                  </Link>
-                ))}
+                      <div className="min-w-0 flex-1">
+                        <p className="truncate text-sm font-medium">{e.label}</p>
+                        <p className="truncate text-xs text-muted-foreground">
+                          {e.sheet.address ?? "Adresse non renseignée"}
+                          {e.sheet.tasks.length ? ` · ${e.sheet.tasks.length} tâche(s)` : ""}
+                        </p>
+                      </div>
+                      {parseWorksiteIntervenants(e.sheet.intervenant).map((n) => (
+                        <Badge key={n} variant="secondary" className="shrink-0">
+                          {n}
+                        </Badge>
+                      ))}
+                      <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" />
+                    </Link>
+                  ) : (
+                    <div
+                      key={`mission-${e.id}`}
+                      className="flex items-center gap-3 border-l-4 border-l-primary bg-primary/5 px-3 py-2.5"
+                    >
+                      <div className="w-24 shrink-0 text-xs tabular-nums text-muted-foreground">
+                        {e.date ? new Date(e.date).toLocaleDateString("fr-FR") : "—"}
+                      </div>
+                      <Badge className="shrink-0">
+                        <CalendarClock className="mr-1 h-3 w-3" /> Mission SST
+                      </Badge>
+                      <div className="min-w-0 flex-1">
+                        <p className="truncate text-sm font-medium">{e.clientName}</p>
+                        <p className="truncate text-xs text-muted-foreground">
+                          {e.mission.service_requested}
+                          {e.mission.objective ? ` · ${e.mission.objective}` : ""}
+                        </p>
+                      </div>
+                      <Badge variant="secondary" className="shrink-0">
+                        {e.sstName}
+                      </Badge>
+                    </div>
+                  ),
+                )}
               </div>
             </section>
           ))}
