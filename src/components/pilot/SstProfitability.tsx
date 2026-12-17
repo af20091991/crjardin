@@ -104,8 +104,14 @@ export function SstProfitabilityTab({ journalOnly = false }: { journalOnly?: boo
   const { period } = usePilotPeriod();
   // Exercice global de l'application ; « Toutes années » reste disponible ici.
   const { year: pilotYear } = usePilotYear();
-  const [allYears, setAllYears] = useState(false);
-  const year: number | "all" = allYears ? "all" : pilotYear;
+  // Année choisie dans ce journal ; à défaut, l'exercice global. « all » = cumul toutes années.
+  const [chosenYear, setChosenYear] = useState<number | "all" | null>(null);
+  const year: number | "all" = chosenYear ?? pilotYear;
+  const currentYear = new Date().getFullYear();
+  const journalYears = Array.from(
+    { length: currentYear + 2 - 2020 },
+    (_, i) => currentYear + 1 - i,
+  );
   const [search, setSearch] = useState("");
   const [sstFilter, setSstFilter] = useState("all");
   const [showArchived, setShowArchived] = useState(false);
@@ -181,7 +187,7 @@ export function SstProfitabilityTab({ journalOnly = false }: { journalOnly?: boo
         mode,
         includeArchived: showArchived,
         year,
-        includeFuture: allYears,
+        includeFuture: year === "all" || year > currentYear,
         costOverride,
       }).filter((r) => {
         if (sstFilter !== "all" && r.mission.subcontractor_id !== sstFilter) return false;
@@ -198,7 +204,7 @@ export function SstProfitabilityTab({ journalOnly = false }: { journalOnly?: boo
       mode,
       showArchived,
       year,
-      allYears,
+      currentYear,
       sstFilter,
       search,
       costOverride,
@@ -483,12 +489,19 @@ export function SstProfitabilityTab({ journalOnly = false }: { journalOnly?: boo
 
       {/* Barre d'outils */}
       <div className="flex flex-wrap items-center gap-2">
-        <Select value={allYears ? "all" : "year"} onValueChange={(v) => setAllYears(v === "all")}>
-          <SelectTrigger className="w-44">
+        <Select
+          value={String(year)}
+          onValueChange={(v) => setChosenYear(v === "all" ? "all" : Number(v))}
+        >
+          <SelectTrigger className="w-44" title="Année des missions affichées">
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
-            <SelectItem value="year">Exercice {pilotYear}</SelectItem>
+            {journalYears.map((y) => (
+              <SelectItem key={y} value={String(y)}>
+                {y}
+              </SelectItem>
+            ))}
             <SelectItem value="all">Cumul toutes années</SelectItem>
           </SelectContent>
         </Select>
