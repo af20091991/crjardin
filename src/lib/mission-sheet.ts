@@ -52,3 +52,18 @@ export async function syncMissionFromSheet(
     await updateMission(row.id, fields);
   }
 }
+
+/**
+ * Reporte la date et le client d'une mission sur sa fiche liée (sens mission → fiche).
+ * Ne fait rien si la mission n'a pas de fiche.
+ */
+export async function syncSheetFromMission(
+  mission: Pick<SubcontractorMission, "worksite_sheet_id" | "mission_date" | "client_id">,
+): Promise<void> {
+  if (!mission.worksite_sheet_id || !mission.mission_date) return;
+  const { error } = await supabase
+    .from("worksite_sheets")
+    .update({ intervention_date: mission.mission_date.slice(0, 10), client_id: mission.client_id })
+    .eq("id", mission.worksite_sheet_id);
+  if (error) throw error;
+}
