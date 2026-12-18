@@ -16,6 +16,12 @@ import {
   SITE_WEB_SITE_URL as SITE_URL,
 } from "@/lib/site-web-config";
 import { pickProperty } from "@/lib/site-web-statistics";
+import {
+  isSearchOpportunity,
+  metricValue,
+  sumMetric,
+  weightedPosition,
+} from "@/lib/site-web-metrics";
 
 type SearchRow = {
   keys?: string[];
@@ -75,15 +81,12 @@ export function SiteWebSynthesis() {
       errors.push("Search Console");
     } else {
       const rows = searchResult.data?.rows ?? [];
-      const totalClicks = rows.reduce((sum, row) => sum + Number(row.clicks ?? 0), 0);
-      const totalImpressions = rows.reduce((sum, row) => sum + Number(row.impressions ?? 0), 0);
-      const weightedPosition = rows.reduce(
-        (sum, row) => sum + Number(row.position ?? 0) * Number(row.impressions ?? 0),
-        0,
+      // Mesures absentes = null (affichées « — »), jamais 0.
+      setClicks(sumMetric(rows, (row) => row.clicks));
+      setImpressions(sumMetric(rows, (row) => row.impressions));
+      setPosition(
+        weightedPosition(rows, (row) => ({ position: row.position, impressions: row.impressions })),
       );
-      setClicks(totalClicks);
-      setImpressions(totalImpressions);
-      setPosition(totalImpressions > 0 ? weightedPosition / totalImpressions : null);
     }
 
     if (queriesResult.error) {
@@ -91,25 +94,18 @@ export function SiteWebSynthesis() {
     } else {
       const queryRows = queriesResult.data?.rows ?? [];
       const opportunity = [...queryRows]
-        .filter(
-          (row) =>
-            Number(row.impressions ?? 0) >= 30 &&
-            Number(row.position ?? 99) <= 20 &&
-            Number(row.ctr ?? 0) < 0.08,
-        )
-        .sort((a, b) => Number(b.impressions ?? 0) - Number(a.impressions ?? 0))[0];
+        .filter(isSearchOpportunity)
+        .sort((a, b) => (metricValue(b.impressions) ?? 0) - (metricValue(a.impressions) ?? 0))[0];
       if (opportunity) {
         const query = opportunity.keys?.[0] ?? "une requête stratégique";
+        const impressions = metricValue(opportunity.impressions) ?? 0;
+        const position = metricValue(opportunity.position) ?? 0;
+        const ctr = metricValue(opportunity.ctr) ?? 0;
         nextPriorities.push({
           title: `Améliorer le résultat sur « ${query} »`,
-          detail: `${formatNumber(Number(opportunity.impressions ?? 0))} impressions, position ${Number(
-            opportunity.position ?? 0,
-          )
+          detail: `${formatNumber(impressions)} impressions, position ${position
             .toFixed(1)
-            .replace(
-              ".",
-              ",",
-            )} et CTR ${formatPercent(Number(opportunity.ctr ?? 0))} sur la période.`,
+            .replace(".", ",")} et CTR ${formatPercent(ctr)} sur la période.`,
           source: "Search Console · opportunité détectée",
           level: "high",
         });
@@ -151,10 +147,7 @@ export function SiteWebSynthesis() {
         } else {
           const report = sessionsResult.data as { rows?: AnalyticsRow[] } | null;
           setSessions(
-            (report?.rows ?? []).reduce(
-              (sum, row) => sum + Number(row.metricValues?.[0]?.value ?? 0),
-              0,
-            ),
+            sumMetric(report?.rows ?? [], (row) => row.metricValues?.[0]?.value),
           );
         }
 

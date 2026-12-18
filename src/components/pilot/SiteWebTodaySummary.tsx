@@ -14,9 +14,14 @@ import {
   SITE_WEB_SITE_URL as SITE_URL,
 } from "@/lib/site-web-config";
 import { pickProperty } from "@/lib/site-web-statistics";
+import { isSearchOpportunity, metricValue, sumMetric, weightedPosition } from "@/lib/site-web-metrics";
 
-type SearchTotals = { clicks: number; impressions: number; position: number };
-type Ga4Totals = { sessions: number };
+const fmtOrDash = (value: number | null, format: (n: number) => string) =>
+  value === null ? "—" : format(value);
+
+// Mesures absentes = null, affichées « — » (jamais 0).
+type SearchTotals = { clicks: number | null; impressions: number | null; position: number | null };
+type Ga4Totals = { sessions: number | null };
 
 function last30Days() {
   const end = new Date();
@@ -53,13 +58,14 @@ export function SiteWebTodaySummary({ onOpenOpportunities }: { onOpenOpportuniti
       if (!active) return;
       if (!searchResult.error) {
         const rows = searchResult.data?.rows ?? [];
-        const clicks = rows.reduce((sum, row) => sum + Number(row.clicks ?? 0), 0);
-        const impressions = rows.reduce((sum, row) => sum + Number(row.impressions ?? 0), 0);
-        const weighted = rows.reduce(
-          (sum, row) => sum + Number(row.position ?? 0) * Number(row.impressions ?? 0),
-          0,
-        );
-        setSearch({ clicks, impressions, position: impressions ? weighted / impressions : 0 });
+        setSearch({
+          clicks: sumMetric(rows, (row) => row.clicks),
+          impressions: sumMetric(rows, (row) => row.impressions),
+          position: weightedPosition(rows, (row) => ({
+            position: row.position,
+            impressions: row.impressions,
+          })),
+        });
       }
 
       const opportunitiesResult = await querySearchConsole({
@@ -71,13 +77,8 @@ export function SiteWebTodaySummary({ onOpenOpportunities }: { onOpenOpportuniti
       if (!active) return;
       if (!opportunitiesResult.error) {
         const best = (opportunitiesResult.data?.rows ?? [])
-          .filter(
-            (row) =>
-              Number(row.impressions ?? 0) >= 30 &&
-              Number(row.position ?? 99) <= 20 &&
-              Number(row.ctr ?? 0) < 0.08,
-          )
-          .sort((a, b) => Number(b.impressions ?? 0) - Number(a.impressions ?? 0))[0];
+          .filter(isSearchOpportunity)
+          .sort((a, b) => (metricValue(b.impressions) ?? 0) - (metricValue(a.impressions) ?? 0))[0];
         setTopOpportunity(best?.keys?.[0] ?? null);
       }
 
@@ -104,10 +105,7 @@ export function SiteWebTodaySummary({ onOpenOpportunities }: { onOpenOpportuniti
             const report = reportResult.data as {
               rows?: Array<{ metricValues?: Array<{ value?: string }> }>;
             } | null;
-            const sessions = (report?.rows ?? []).reduce(
-              (sum, row) => sum + Number(row.metricValues?.[0]?.value ?? 0),
-              0,
-            );
+            const sessions = sumMetric(report?.rows ?? [], (row) => row.metricValues?.[0]?.value);
             setGa4({ sessions });
           }
         }
@@ -123,7 +121,8 @@ export function SiteWebTodaySummary({ onOpenOpportunities }: { onOpenOpportuniti
   }, []);
 
   const positionLabel = useMemo(
-    () => (search?.position ? search.position.toFixed(1).replace(".", ",") : "—"),
+    () =>
+      fmtOrDash(search?.position ?? null, (n) => n.toFixed(1).replace(".", ",")),
     [search],
   );
 
@@ -136,17 +135,17 @@ export function SiteWebTodaySummary({ onOpenOpportunities }: { onOpenOpportuniti
         <div className="mt-3 grid gap-5 sm:grid-cols-4">
           <Metric
             label="Sessions (trafic)"
-            value={loading ? "…" : formatNumber(ga4?.sessions ?? 0)}
+            value={loading ? "…" : fmtOrDash(ga4?.sessions ?? null, formatNumber)}
             description="Nombre de visites sur le site sur la période (Google Analytics 4). Une même personne peut générer plusieurs sessions si elle revient à des moments différents."
           />
           <Metric
             label="Clics Google"
-            value={loading ? "…" : formatNumber(search?.clicks ?? 0)}
+            value={loading ? "…" : fmtOrDash(search?.clicks ?? null, formatNumber)}
             description="Nombre de fois où quelqu'un a cliqué sur une page du site depuis les résultats de recherche Google (Search Console)."
           />
           <Metric
             label="Impressions Google"
-            value={loading ? "…" : formatNumber(search?.impressions ?? 0)}
+            value={loading ? "…" : fmtOrDash(search?.impressions ?? null, formatNumber)}
             description="Nombre de fois où une page du site est apparue dans les résultats de recherche Google, cliquée ou non."
           />
           <Metric

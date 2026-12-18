@@ -1,6 +1,7 @@
 import { describe, expect, it } from "bun:test";
 import {
   compactRow,
+  isSearchOpportunity,
   metricValue,
   ratio,
   sumDefined,
@@ -79,5 +80,18 @@ describe("compactRow", () => {
       clicks: 0,
       ctr: 4,
     });
+  });
+});
+
+describe("isSearchOpportunity", () => {
+  it("applique la règle 30 impressions, position ≤ 20, CTR < 8 %", () => {
+    expect(isSearchOpportunity({ impressions: 30, position: 20, ctr: 0.0799 })).toBe(true);
+    expect(isSearchOpportunity({ impressions: 29, position: 5, ctr: 0.01 })).toBe(false);
+    expect(isSearchOpportunity({ impressions: 100, position: 21, ctr: 0.01 })).toBe(false);
+    expect(isSearchOpportunity({ impressions: 100, position: 5, ctr: 0.08 })).toBe(false);
+  });
+  it("exclut une requête dont une mesure est absente", () => {
+    expect(isSearchOpportunity({ impressions: 100, position: undefined, ctr: 0.01 })).toBe(false);
+    expect(isSearchOpportunity({ impressions: 100, position: 5, ctr: null })).toBe(false);
   });
 });

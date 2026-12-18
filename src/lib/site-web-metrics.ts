@@ -66,3 +66,25 @@ export function compactRow(
   }
   return out;
 }
+
+/**
+ * Règle unique d'opportunité SEO (feuille de route, onglet Actions) :
+ * au moins 30 impressions, position ≤ 20 et CTR < 8 %. Une mesure absente exclut la requête.
+ */
+export function isSearchOpportunity(row: {
+  impressions?: unknown;
+  position?: unknown;
+  ctr?: unknown;
+}): boolean {
+  const impressions = metricValue(row.impressions);
+  const position = metricValue(row.position);
+  const ctr = metricValue(row.ctr);
+  return (
+    impressions !== null &&
+    position !== null &&
+    ctr !== null &&
+    impressions >= 30 &&
+    position <= 20 &&
+    ctr < 0.08
+  );
+}

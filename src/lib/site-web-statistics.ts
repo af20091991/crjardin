@@ -36,11 +36,18 @@ export function parseTotals(report: GaReport): AudienceTotals | null {
 /** Pages les plus consultées (tri par pages vues décroissantes). */
 export function parseTopPages(report: GaReport, limit = 8) {
   return (report?.rows ?? [])
-    .map((row) => ({
-      path: row.dimensionValues?.[0]?.value || "(page non renseignée)",
-      pageViews: toNumber(row.metricValues?.[0]?.value) ?? 0,
-      users: toNumber(row.metricValues?.[1]?.value) ?? 0,
-    }))
+    .flatMap((row) => {
+      // Pages vues absentes : la ligne n'est pas listée (pas de zéro fictif). Utilisateurs absents : « — ».
+      const pageViews = toNumber(row.metricValues?.[0]?.value);
+      if (pageViews == null) return [];
+      return [
+        {
+          path: row.dimensionValues?.[0]?.value || "(page non renseignée)",
+          pageViews,
+          users: toNumber(row.metricValues?.[1]?.value),
+        },
+      ];
+    })
     .sort((a, b) => b.pageViews - a.pageViews)
     .slice(0, limit);
 }

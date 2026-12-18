@@ -8,7 +8,7 @@ import { friendlyConnectionError } from "@/components/pilot/SiteWebGoogleConnect
 import { SortableDataTable, type SortableColumn } from "@/components/pilot/SiteWebSortableTable";
 import { querySearchConsole } from "@/lib/site-web-api";
 import { SITE_WEB_SITE_URL as SITE_URL } from "@/lib/site-web-config";
-import { metricValue } from "@/lib/site-web-metrics";
+import { isSearchOpportunity, metricValue } from "@/lib/site-web-metrics";
 
 /** Affiche « — » pour une mesure indisponible, jamais un zéro fictif. */
 const fmtCount = (value: number | null) => (value === null ? "—" : formatNumber(value));
@@ -22,19 +22,7 @@ type Row = {
   position?: number;
 };
 
-function isOpportunity(row: Row) {
-  const impressions = metricValue(row.impressions);
-  const position = metricValue(row.position);
-  const ctr = metricValue(row.ctr);
-  return (
-    impressions !== null &&
-    position !== null &&
-    ctr !== null &&
-    impressions >= 30 &&
-    position <= 20 &&
-    ctr < 0.08
-  );
-}
+const isOpportunity = isSearchOpportunity;
 
 const pageColumns: Array<SortableColumn<Row>> = [
   {

@@ -28,11 +28,13 @@ import {
   type GaReport,
 } from "@/lib/site-web-statistics";
 
-type Point = { date: string; users: number; pageViews: number };
-type Page = { path: string; pageViews: number; users: number };
-const n = (v?: string) => {
+type Point = { date: string; users: number | null; pageViews: number | null };
+type Page = { path: string; pageViews: number; users: number | null };
+// Valeur absente ou non numérique = null (point absent du graphique), jamais 0.
+const n = (v?: string): number | null => {
+  if (v === undefined || v === "") return null;
   const value = Number(v);
-  return Number.isFinite(value) ? value : 0;
+  return Number.isFinite(value) ? value : null;
 };
 const number = (v: number) =>
   new Intl.NumberFormat("fr-FR", { maximumFractionDigits: 0 }).format(v);
@@ -317,7 +319,9 @@ export function SiteWebStatistics() {
                       {p.path}
                     </td>
                     <td className="py-3 pr-4 text-right tabular-nums">{number(p.pageViews)}</td>
-                    <td className="py-3 text-right tabular-nums">{number(p.users)}</td>
+                    <td className="py-3 text-right tabular-nums">
+                      {p.users === null ? "—" : number(p.users)}
+                    </td>
                   </tr>
                 ))}
               </tbody>

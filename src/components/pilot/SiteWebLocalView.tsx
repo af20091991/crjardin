@@ -19,6 +19,7 @@ import {
 import { SITE_WEB_SITE_HOST, SITE_WEB_SITE_URL as SITE_URL } from "@/lib/site-web-config";
 import {
   compactRow,
+  isSearchOpportunity,
   metricValue,
   ratio,
   sumDefined,
@@ -76,19 +77,7 @@ const LOCAL_TERMS = [
 ];
 
 /** Une requête bien positionnée mais peu cliquée est un potentiel à saisir (même règle que l'onglet Actions). */
-function isOpportunity(row: SearchRow) {
-  const impressions = metricValue(row.impressions);
-  const position = metricValue(row.position);
-  const ctr = metricValue(row.ctr);
-  return (
-    impressions !== null &&
-    position !== null &&
-    ctr !== null &&
-    impressions >= 30 &&
-    position <= 20 &&
-    ctr < 0.08
-  );
-}
+const isOpportunity = isSearchOpportunity;
 
 /** Suivi des mots-clés favoris : persisté localement, propre à cet appareil/navigateur. */
 function useFavoriteKeywords() {
