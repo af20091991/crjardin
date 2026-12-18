@@ -20,6 +20,10 @@ import {
 } from "@/components/pilot/SiteWebGoogleConnection";
 import { querySearchConsole } from "@/lib/site-web-api";
 import { SITE_WEB_SITE_URL as SITE_URL } from "@/lib/site-web-config";
+import { metricValue, ratio, sumMetric, weightedPosition } from "@/lib/site-web-metrics";
+
+const fmtOrDash = (value: number | null, format: (n: number) => string) =>
+  value === null ? "—" : format(value);
 
 type MetricKey = "clicks" | "impressions" | "position" | "ctr";
 
@@ -111,17 +115,16 @@ function VisibilityView() {
   }, []);
 
   const totals = useMemo(() => {
-    const clicks = rows.reduce((sum, row) => sum + Number(row.clicks ?? 0), 0);
-    const impressions = rows.reduce((sum, row) => sum + Number(row.impressions ?? 0), 0);
-    const weightedPosition = rows.reduce(
-      (sum, row) => sum + Number(row.position ?? 0) * Number(row.impressions ?? 0),
-      0,
-    );
+    const clicks = sumMetric(rows, (row) => row.clicks);
+    const impressions = sumMetric(rows, (row) => row.impressions);
     return {
       clicks,
       impressions,
-      ctr: impressions ? clicks / impressions : 0,
-      position: impressions ? weightedPosition / impressions : 0,
+      ctr: ratio(clicks, impressions),
+      position: weightedPosition(rows, (row) => ({
+        position: row.position,
+        impressions: row.impressions,
+      })),
     };
   }, [rows]);
 
@@ -129,10 +132,11 @@ function VisibilityView() {
     () =>
       rows.slice(-31).map((row) => ({
         date: row.keys?.[0] ?? "",
-        clicks: Number(row.clicks ?? 0),
-        impressions: Number(row.impressions ?? 0),
-        position: Number(row.position ?? 0),
-        ctr: Number(row.ctr ?? 0),
+        // Mesure absente = point absent du graphique, pas un zéro.
+        clicks: metricValue(row.clicks) ?? undefined,
+        impressions: metricValue(row.impressions) ?? undefined,
+        position: metricValue(row.position) ?? undefined,
+        ctr: metricValue(row.ctr) ?? undefined,
       })),
     [rows],
   );
@@ -155,12 +159,18 @@ function VisibilityView() {
       {error && <GoogleDataError code={error} />}
       <Card className="p-5">
         <div className="grid gap-5 sm:grid-cols-4">
-          <Metric label="Clics" value={loading ? "…" : error ? "—" : formatNumber(totals.clicks)} />
+          <Metric
+            label="Clics"
+            value={loading ? "…" : error ? "—" : fmtOrDash(totals.clicks, formatNumber)}
+          />
           <Metric
             label="Impressions"
-            value={loading ? "…" : error ? "—" : formatNumber(totals.impressions)}
+            value={loading ? "…" : error ? "—" : fmtOrDash(totals.impressions, formatNumber)}
           />
-          <Metric label="CTR" value={loading ? "…" : error ? "—" : formatPercent(totals.ctr)} />
+          <Metric
+            label="CTR"
+            value={loading ? "…" : error ? "—" : fmtOrDash(totals.ctr, formatPercent)}
+          />
           <Metric
             label="Position moyenne"
             value={
@@ -168,9 +178,7 @@ function VisibilityView() {
                 ? "…"
                 : error
                   ? "—"
-                  : totals.position
-                    ? totals.position.toFixed(1).replace(".", ",")
-                    : "—"
+                  : fmtOrDash(totals.position, (n) => n.toFixed(1).replace(".", ","))
             }
           />
         </div>

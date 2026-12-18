@@ -17,7 +17,14 @@ import {
   querySearchConsole,
 } from "@/lib/site-web-api";
 import { SITE_WEB_SITE_HOST, SITE_WEB_SITE_URL as SITE_URL } from "@/lib/site-web-config";
-import { metricValue, ratio, sumDefined, sumMetric, weightedPosition } from "@/lib/site-web-metrics";
+import {
+  compactRow,
+  metricValue,
+  ratio,
+  sumDefined,
+  sumMetric,
+  weightedPosition,
+} from "@/lib/site-web-metrics";
 
 /** « — » pour une mesure indisponible, jamais un zéro fictif. */
 const fmtOrDash = (value: number | null, format: (n: number) => string) =>
@@ -290,8 +297,7 @@ export function SiteWebLocalView() {
         ],
         rows: filteredLocalQueries.slice(0, TOP_QUERIES_LIMIT).map((row) => ({
           name: truncateLabel(row.keys?.[0] ?? "—"),
-          impressions: metricValue(row.impressions) ?? 0,
-          clicks: metricValue(row.clicks) ?? 0,
+          ...compactRow({ impressions: row.impressions, clicks: row.clicks }),
         })),
         note: `${filteredLocalQueries.length} requête(s) locale(s) correspondent au filtre, les ${Math.min(TOP_QUERIES_LIMIT, filteredLocalQueries.length)} premières sont affichées.`,
       },
@@ -334,11 +340,11 @@ export function SiteWebLocalView() {
       })),
       rows: dates.map((date) => {
         const entry = byDate.get(date) ?? {};
-        const row: Record<string, string | number> = { name: formatShortDate(date) };
+        const values: Record<string, unknown> = {};
         for (const keyword of favorites) {
-          row[`${metric}:${keyword}`] = entry[`${metric}:${keyword}`] ?? 0;
+          values[`${metric}:${keyword}`] = entry[`${metric}:${keyword}`];
         }
-        return row;
+        return { name: formatShortDate(date), ...compactRow(values) };
       }),
       note: "Données réelles Search Console, un point par jour et par mot-clé suivi.",
     });
@@ -400,9 +406,11 @@ export function SiteWebLocalView() {
         ],
         rows: businessSeries.map(([date, row]) => ({
           name: formatShortDate(date),
-          website: row.WEBSITE_CLICKS ?? 0,
-          calls: row.CALL_CLICKS ?? 0,
-          directions: row.BUSINESS_DIRECTION_REQUESTS ?? 0,
+          ...compactRow({
+            website: row.WEBSITE_CLICKS,
+            calls: row.CALL_CLICKS,
+            directions: row.BUSINESS_DIRECTION_REQUESTS,
+          }),
         })),
         note: "Données réelles Google Business Profile.",
       },
@@ -414,11 +422,14 @@ export function SiteWebLocalView() {
         series: [{ key: "impressions", label: "Impressions", color: PP_COLORS.primary }],
         rows: businessSeries.map(([date, row]) => ({
           name: formatShortDate(date),
-          impressions:
-            (row.BUSINESS_IMPRESSIONS_DESKTOP_MAPS ?? 0) +
-            (row.BUSINESS_IMPRESSIONS_DESKTOP_SEARCH ?? 0) +
-            (row.BUSINESS_IMPRESSIONS_MOBILE_MAPS ?? 0) +
-            (row.BUSINESS_IMPRESSIONS_MOBILE_SEARCH ?? 0),
+          ...compactRow({
+            impressions: sumDefined(
+              row.BUSINESS_IMPRESSIONS_DESKTOP_MAPS,
+              row.BUSINESS_IMPRESSIONS_DESKTOP_SEARCH,
+              row.BUSINESS_IMPRESSIONS_MOBILE_MAPS,
+              row.BUSINESS_IMPRESSIONS_MOBILE_SEARCH,
+            ),
+          }),
         })),
         note: "Données réelles Google Business Profile.",
       },

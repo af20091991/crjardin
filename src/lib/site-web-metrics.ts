@@ -51,3 +51,18 @@ export function sumDefined(...values: Array<unknown>): number | null {
   }
   return total;
 }
+
+/**
+ * Ligne de graphique : les mesures absentes sont omises (Recharts laisse alors un trou),
+ * jamais remplacées par 0.
+ */
+export function compactRow(
+  values: Record<string, unknown>,
+): Record<string, number> {
+  const out: Record<string, number> = {};
+  for (const [key, raw] of Object.entries(values)) {
+    const value = metricValue(raw);
+    if (value !== null) out[key] = value;
+  }
+  return out;
+}

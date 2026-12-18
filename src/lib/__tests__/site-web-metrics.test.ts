@@ -1,5 +1,12 @@
 import { describe, expect, it } from "bun:test";
-import { metricValue, ratio, sumDefined, sumMetric, weightedPosition } from "@/lib/site-web-metrics";
+import {
+  compactRow,
+  metricValue,
+  ratio,
+  sumDefined,
+  sumMetric,
+  weightedPosition,
+} from "@/lib/site-web-metrics";
 
 describe("metricValue", () => {
   it("garde les nombres finis, y compris zéro", () => {
@@ -63,5 +70,14 @@ describe("ratio", () => {
     expect(ratio(5, 0)).toBeNull();
     expect(ratio(null, 100)).toBeNull();
     expect(ratio(5, null)).toBeNull();
+  });
+});
+
+describe("compactRow", () => {
+  it("omet les mesures absentes au lieu de les remplacer par 0", () => {
+    expect(compactRow({ clicks: 0, impressions: undefined, position: null, ctr: "4" })).toEqual({
+      clicks: 0,
+      ctr: 4,
+    });
   });
 });
