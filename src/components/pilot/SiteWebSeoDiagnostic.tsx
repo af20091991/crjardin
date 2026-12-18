@@ -321,9 +321,9 @@ function SwotCard({
 }) {
   const toneClass =
     tone === "positive"
-      ? "border-[#4AAC33]/30"
+      ? "border-primary/30"
       : tone === "warning"
-        ? "border-[#EE8627]/30"
+        ? "border-pp-warning/30"
         : tone === "info"
           ? "border-primary/30"
           : "border-border";

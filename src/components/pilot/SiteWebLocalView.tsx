@@ -17,6 +17,11 @@ import {
   querySearchConsole,
 } from "@/lib/site-web-api";
 import { SITE_WEB_SITE_HOST, SITE_WEB_SITE_URL as SITE_URL } from "@/lib/site-web-config";
+import { metricValue, ratio, sumDefined, sumMetric, weightedPosition } from "@/lib/site-web-metrics";
+
+/** « — » pour une mesure indisponible, jamais un zéro fictif. */
+const fmtOrDash = (value: number | null, format: (n: number) => string) =>
+  value === null ? "—" : format(value);
 
 type SearchRow = {
   keys?: string[];
@@ -65,10 +70,16 @@ const LOCAL_TERMS = [
 
 /** Une requête bien positionnée mais peu cliquée est un potentiel à saisir (même règle que l'onglet Actions). */
 function isOpportunity(row: SearchRow) {
+  const impressions = metricValue(row.impressions);
+  const position = metricValue(row.position);
+  const ctr = metricValue(row.ctr);
   return (
-    Number(row.impressions ?? 0) >= 30 &&
-    Number(row.position ?? 99) <= 20 &&
-    Number(row.ctr ?? 0) < 0.08
+    impressions !== null &&
+    position !== null &&
+    ctr !== null &&
+    impressions >= 30 &&
+    position <= 20 &&
+    ctr < 0.08
   );
 }
 
@@ -237,31 +248,33 @@ export function SiteWebLocalView() {
   );
 
   const localTotals = useMemo(() => {
-    const clicks = localQueries.reduce((sum, row) => sum + Number(row.clicks ?? 0), 0);
-    const impressions = localQueries.reduce((sum, row) => sum + Number(row.impressions ?? 0), 0);
-    const weightedPosition = localQueries.reduce(
-      (sum, row) => sum + Number(row.position ?? 0) * Number(row.impressions ?? 0),
-      0,
-    );
+    const clicks = sumMetric(localQueries, (row) => row.clicks);
+    const impressions = sumMetric(localQueries, (row) => row.impressions);
     return {
       clicks,
       impressions,
-      ctr: impressions ? clicks / impressions : 0,
-      position: impressions ? weightedPosition / impressions : 0,
+      ctr: ratio(clicks, impressions),
+      position: weightedPosition(localQueries, (row) => ({
+        position: row.position,
+        impressions: row.impressions,
+      })),
     };
   }, [localQueries]);
 
   const localShareOfImpressions = useMemo(() => {
-    const totalImpressions = queryRows.reduce((sum, row) => sum + Number(row.impressions ?? 0), 0);
-    return totalImpressions > 0 ? localTotals.impressions / totalImpressions : null;
+    const totalImpressions = sumMetric(queryRows, (row) => row.impressions);
+    if (totalImpressions === null || totalImpressions <= 0 || localTotals.impressions === null) {
+      return null;
+    }
+    return localTotals.impressions / totalImpressions;
   }, [queryRows, localTotals.impressions]);
 
   const filteredLocalQueries = useMemo(() => {
     const needle = search.trim().toLowerCase();
     return localQueries
-      .filter((row) => Number(row.impressions ?? 0) >= minImpressions)
+      .filter((row) => (metricValue(row.impressions) ?? -1) >= minImpressions)
       .filter((row) => !needle || (row.keys?.[0] ?? "").toLowerCase().includes(needle))
-      .sort((a, b) => Number(b.impressions ?? 0) - Number(a.impressions ?? 0));
+      .sort((a, b) => (metricValue(b.impressions) ?? -1) - (metricValue(a.impressions) ?? -1));
   }, [localQueries, search, minImpressions]);
 
   const localQueriesDatasets = useMemo<FlexDataset[]>(
@@ -277,8 +290,8 @@ export function SiteWebLocalView() {
         ],
         rows: filteredLocalQueries.slice(0, TOP_QUERIES_LIMIT).map((row) => ({
           name: truncateLabel(row.keys?.[0] ?? "—"),
-          impressions: Number(row.impressions ?? 0),
-          clicks: Number(row.clicks ?? 0),
+          impressions: metricValue(row.impressions) ?? 0,
+          clicks: metricValue(row.clicks) ?? 0,
         })),
         note: `${filteredLocalQueries.length} requête(s) locale(s) correspondent au filtre, les ${Math.min(TOP_QUERIES_LIMIT, filteredLocalQueries.length)} premières sont affichées.`,
       },
@@ -293,9 +306,13 @@ export function SiteWebLocalView() {
       const query = row.keys?.[1] ?? "";
       if (!date || !query) continue;
       const entry = byDate.get(date) ?? {};
-      entry[`impressions:${query}`] = Number(row.impressions ?? 0);
-      entry[`clicks:${query}`] = Number(row.clicks ?? 0);
-      entry[`position:${query}`] = Number(row.position ?? 0);
+      // Une mesure absente reste absente du graphique (pas de zéro fictif).
+      const impressions = metricValue(row.impressions);
+      const clicks = metricValue(row.clicks);
+      const position = metricValue(row.position);
+      if (impressions !== null) entry[`impressions:${query}`] = impressions;
+      if (clicks !== null) entry[`clicks:${query}`] = clicks;
+      if (position !== null) entry[`position:${query}`] = position;
       byDate.set(date, entry);
     }
     const dates = Array.from(byDate.keys()).sort();
@@ -343,7 +360,8 @@ export function SiteWebLocalView() {
           if (!date?.year || !date.month || !date.day) continue;
           const key = `${date.year}-${String(date.month).padStart(2, "0")}-${String(date.day).padStart(2, "0")}`;
           const row = byDate.get(key) ?? {};
-          row[metric] = Number(point.value ?? 0);
+          const value = metricValue(point.value);
+          if (value !== null) row[metric] = value;
           byDate.set(key, row);
         }
       }
@@ -351,24 +369,22 @@ export function SiteWebLocalView() {
     return Array.from(byDate.entries()).sort(([a], [b]) => a.localeCompare(b));
   }, [performance]);
 
-  const businessTotals = useMemo(
-    () =>
-      businessSeries.reduce(
-        (acc, [, row]) => {
-          acc.website += row.WEBSITE_CLICKS ?? 0;
-          acc.calls += row.CALL_CLICKS ?? 0;
-          acc.directions += row.BUSINESS_DIRECTION_REQUESTS ?? 0;
-          acc.impressions +=
-            (row.BUSINESS_IMPRESSIONS_DESKTOP_MAPS ?? 0) +
-            (row.BUSINESS_IMPRESSIONS_DESKTOP_SEARCH ?? 0) +
-            (row.BUSINESS_IMPRESSIONS_MOBILE_MAPS ?? 0) +
-            (row.BUSINESS_IMPRESSIONS_MOBILE_SEARCH ?? 0);
-          return acc;
-        },
-        { website: 0, calls: 0, directions: 0, impressions: 0 },
+  const businessTotals = useMemo(() => {
+    const rows = businessSeries.map(([, row]) => row);
+    return {
+      website: sumMetric(rows, (row) => row.WEBSITE_CLICKS),
+      calls: sumMetric(rows, (row) => row.CALL_CLICKS),
+      directions: sumMetric(rows, (row) => row.BUSINESS_DIRECTION_REQUESTS),
+      impressions: sumMetric(rows, (row) =>
+        sumDefined(
+          row.BUSINESS_IMPRESSIONS_DESKTOP_MAPS,
+          row.BUSINESS_IMPRESSIONS_DESKTOP_SEARCH,
+          row.BUSINESS_IMPRESSIONS_MOBILE_MAPS,
+          row.BUSINESS_IMPRESSIONS_MOBILE_SEARCH,
+        ),
       ),
-    [businessSeries],
-  );
+    };
+  }, [businessSeries]);
 
   const businessDatasets = useMemo<FlexDataset[]>(
     () => [
@@ -431,17 +447,17 @@ export function SiteWebLocalView() {
       <div className="grid gap-4 sm:grid-cols-5">
         <MetricCard
           label="Clics locaux"
-          value={loading ? "…" : hasLocalSearchData ? formatNumber(localTotals.clicks) : "—"}
+          value={loading ? "…" : hasLocalSearchData ? fmtOrDash(localTotals.clicks, formatNumber) : "—"}
           description="Nombre de clics obtenus sur des requêtes Google contenant le nom d'une commune de la zone ciblée (Montpellier, Castelnau, Lattes…)."
         />
         <MetricCard
           label="Impressions locales"
-          value={loading ? "…" : hasLocalSearchData ? formatNumber(localTotals.impressions) : "—"}
+          value={loading ? "…" : hasLocalSearchData ? fmtOrDash(localTotals.impressions, formatNumber) : "—"}
           description="Nombre de fois où le site est apparu dans Google pour une requête contenant le nom d'une commune de la zone ciblée."
         />
         <MetricCard
           label="CTR local"
-          value={loading ? "…" : hasLocalSearchData ? formatPercent(localTotals.ctr) : "—"}
+          value={loading ? "…" : hasLocalSearchData ? fmtOrDash(localTotals.ctr, formatPercent) : "—"}
           description="Part des impressions locales ayant donné lieu à un clic (clics locaux ÷ impressions locales)."
         />
         <MetricCard
@@ -450,7 +466,7 @@ export function SiteWebLocalView() {
             loading
               ? "…"
               : hasLocalSearchData
-                ? localTotals.position.toFixed(1).replace(".", ",")
+                ? fmtOrDash(localTotals.position, (n) => n.toFixed(1).replace(".", ","))
                 : "—"
           }
           description="Position moyenne du site dans Google, calculée uniquement sur les requêtes contenant une commune de la zone ciblée."
@@ -546,8 +562,8 @@ export function SiteWebLocalView() {
                     >
                       <span className="min-w-0 flex-1 truncate">{keyword}</span>
                       <span className="shrink-0 text-xs tabular-nums text-muted-foreground">
-                        {formatNumber(Number(row.impressions ?? 0))} impr. ·{" "}
-                        {formatNumber(Number(row.clicks ?? 0))} clics · pos.{" "}
+                        {fmtOrDash(metricValue(row.impressions), formatNumber)} impr. ·{" "}
+                        {fmtOrDash(metricValue(row.clicks), formatNumber)} clics · pos.{" "}
                         {formatPosition(row.position)}
                       </span>
                       <Star
@@ -608,19 +624,19 @@ export function SiteWebLocalView() {
         <div className="mt-5 grid gap-5 sm:grid-cols-4">
           <Metric
             label="Clics site"
-            value={loading ? "…" : hasBusinessData ? formatNumber(businessTotals.website) : "—"}
+            value={loading ? "…" : hasBusinessData ? fmtOrDash(businessTotals.website, formatNumber) : "—"}
           />
           <Metric
             label="Appels"
-            value={loading ? "…" : hasBusinessData ? formatNumber(businessTotals.calls) : "—"}
+            value={loading ? "…" : hasBusinessData ? fmtOrDash(businessTotals.calls, formatNumber) : "—"}
           />
           <Metric
             label="Itinéraires"
-            value={loading ? "…" : hasBusinessData ? formatNumber(businessTotals.directions) : "—"}
+            value={loading ? "…" : hasBusinessData ? fmtOrDash(businessTotals.directions, formatNumber) : "—"}
           />
           <Metric
             label="Impressions"
-            value={loading ? "…" : hasBusinessData ? formatNumber(businessTotals.impressions) : "—"}
+            value={loading ? "…" : hasBusinessData ? fmtOrDash(businessTotals.impressions, formatNumber) : "—"}
           />
         </div>
         <div className="mt-5">

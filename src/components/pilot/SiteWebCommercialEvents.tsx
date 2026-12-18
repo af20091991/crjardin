@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import { metricValue } from "@/lib/site-web-metrics";
 import { formatCount as formatNumber } from "@/lib/format-utils";
 import { Activity, Info, RefreshCw } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
@@ -65,10 +66,13 @@ export function SiteWebCommercialEvents() {
 
     const report = result.data as { rows?: AnalyticsRow[] } | null;
     const rows = (report?.rows ?? [])
-      .map((row) => ({
-        name: row.dimensionValues?.[0]?.value ?? "Événement inconnu",
-        count: Number(row.metricValues?.[0]?.value ?? 0),
-      }))
+      .flatMap((row) => {
+        // Compteur absent = mesure indisponible : l'événement n'est pas listé avec un faux 0.
+        const count = metricValue(row.metricValues?.[0]?.value);
+        return count === null
+          ? []
+          : [{ name: row.dimensionValues?.[0]?.value ?? "Événement inconnu", count }];
+      })
       .sort((a, b) => b.count - a.count);
     setEvents(rows);
     setLoading(false);

@@ -8,6 +8,11 @@ import { friendlyConnectionError } from "@/components/pilot/SiteWebGoogleConnect
 import { SortableDataTable, type SortableColumn } from "@/components/pilot/SiteWebSortableTable";
 import { querySearchConsole } from "@/lib/site-web-api";
 import { SITE_WEB_SITE_URL as SITE_URL } from "@/lib/site-web-config";
+import { metricValue } from "@/lib/site-web-metrics";
+
+/** Affiche « — » pour une mesure indisponible, jamais un zéro fictif. */
+const fmtCount = (value: number | null) => (value === null ? "—" : formatNumber(value));
+const fmtPercent = (value: number | null) => (value === null ? "—" : formatPercent(value));
 
 type Row = {
   keys?: string[];
@@ -18,10 +23,16 @@ type Row = {
 };
 
 function isOpportunity(row: Row) {
+  const impressions = metricValue(row.impressions);
+  const position = metricValue(row.position);
+  const ctr = metricValue(row.ctr);
   return (
-    Number(row.impressions ?? 0) >= 30 &&
-    Number(row.position ?? 99) <= 20 &&
-    Number(row.ctr ?? 0) < 0.08
+    impressions !== null &&
+    position !== null &&
+    ctr !== null &&
+    impressions >= 30 &&
+    position <= 20 &&
+    ctr < 0.08
   );
 }
 
@@ -36,29 +47,35 @@ const pageColumns: Array<SortableColumn<Row>> = [
   {
     key: "position",
     label: "Position",
-    render: (row) => formatPosition(row.position),
-    sortValue: (row) => Number(row.position ?? 999),
-    tone: (row) => (Number(row.position ?? 99) <= 10 ? "positive" : null),
+    render: (row) => formatPosition(metricValue(row.position) ?? undefined),
+    sortValue: (row) => metricValue(row.position) ?? 999,
+    tone: (row) => {
+      const position = metricValue(row.position);
+      return position !== null && position <= 10 ? "positive" : null;
+    },
   },
   {
     key: "impressions",
     label: "Impressions",
-    render: (row) => formatNumber(Number(row.impressions ?? 0)),
-    sortValue: (row) => Number(row.impressions ?? 0),
+    render: (row) => fmtCount(metricValue(row.impressions)),
+    sortValue: (row) => metricValue(row.impressions) ?? -1,
   },
   {
     key: "clicks",
     label: "Clics",
-    render: (row) => formatNumber(Number(row.clicks ?? 0)),
-    sortValue: (row) => Number(row.clicks ?? 0),
+    render: (row) => fmtCount(metricValue(row.clicks)),
+    sortValue: (row) => metricValue(row.clicks) ?? -1,
   },
   {
     key: "ctr",
     label: "CTR",
-    render: (row) => formatPercent(Number(row.ctr ?? 0)),
-    sortValue: (row) => Number(row.ctr ?? 0),
-    tone: (row) =>
-      isOpportunity(row) ? "warning" : Number(row.ctr ?? 0) >= 0.15 ? "positive" : null,
+    render: (row) => fmtPercent(metricValue(row.ctr)),
+    sortValue: (row) => metricValue(row.ctr) ?? -1,
+    tone: (row) => {
+      if (isOpportunity(row)) return "warning";
+      const ctr = metricValue(row.ctr);
+      return ctr !== null && ctr >= 0.15 ? "positive" : null;
+    },
   },
 ];
 
@@ -116,7 +133,7 @@ export function SiteWebContentView() {
               getRowKey={(row, index) => `${row.keys?.[0] ?? "row"}-${index}`}
               searchField={(row) => cleanPage(row.keys?.[0] ?? "")}
               searchPlaceholder="Rechercher une page…"
-              minImpressionsField={(row) => Number(row.impressions ?? 0)}
+              minImpressionsField={(row) => metricValue(row.impressions) ?? -1}
               defaultSortKey="impressions"
               defaultSortDirection="desc"
               highlightRow={isOpportunity}
@@ -158,16 +175,11 @@ export function SiteWebActionsView() {
   const actions = useMemo(
     () =>
       rows
-        .filter(
-          (row) =>
-            Number(row.impressions ?? 0) >= 30 &&
-            Number(row.position ?? 99) <= 20 &&
-            Number(row.ctr ?? 0) < 0.08,
-        )
+        .filter(isOpportunity)
         .sort(
           (a, b) =>
-            Number(b.impressions ?? 0) * (0.08 - Number(b.ctr ?? 0)) -
-            Number(a.impressions ?? 0) * (0.08 - Number(a.ctr ?? 0)),
+            (metricValue(b.impressions) ?? 0) * (0.08 - (metricValue(b.ctr) ?? 0)) -
+            (metricValue(a.impressions) ?? 0) * (0.08 - (metricValue(a.ctr) ?? 0)),
         )
         .slice(0, 10),
     [rows],
@@ -193,10 +205,10 @@ export function SiteWebActionsView() {
           ) : (
             actions.map((row, index) => {
               const query = row.keys?.[0] ?? "Requête inconnue";
-              const position = Number(row.position ?? 0);
-              const ctr = Number(row.ctr ?? 0);
+              const position = metricValue(row.position);
+              const ctr = metricValue(row.ctr);
               const action =
-                position <= 10
+                position !== null && position <= 10
                   ? "Optimiser le titre et la description pour améliorer le CTR."
                   : "Renforcer et enrichir le contenu correspondant à cette requête.";
               return (
@@ -205,8 +217,8 @@ export function SiteWebActionsView() {
                     <div className="min-w-0 flex-1">
                       <p className="text-sm font-medium">{query}</p>
                       <p className="mt-1 text-sm text-muted-foreground">
-                        {formatNumber(Number(row.impressions ?? 0))} impressions ·{" "}
-                        {formatNumber(Number(row.clicks ?? 0))} clics
+                        {fmtCount(metricValue(row.impressions))} impressions ·{" "}
+                        {fmtCount(metricValue(row.clicks))} clics
                       </p>
                     </div>
                     <Badge variant="outline" className="font-normal">
@@ -215,10 +227,10 @@ export function SiteWebActionsView() {
                   </div>
                   <div className="mt-3 flex flex-wrap gap-2">
                     <Badge variant="outline" className="font-normal">
-                      Position {formatPosition(position)}
+                      Position {formatPosition(position ?? undefined)}
                     </Badge>
                     <Badge variant="outline" className="font-normal">
-                      CTR {formatPercent(ctr)}
+                      CTR {fmtPercent(ctr)}
                     </Badge>
                   </div>
                   <p className="mt-3 text-sm text-muted-foreground">{action}</p>
