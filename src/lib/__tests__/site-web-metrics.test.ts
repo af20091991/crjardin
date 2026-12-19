@@ -32,7 +32,7 @@ describe("sumMetric", () => {
   });
   it("renvoie null (et non 0) quand aucune ligne ne porte la mesure", () => {
     expect(sumMetric([{ c: undefined }], (r) => r.c)).toBeNull();
-    expect(sumMetric([], (r) => r.c)).toBeNull();
+    expect(sumMetric([] as Array<{ c?: number }>, (r) => r.c)).toBeNull();
   });
   it("additionne un zéro réel sans le confondre avec l'absence", () => {
     expect(sumMetric([{ c: 0 }], (r) => r.c)).toBe(0);
