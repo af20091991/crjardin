@@ -447,17 +447,27 @@ export function SiteWebLocalView() {
       <div className="grid gap-4 sm:grid-cols-5">
         <MetricCard
           label="Clics locaux"
-          value={loading ? "…" : hasLocalSearchData ? fmtOrDash(localTotals.clicks, formatNumber) : "—"}
+          value={
+            loading ? "…" : hasLocalSearchData ? fmtOrDash(localTotals.clicks, formatNumber) : "—"
+          }
           description="Nombre de clics obtenus sur des requêtes Google contenant le nom d'une commune de la zone ciblée (Montpellier, Castelnau, Lattes…)."
         />
         <MetricCard
           label="Impressions locales"
-          value={loading ? "…" : hasLocalSearchData ? fmtOrDash(localTotals.impressions, formatNumber) : "—"}
+          value={
+            loading
+              ? "…"
+              : hasLocalSearchData
+                ? fmtOrDash(localTotals.impressions, formatNumber)
+                : "—"
+          }
           description="Nombre de fois où le site est apparu dans Google pour une requête contenant le nom d'une commune de la zone ciblée."
         />
         <MetricCard
           label="CTR local"
-          value={loading ? "…" : hasLocalSearchData ? fmtOrDash(localTotals.ctr, formatPercent) : "—"}
+          value={
+            loading ? "…" : hasLocalSearchData ? fmtOrDash(localTotals.ctr, formatPercent) : "—"
+          }
           description="Part des impressions locales ayant donné lieu à un clic (clics locaux ÷ impressions locales)."
         />
         <MetricCard
@@ -624,19 +634,39 @@ export function SiteWebLocalView() {
         <div className="mt-5 grid gap-5 sm:grid-cols-4">
           <Metric
             label="Clics site"
-            value={loading ? "…" : hasBusinessData ? fmtOrDash(businessTotals.website, formatNumber) : "—"}
+            value={
+              loading
+                ? "…"
+                : hasBusinessData
+                  ? fmtOrDash(businessTotals.website, formatNumber)
+                  : "—"
+            }
           />
           <Metric
             label="Appels"
-            value={loading ? "…" : hasBusinessData ? fmtOrDash(businessTotals.calls, formatNumber) : "—"}
+            value={
+              loading ? "…" : hasBusinessData ? fmtOrDash(businessTotals.calls, formatNumber) : "—"
+            }
           />
           <Metric
             label="Itinéraires"
-            value={loading ? "…" : hasBusinessData ? fmtOrDash(businessTotals.directions, formatNumber) : "—"}
+            value={
+              loading
+                ? "…"
+                : hasBusinessData
+                  ? fmtOrDash(businessTotals.directions, formatNumber)
+                  : "—"
+            }
           />
           <Metric
             label="Impressions"
-            value={loading ? "…" : hasBusinessData ? fmtOrDash(businessTotals.impressions, formatNumber) : "—"}
+            value={
+              loading
+                ? "…"
+                : hasBusinessData
+                  ? fmtOrDash(businessTotals.impressions, formatNumber)
+                  : "—"
+            }
           />
         </div>
         <div className="mt-5">

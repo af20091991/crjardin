@@ -146,9 +146,7 @@ export function SiteWebSynthesis() {
           errors.push("Google Analytics 4");
         } else {
           const report = sessionsResult.data as { rows?: AnalyticsRow[] } | null;
-          setSessions(
-            sumMetric(report?.rows ?? [], (row) => row.metricValues?.[0]?.value),
-          );
+          setSessions(sumMetric(report?.rows ?? [], (row) => row.metricValues?.[0]?.value));
         }
 
         const eventsReport = eventsResult.data as { rows?: AnalyticsRow[] } | null;

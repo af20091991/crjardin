@@ -14,7 +14,12 @@ import {
   SITE_WEB_SITE_URL as SITE_URL,
 } from "@/lib/site-web-config";
 import { pickProperty } from "@/lib/site-web-statistics";
-import { isSearchOpportunity, metricValue, sumMetric, weightedPosition } from "@/lib/site-web-metrics";
+import {
+  isSearchOpportunity,
+  metricValue,
+  sumMetric,
+  weightedPosition,
+} from "@/lib/site-web-metrics";
 
 const fmtOrDash = (value: number | null, format: (n: number) => string) =>
   value === null ? "—" : format(value);
@@ -121,8 +126,7 @@ export function SiteWebTodaySummary({ onOpenOpportunities }: { onOpenOpportuniti
   }, []);
 
   const positionLabel = useMemo(
-    () =>
-      fmtOrDash(search?.position ?? null, (n) => n.toFixed(1).replace(".", ",")),
+    () => fmtOrDash(search?.position ?? null, (n) => n.toFixed(1).replace(".", ",")),
     [search],
   );
 
