@@ -23,6 +23,17 @@ export const THEME_LABELS: ChangeTheme[] = [
 // Historique des évolutions de l'application — du plus récent au plus ancien.
 export const CHANGELOG: ChangeEntry[] = [
   {
+    date: "2026-12-19",
+    version: "2.8.34",
+    theme: "Marque",
+    title: "Site web : indicateurs fiables et navigation en six onglets",
+    details: [
+      "Une donnée non disponible s'affiche « — » au lieu de 0 : synthèse, statistiques, SEO, SEO local et Google Business Profile.",
+      "Les graphiques n'ajoutent plus de valeurs à zéro : une donnée manquante laisse un vide dans la courbe.",
+      "Navigation en six onglets : « Pages » est dans SEO & mots-clés, « Radar » (admin) dans SEO local.",
+    ],
+  },
+  {
     date: "2026-12-17",
     version: "2.8.33",
     theme: "Clients",
