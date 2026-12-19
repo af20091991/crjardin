@@ -1,14 +1,5 @@
 import { useState } from "react";
-import {
-  Activity,
-  BarChart3,
-  FileSearch,
-  Globe2,
-  MapPin,
-  Search,
-  Target,
-  Users,
-} from "lucide-react";
+import { Activity, BarChart3, Globe2, MapPin, Search, Users } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { SiteWebCompetitorWatch } from "@/components/pilot/SiteWebCompetitorWatch";
 import { SiteWebGoogleConnection } from "@/components/pilot/SiteWebGoogleConnection";
@@ -23,15 +14,15 @@ import { SiteWebTechnicalGeo } from "@/components/pilot/SiteWebTechnicalGeo";
 import { SiteWebViewContent } from "@/components/pilot/SiteWebViews";
 import { SiteWebWordPress } from "@/components/pilot/SiteWebWordPress";
 
+// Six onglets, conformes à docs/site-web-module-roadmap.md.
+// « Pages » est rattaché à SEO & mots-clés, « Radar » (admin) à SEO local.
 const moduleViews = [
   { id: "synthesis", label: "Synthèse", icon: Globe2 },
   { id: "seo", label: "SEO & mots-clés", icon: Search },
-  { id: "audience", label: "Statistiques", icon: BarChart3 },
-  { id: "pages", label: "Pages", icon: FileSearch },
+  { id: "audience", label: "Audience & résultats", icon: BarChart3 },
   { id: "local", label: "SEO local", icon: MapPin },
   { id: "competitors", label: "Concurrence & marché", icon: Users },
   { id: "technical", label: "Technique & GEO", icon: Activity },
-  { id: "radar", label: "Radar", icon: Target },
 ] as const;
 
 type ModuleView = (typeof moduleViews)[number]["id"];
@@ -39,7 +30,7 @@ type ModuleView = (typeof moduleViews)[number]["id"];
 export function SiteWebDashboard() {
   const [activeView, setActiveView] = useState<ModuleView>("synthesis");
   const { isAdmin } = useIsAdmin();
-  const views = moduleViews.filter((view) => view.id !== "radar" || isAdmin);
+  const views = moduleViews;
 
   return (
     <div className="space-y-5">
@@ -86,8 +77,6 @@ export function SiteWebDashboard() {
 
       {activeView === "synthesis" && <SiteWebSynthesis />}
 
-      {activeView === "radar" && isAdmin && <SiteWebVisibilityRadar />}
-
       {activeView === "seo" && (
         <div className="space-y-5">
           <Card className="p-4">
@@ -98,12 +87,11 @@ export function SiteWebDashboard() {
           </Card>
           <SiteWebSeoDiagnostic />
           <SiteWebViewContent showConnection={false} />
+          <SiteWebPages />
         </div>
       )}
 
       {activeView === "audience" && <SiteWebStatistics />}
-
-      {activeView === "pages" && <SiteWebPages />}
 
       {activeView === "local" && (
         <div className="space-y-5">
@@ -115,6 +103,7 @@ export function SiteWebDashboard() {
             </p>
           </Card>
           <SiteWebLocalView />
+          {isAdmin && <SiteWebVisibilityRadar />}
         </div>
       )}
 
