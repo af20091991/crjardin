@@ -21,6 +21,7 @@ import {
   type SiteWebTechnicalAudit,
 } from "@/lib/site-web-technical.functions";
 import { listAnalyticsProperties, runAnalyticsReport } from "@/lib/site-web-api";
+import { metricValue } from "@/lib/site-web-metrics";
 
 type GeoObservation = {
   id: string;
@@ -105,10 +106,13 @@ export function SiteWebTechnicalGeo() {
     }
     const report = result.data as { rows?: AnalyticsRow[] } | null;
     const matches = (report?.rows ?? [])
-      .map((row) => ({
-        source: row.dimensionValues?.[0]?.value ?? "Source inconnue",
-        sessions: Number(row.metricValues?.[0]?.value ?? 0),
-      }))
+      .flatMap((row) => {
+        // Sessions absentes = mesure indisponible : la source n'est pas comptée avec un faux 0.
+        const sessions = metricValue(row.metricValues?.[0]?.value);
+        return sessions === null
+          ? []
+          : [{ source: row.dimensionValues?.[0]?.value ?? "Source inconnue", sessions }];
+      })
       .filter((row) => AI_SOURCE_PATTERN.test(row.source))
       .sort((a, b) => b.sessions - a.sessions);
     setAiSources(matches);

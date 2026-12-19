@@ -34,6 +34,7 @@ import {
 import { SITE_WEB_SITE_URL as SITE_URL } from "@/lib/site-web-config";
 import { readSavedGa4Property, SITE_WEB_DEFAULT_GA4_PROPERTY_ID } from "@/lib/site-web-config";
 import { pickProperty } from "@/lib/site-web-statistics";
+import { metricValue } from "@/lib/site-web-metrics";
 
 type AnalyticsRow = {
   dimensionValues?: Array<{ value?: string }>;
@@ -41,7 +42,7 @@ type AnalyticsRow = {
 };
 
 type AnalyticsReport = { rows?: AnalyticsRow[] };
-type Channel = { name: string; sessions: number };
+type Channel = { name: string; sessions: number | null };
 
 export function SiteWebSeoDiagnostic() {
   const [rows, setRows] = useState<SeoQueryRow[]>([]);
@@ -106,7 +107,8 @@ export function SiteWebSeoDiagnostic() {
           setChannels(
             (report.rows ?? []).map((row) => ({
               name: row.dimensionValues?.[0]?.value ?? "Inconnu",
-              sessions: Number(row.metricValues?.[0]?.value ?? 0),
+              // Valeur absente = indisponible (null), jamais 0.
+              sessions: metricValue(row.metricValues?.[0]?.value),
             })),
           );
         }
@@ -130,8 +132,9 @@ export function SiteWebSeoDiagnostic() {
   const weaknesses = useMemo(() => seoWeaknesses(queries), [queries]);
   const trafficQueries = useMemo(() => topSeoTraffic(queries), [queries]);
   const trafficPages = useMemo(() => topSeoPages(pages), [pages]);
-  const organicSessions =
-    channels.find((item) => item.name.toLowerCase() === "organic search")?.sessions ?? 0;
+  // Canal absent du relevé GA4 = aucune session observée (0) ; métrique absente = indisponible.
+  const organicChannel = channels.find((item) => item.name.toLowerCase() === "organic search");
+  const organicSessions = organicChannel ? organicChannel.sessions : 0;
 
   return (
     <div className="space-y-5">
@@ -186,7 +189,11 @@ export function SiteWebSeoDiagnostic() {
         <Metric
           icon={Users}
           label="Sessions SEO"
-          value={loading ? "…" : analyticsUnavailable ? "—" : formatNumber(organicSessions)}
+          value={
+            loading || analyticsUnavailable || organicSessions === null
+              ? "—"
+              : formatNumber(organicSessions)
+          }
           detail="sessions Analytics 4 attribuées à la recherche organique"
         />
       </div>
@@ -321,9 +328,9 @@ function SwotCard({
 }) {
   const toneClass =
     tone === "positive"
-      ? "border-[#4AAC33]/30"
+      ? "border-primary/30"
       : tone === "warning"
-        ? "border-[#EE8627]/30"
+        ? "border-pp-warning/30"
         : tone === "info"
           ? "border-primary/30"
           : "border-border";

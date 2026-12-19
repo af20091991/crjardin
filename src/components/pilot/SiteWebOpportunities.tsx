@@ -8,6 +8,9 @@ import { EmptyState } from "@/components/pilot/EmptyState";
 import { Lightbulb } from "lucide-react";
 import { querySearchConsole } from "@/lib/site-web-api";
 import { SITE_WEB_SITE_URL as SITE_URL } from "@/lib/site-web-config";
+import { isSearchOpportunity, metricValue } from "@/lib/site-web-metrics";
+
+const fmtCount = (value: number | null) => (value === null ? "—" : formatNumber(value));
 
 type QueryRow = {
   keys?: string[];
@@ -55,16 +58,11 @@ export function SiteWebOpportunities() {
   const opportunities = useMemo(
     () =>
       rows
-        .filter(
-          (row) =>
-            Number(row.impressions ?? 0) >= 30 &&
-            Number(row.position ?? 99) <= 20 &&
-            Number(row.ctr ?? 0) < 0.08,
-        )
+        .filter(isSearchOpportunity)
         .sort(
           (a, b) =>
-            Number(b.impressions ?? 0) * (0.08 - Number(b.ctr ?? 0)) -
-            Number(a.impressions ?? 0) * (0.08 - Number(a.ctr ?? 0)),
+            (metricValue(b.impressions) ?? 0) * (0.08 - (metricValue(b.ctr) ?? 0)) -
+            (metricValue(a.impressions) ?? 0) * (0.08 - (metricValue(a.ctr) ?? 0)),
         )
         .slice(0, 8),
     [rows],
@@ -111,22 +109,24 @@ export function SiteWebOpportunities() {
           ) : (
             opportunities.map((row, index) => {
               const query = row.keys?.[0] ?? "Requête inconnue";
-              const position = Number(row.position ?? 0);
-              const ctr = Number(row.ctr ?? 0);
+              const position = metricValue(row.position);
+              const ctr = metricValue(row.ctr);
               return (
                 <div key={`${query}-${index}`} className="rounded-lg border border-border/60 p-4">
                   <div className="flex flex-wrap items-start justify-between gap-3">
                     <div className="min-w-0 flex-1">
                       <p className="text-sm font-medium">{query}</p>
                       <p className="mt-1 text-sm text-muted-foreground">
-                        {formatNumber(Number(row.impressions ?? 0))} impressions ·{" "}
-                        {formatNumber(Number(row.clicks ?? 0))} clics
+                        {fmtCount(metricValue(row.impressions))} impressions ·{" "}
+                        {fmtCount(metricValue(row.clicks))} clics
                       </p>
                     </div>
-                    <Pill>Position {position.toFixed(1).replace(".", ",")}</Pill>
+                    <Pill>
+                      Position {position === null ? "—" : position.toFixed(1).replace(".", ",")}
+                    </Pill>
                   </div>
                   <div className="mt-3 flex flex-wrap gap-2">
-                    <Pill>CTR {formatPercent(ctr)}</Pill>
+                    <Pill>CTR {ctr === null ? "—" : formatPercent(ctr)}</Pill>
                     <Pill>Potentiel de clics élevé</Pill>
                   </div>
                 </div>
