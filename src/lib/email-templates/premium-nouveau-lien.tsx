@@ -56,12 +56,12 @@ const Email = ({ civility, firstName, lastName, premiumUrl, unsubscribeUrl }: Pr
               télécharger l'application
             </Link>
             .
-            <br />
-            • Sinon, enregistrez simplement le lien ci-dessus dans vos favoris.
+            <br />• Sinon, enregistrez simplement le lien ci-dessus dans vos favoris.
           </Text>
           <Text style={paragraph}>
-            Si vous avez déjà enregistré l'ancien lien, il sera <strong>obsolète à partir du
-            22 décembre 2026</strong>. Pensez à le remplacer par le nouveau.
+            Si vous avez déjà enregistré l'ancien lien, il sera{" "}
+            <strong>obsolète à partir du 22 décembre 2026</strong>. Pensez à le remplacer par le
+            nouveau.
           </Text>
           <Text style={paragraph}>Merci pour votre confiance. Bien cordialement,</Text>
           <Text style={signature}>
