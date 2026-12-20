@@ -146,6 +146,7 @@ import {
 import { toast } from "sonner";
 import { Route } from "@/routes/_authenticated/interventions.$interventionId";
 import { useRole } from "@/hooks/use-role";
+import { PUBLIC_APP_ORIGIN } from "@/lib/public-origin";
 
 function getGeolocation(): Promise<{ lat: number; lng: number } | null> {
   return new Promise((resolve) => {
@@ -474,7 +475,7 @@ function InterventionDetail() {
       }
 
       const settings = await getEmailSettings();
-      const shareUrl = reportShareUrl(window.location.origin, client.share_token!, interventionId);
+      const shareUrl = reportShareUrl(PUBLIC_APP_ORIGIN, client.share_token!, interventionId);
       const reportDate = new Date(iv.intervention_date).toLocaleDateString("fr-FR", {
         day: "numeric",
         month: "long",
