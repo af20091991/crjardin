@@ -167,6 +167,9 @@ const googleFetch = async (
   headers.set("authorization", `Bearer ${accessToken}`);
   if (!headers.has("content-type") && init?.body) headers.set("content-type", "application/json");
   const response = await fetch(input, { ...init, headers });
+  if (response.status === 401) {
+    await markConnectionsStatus(userId, "error", "google_access_revoked");
+  }
   // Date et résultat de la dernière lecture Google (jamais de jeton ni de contenu).
   await supabaseAdmin
     .from("site_web_connections")
@@ -178,6 +181,10 @@ const googleFetch = async (
     .eq("provider", provider);
   return response;
 };
+
+// Un 401 de Google signifie que l'accès a été révoqué ou expiré : il faut reconnecter Google.
+const googleFailure = (response: Response, fallback: string) =>
+  response.status === 401 ? "google_reconnect_required" : fallback;
 
 const googleError = async (response: Response) => {
   const body = await safeJson(response.clone());
@@ -326,7 +333,10 @@ Deno.serve(async (req) => {
       );
       if (!response.ok)
         return json(
-          { error: "search_console_sites_failed", ...(await googleError(response)) },
+          {
+            error: googleFailure(response, "search_console_sites_failed"),
+            ...(await googleError(response)),
+          },
           502,
         );
       const payload = await safeJson(response);
@@ -354,7 +364,10 @@ Deno.serve(async (req) => {
       );
       if (!response.ok)
         return json(
-          { error: "search_console_analytics_failed", ...(await googleError(response)) },
+          {
+            error: googleFailure(response, "search_console_analytics_failed"),
+            ...(await googleError(response)),
+          },
           502,
         );
       const payload = await safeJson(response);
@@ -371,7 +384,10 @@ Deno.serve(async (req) => {
       );
       if (!response.ok)
         return json(
-          { error: "analytics_properties_failed", ...(await googleError(response)) },
+          {
+            error: googleFailure(response, "analytics_properties_failed"),
+            ...(await googleError(response)),
+          },
           502,
         );
       const payload = await safeJson(response);
@@ -418,7 +434,13 @@ Deno.serve(async (req) => {
         },
       );
       if (!response.ok)
-        return json({ error: "analytics_report_failed", ...(await googleError(response)) }, 502);
+        return json(
+          {
+            error: googleFailure(response, "analytics_report_failed"),
+            ...(await googleError(response)),
+          },
+          502,
+        );
       const payload = await safeJson(response);
       return payload === null
         ? json({ error: "analytics_report_invalid_response" }, 502)
@@ -433,7 +455,10 @@ Deno.serve(async (req) => {
       );
       if (!response.ok)
         return json(
-          { error: "business_profile_accounts_failed", ...(await googleError(response)) },
+          {
+            error: googleFailure(response, "business_profile_accounts_failed"),
+            ...(await googleError(response)),
+          },
           502,
         );
       const payload = await safeJson(response);
@@ -452,7 +477,10 @@ Deno.serve(async (req) => {
       );
       if (!response.ok)
         return json(
-          { error: "business_profile_locations_failed", ...(await googleError(response)) },
+          {
+            error: googleFailure(response, "business_profile_locations_failed"),
+            ...(await googleError(response)),
+          },
           502,
         );
       const payload = await safeJson(response);
@@ -491,7 +519,10 @@ Deno.serve(async (req) => {
       );
       if (!response.ok)
         return json(
-          { error: "business_profile_performance_failed", ...(await googleError(response)) },
+          {
+            error: googleFailure(response, "business_profile_performance_failed"),
+            ...(await googleError(response)),
+          },
           502,
         );
       const payload = await safeJson(response);
