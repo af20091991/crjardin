@@ -8,6 +8,7 @@ import { template as clientAccessLinkTemplate } from "@/lib/email-templates/clie
 import { template as premiumReplyTemplate } from "@/lib/email-templates/premium-reply";
 import { template as premiumMessageTemplate } from "@/lib/email-templates/premium-message";
 import { template as premiumDocumentTemplate } from "@/lib/email-templates/premium-document";
+import { template as premiumNouveauLienTemplate } from "@/lib/email-templates/premium-nouveau-lien";
 
 // prettier-ignore
 const TEMPLATE_NAME = "premium-welcome";
@@ -232,4 +233,77 @@ export const sendClientAccessLink = createServerFn({ method: "POST" })
       skipAlreadySent: false,
     });
     return { results };
+  });
+
+/**
+ * Envoie le mail « nouveau lien d'accès » à chaque Compte Premium actif listé.
+ * Les comptes désactivés sont exclus côté serveur (enabled = false).
+ * Déclenché uniquement par un clic de l'administrateur, après confirmation.
+ */
+// prettier-ignore
+export const sendNouveauLienPremiumToAll = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: { clientIds: string[] }) => {
+    if (!Array.isArray(input?.clientIds) || input.clientIds.length === 0) {
+      throw new Error("Aucun client sélectionné.");
+    }
+    if (input.clientIds.length > 300) throw new Error("Trop de clients en une seule fois.");
+    return input;
+  })
+  .handler(async ({ context, data }) => {
+    const { data: isAdmin, error: roleError } = await context.supabase.rpc("has_role", {
+      _user_id: context.userId,
+      _role: "admin",
+    });
+    if (roleError) throw roleError;
+    assertAdmin(isAdmin);
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { sendPremiumMailToAll } = await import("@/lib/premium-mailer.server");
+
+    const summary: Array<{
+      clientId: string;
+      name: string;
+      results: Array<{ recipient: string; status: string; error?: string }>;
+      error?: string;
+    }> = [];
+    for (const clientId of data.clientIds) {
+      try {
+        const { data: client, error: clientError } = await supabaseAdmin
+          .from("clients")
+          .select("id, name, civility, email, emails, share_token, default_contact_id")
+          .eq("id", clientId)
+          .is("merged_into_client_id", null)
+          .single();
+        if (clientError) throw clientError;
+
+        const { data: premium, error: premiumError } = await supabaseAdmin
+          .from("client_premium")
+          .select("enabled")
+          .eq("client_id", client.id)
+          .maybeSingle();
+        if (premiumError) throw premiumError;
+        if (!premium?.enabled) {
+          summary.push({ clientId, name: client.name, results: [], error: "Compte Premium désactivé" });
+          continue;
+        }
+
+        const results = await sendPremiumMailToAll({
+          supabaseAdmin,
+          client,
+          templateName: "premium-nouveau-lien",
+          subject: premiumNouveauLienTemplate.subject(),
+          component: premiumNouveauLienTemplate.component,
+          skipAlreadySent: true,
+        });
+        summary.push({ clientId, name: client.name, results });
+      } catch (err) {
+        summary.push({
+          clientId,
+          name: "",
+          results: [],
+          error: err instanceof Error ? err.message : "Envoi impossible",
+        });
+      }
+    }
+    return { summary };
   });

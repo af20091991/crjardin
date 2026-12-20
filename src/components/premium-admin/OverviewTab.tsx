@@ -19,7 +19,10 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { clientEmails } from "@/lib/clients";
-import { sendPremiumWelcomeEmail } from "@/lib/premium-email.functions";
+import {
+  sendNouveauLienPremiumToAll,
+  sendPremiumWelcomeEmail,
+} from "@/lib/premium-email.functions";
 import type { PremiumRow } from "@/components/premium-admin/data";
 import {
   AdminStat,
@@ -27,6 +30,13 @@ import {
   fmtDate,
   fmtDateTime,
 } from "@/components/premium-admin/shared";
+
+interface NouveauLienSummary {
+  clientId: string;
+  name: string;
+  results: Array<{ recipient: string; status: string; error?: string }>;
+  error?: string;
+}
 
 export function OverviewTab({
   rows,
@@ -57,6 +67,25 @@ export function OverviewTab({
       toast.error(
         error instanceof Error ? error.message : "Impossible d'envoyer l'e-mail Premium.",
       ),
+  });
+
+  const sendNouveauLien = useServerFn(sendNouveauLienPremiumToAll);
+  const nouveauLienMutation = useMutation({
+    mutationFn: (clientIds: string[]) => sendNouveauLien({ data: { clientIds } }),
+    onSuccess: (data) => {
+      const summary = (data as { summary: NouveauLienSummary[] }).summary;
+      const sentCount = summary.reduce(
+        (total: number, item) => total + item.results.filter((r) => r.status === "sent").length,
+        0,
+      );
+      const errors = summary.filter((item) => item.error);
+      toast.success(`Nouveau lien envoyé à ${sentCount} adresse(s).`);
+      if (errors.length > 0) {
+        toast.error(`Non envoyé : ${errors.map((item) => item.name || item.clientId).join(", ")}`);
+      }
+    },
+    onError: (error) =>
+      toast.error(error instanceof Error ? error.message : "Envoi groupé impossible."),
   });
 
   const filtered = useMemo(() => {
@@ -97,6 +126,27 @@ export function OverviewTab({
           highlight={withAlerts > 0}
         />
       </section>
+
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <p className="text-sm text-muted-foreground">
+          Envoi groupé du nouveau lien d'accès aux {rows.length} Compte(s) Premium actif(s).
+        </p>
+        <Button
+          size="sm"
+          disabled={nouveauLienMutation.isPending || rows.length === 0}
+          onClick={() => {
+            if (
+              window.confirm(
+                `Envoyer le nouveau lien d'accès à ${rows.length} Compte(s) Premium actif(s) ?\n\nUn e-mail partira à chaque adresse de chaque fiche. Les adresses déjà prévenues ne seront pas renvoyées.`,
+              )
+            ) {
+              nouveauLienMutation.mutate(rows.map((row) => row.client.id));
+            }
+          }}
+        >
+          {nouveauLienMutation.isPending ? "Envoi en cours…" : "Envoyer le nouveau lien à tous"}
+        </Button>
+      </div>
 
       <div className="flex items-center gap-3 rounded-xl border bg-background px-3 py-2 shadow-sm">
         <Search className="h-4 w-4 shrink-0 text-muted-foreground" />
