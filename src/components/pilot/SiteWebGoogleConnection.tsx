@@ -32,8 +32,6 @@ export function friendlyConnectionError(code: string | null): string | null {
     unauthorized: "Votre session Pilot Pro a expiré. Rechargez la page et reconnectez-vous.",
     google_reconnect_required:
       'Google a révoqué l\'accès à ce compte ou il a expiré. Cliquez sur "Reconnecter Google" pour rétablir les statistiques.',
-    google_token_unavailable:
-      'Google a révoqué l\'accès à ce compte ou il a expiré. Cliquez sur "Reconnecter Google" pour rétablir les statistiques.',
     invalid_or_expired_state:
       "La demande de connexion Google a expiré avant d'être finalisée. Réessayez.",
     token_exchange_failed:
