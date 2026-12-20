@@ -28,6 +28,7 @@ import { template as sstWorksiteSheetTemplate } from "./sst-worksite-sheet";
 import { template as premiumWelcomeTemplate } from "./premium-welcome";
 import { template as premiumReplyTemplate } from "./premium-reply";
 import { template as premiumMessageTemplate } from "./premium-message";
+import { template as premiumNouveauLienTemplate } from "./premium-nouveau-lien";
 import { template as premiumDocumentTemplate } from "./premium-document";
 import { template as sstCalendarChangeTemplate } from "./sst-calendar-change";
 import { template as sstMissionAssignedTemplate } from "./sst-mission-assigned";
@@ -45,6 +46,7 @@ export const TEMPLATES: Record<string, TemplateEntry> = {
   "premium-welcome": premiumWelcomeTemplate,
   "premium-reply": premiumReplyTemplate,
   "premium-message": premiumMessageTemplate,
+  "premium-nouveau-lien": premiumNouveauLienTemplate,
   "premium-document": premiumDocumentTemplate,
   "sst-calendar-change": sstCalendarChangeTemplate,
   "sst-mission-assigned": sstMissionAssignedTemplate,
