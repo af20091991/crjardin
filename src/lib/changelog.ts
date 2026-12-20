@@ -23,6 +23,16 @@ export const THEME_LABELS: ChangeTheme[] = [
 // Historique des évolutions de l'application — du plus récent au plus ancien.
 export const CHANGELOG: ChangeEntry[] = [
   {
+    date: "2026-12-20",
+    version: "2.8.35",
+    theme: "Marque",
+    title: "Site web : reconnexion Google claire",
+    details: [
+      "Quand Google révoque l'accès, le module Site web demande de reconnecter Google au lieu d'afficher « temporairement indisponible ».",
+      "Les statistiques reprennent dès que la connexion Google est rétablie.",
+    ],
+  },
+  {
     date: "2026-12-19",
     version: "2.8.34",
     theme: "Marque",
