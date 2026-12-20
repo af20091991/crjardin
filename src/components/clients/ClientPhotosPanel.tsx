@@ -10,6 +10,7 @@ import { syncCrPhotoAlbums } from "@/lib/cr-photo-albums";
 import { deletePhoto, reorderPhotos, signedPhotoUrl, updatePhoto } from "@/lib/interventions";
 import { buildZip } from "@/lib/zip-store";
 import { PhotoViewer } from "@/components/clients/PhotoViewer";
+import { PUBLIC_APP_ORIGIN } from "@/lib/public-origin";
 import {
   DashboardPhotoUploader,
   type UploadableIntervention,
@@ -248,7 +249,7 @@ export function ClientPhotosPanel({
     onSuccess: async (token) => {
       refresh();
       if (token) {
-        const link = `${window.location.origin}/album/${token}`;
+        const link = `${PUBLIC_APP_ORIGIN}/album/${token}`;
         try {
           await navigator.clipboard.writeText(link);
           toast.success("Lien copié. Quiconque le possède peut voir cet album.");
@@ -658,7 +659,7 @@ export function ClientPhotosPanel({
                 onClick={() =>
                   currentAlbum.share_token
                     ? void navigator.clipboard
-                        .writeText(`${window.location.origin}/album/${currentAlbum.share_token}`)
+                        .writeText(`${PUBLIC_APP_ORIGIN}/album/${currentAlbum.share_token}`)
                         .then(() => toast.success("Lien copié."))
                         .catch(() => toast.error("Copie impossible."))
                     : setShare.mutate({ albumId: currentAlbum.id, enable: true })

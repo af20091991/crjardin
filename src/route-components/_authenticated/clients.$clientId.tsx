@@ -107,6 +107,7 @@ import { ClientOpportunitiesWidget } from "@/components/ClientOpportunitiesWidge
 import { ClientPremiumTab } from "@/components/ClientPremiumTab";
 import { EspaceClientSwitch } from "@/components/clients/EspaceClientSwitch";
 import type { ClientEspaceFlags } from "@/lib/client-espace";
+import { PUBLIC_APP_ORIGIN } from "@/lib/public-origin";
 import { ClientPilotageTabs } from "@/components/pilot/ClientPilotageTabs";
 import { Route } from "@/routes/_authenticated/clients.$clientId";
 
@@ -496,10 +497,7 @@ function ShareLinkCard({
       setSendingLink(false);
     }
   };
-  const url =
-    typeof window !== "undefined"
-      ? `${window.location.origin}/partage/${token}`
-      : `/partage/${token}`;
+  const url = `${PUBLIC_APP_ORIGIN}/partage/${token}`;
   const copy = async () => {
     try {
       await navigator.clipboard.writeText(url);
