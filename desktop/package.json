@@ -17,12 +17,34 @@
   "build": {
     "appId": "fr.delagraineaujardin.pp.desktop",
     "productName": "Pilot Pro",
-    "directories": { "output": "dist" },
-    "files": ["main.cjs", "preload.cjs", "config.json", "error.html"],
-    "extraResources": [
-      { "from": "app", "to": "app" }
+    "directories": {
+      "output": "dist"
+    },
+    "files": [
+      "main.cjs",
+      "preload.cjs",
+      "config.json",
+      "error.html"
     ],
-    "win": { "target": [{ "target": "nsis", "arch": ["x64"] }] },
-    "nsis": { "oneClick": false, "allowToChangeInstallationDirectory": true }
+    "extraResources": [
+      {
+        "from": "app",
+        "to": "app"
+      }
+    ],
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ]
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true
+    }
   }
 }
