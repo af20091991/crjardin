@@ -1,0 +1,63 @@
+name: desktop-build
+
+# Compile l'application Windows (installeur NSIS) à partir de la même application que PP en ligne.
+# Déclenchement manuel uniquement. N'effectue aucun déploiement : l'installeur est un artefact téléchargeable.
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-windows:
+    runs-on: windows-latest
+    timeout-minutes: 45
+    env:
+      VITE_SUPABASE_PROJECT_ID: wdygsbmivqxvgkgpbrqc
+      VITE_SUPABASE_URL: https://wdygsbmivqxvgkgpbrqc.supabase.co
+      VITE_SUPABASE_PUBLISHABLE_KEY: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6IndkeWdzYm1pdnF4dmdrZ3BicnFjIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODc3NTA1ODYsImV4cCI6MjEwMzMyNjU4Nn0.wjeh9V-sn8SLgppSz-J-gkGJRQ47-qcUkBQS8UFK_O0
+      VITE_GOOGLE_MAPS_BROWSER_KEY: ${{ secrets.GOOGLE_MAPS_BROWSER_KEY }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Installer les dépendances de l'application
+        run: npm ci --legacy-peer-deps --ignore-scripts
+
+      - name: Vérifier que la base est la base de production
+        shell: bash
+        run: |
+          test "$VITE_SUPABASE_URL" = "https://wdygsbmivqxvgkgpbrqc.supabase.co"
+          test -n "$VITE_SUPABASE_PUBLISHABLE_KEY"
+
+      - name: Compiler l'application web (serveur Node)
+        shell: bash
+        run: npx vite build
+
+      - name: Préparer le bureau (configuration et serveur embarqué)
+        shell: bash
+        run: |
+          mkdir -p desktop/app
+          cp -r .output desktop/app/.output
+          node -e "require('fs').writeFileSync('desktop/config.json', JSON.stringify({supabaseUrl: process.env.VITE_SUPABASE_URL, supabasePublishableKey: process.env.VITE_SUPABASE_PUBLISHABLE_KEY}))"
+
+      - name: Installer Electron et les outils de packaging
+        working-directory: desktop
+        run: npm ci
+
+      - name: Construire l'installeur Windows
+        working-directory: desktop
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: "false"
+        run: npx electron-builder --win --publish never
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pilot-pro-windows
+          path: desktop/dist/*.exe
+          if-no-files-found: error
+          retention-days: 14
