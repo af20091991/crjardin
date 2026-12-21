@@ -23,6 +23,18 @@ export const THEME_LABELS: ChangeTheme[] = [
 // Historique des évolutions de l'application — du plus récent au plus ancien.
 export const CHANGELOG: ChangeEntry[] = [
   {
+    date: "2026-12-21",
+    version: "3.0",
+    theme: "Général",
+    title: "Mode bureau et travail hors connexion",
+    details: [
+      "Pilot Pro est disponible en application Windows, avec les mêmes données que la version en ligne.",
+      "Les données déjà consultées restent accessibles sans connexion, dans la limite de 7 jours.",
+      "L'ajout d'une tâche favorite fonctionne hors connexion : elle est envoyée automatiquement au retour du réseau.",
+      "Une écriture refusée par le serveur n'est jamais perdue.",
+    ],
+  },
+  {
     date: "2026-12-20",
     version: "2.8.35",
     theme: "Marque",

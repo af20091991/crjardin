@@ -1,4 +1,5 @@
 import { supabase } from "@/integrations/supabase/client";
+import { NetworkError, classifySupabaseError, enqueueOp } from "@/lib/offline-outbox";
 
 export interface FavoriteTask {
   id: string;
@@ -17,12 +18,25 @@ export async function listFavoriteTasks(): Promise<FavoriteTask[]> {
 }
 
 export async function addFavoriteTask(label: string): Promise<void> {
-  const { data: auth } = await supabase.auth.getUser();
-  if (!auth.user) throw new Error("Non authentifié");
-  const { error } = await supabase
-    .from("favorite_tasks")
-    .insert({ user_id: auth.user.id, label: label.trim() });
-  if (error && error.code !== "23505") throw error;
+  // Hors ligne : l'écriture est conservée localement et envoyée au retour du réseau.
+  const { data: session } = await supabase.auth.getSession();
+  const userId = session.session?.user.id;
+  if (!userId) throw new Error("Non authentifié");
+  const payload = { id: crypto.randomUUID(), user_id: userId, label: label.trim() };
+  try {
+    const { error } = await supabase.from("favorite_tasks").insert(payload);
+    classifySupabaseError(error);
+  } catch (error) {
+    if (!(error instanceof NetworkError)) throw error;
+    await enqueueOp({
+      id: payload.id,
+      userId,
+      table: "favorite_tasks",
+      action: "insert",
+      payload,
+      createdAt: Date.now(),
+    });
+  }
 }
 
 export async function removeFavoriteTask(id: string): Promise<void> {

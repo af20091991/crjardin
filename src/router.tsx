@@ -3,6 +3,8 @@ import { createRouter } from "@tanstack/react-router";
 import { routeTree } from "./routeTree.gen";
 import { RouteErrorBoundary } from "./components/RouteErrorBoundary";
 import { RoutePending } from "./components/RoutePending";
+import { attachOfflineCache } from "./lib/offline-cache";
+import { startOutboxSync } from "./lib/offline-outbox";
 
 export const getRouter = () => {
   // networkMode "always" : sur mobile, navigator.onLine peut être faux au démarrage de l'appli et
@@ -18,6 +20,10 @@ export const getRouter = () => {
       mutations: { networkMode: "always" },
     },
   });
+
+  // Cache de lecture hors ligne (asynchrone, non bloquant).
+  void attachOfflineCache(queryClient);
+  startOutboxSync();
 
   const router = createRouter({
     routeTree,
