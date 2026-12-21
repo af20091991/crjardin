@@ -1,10 +1,13 @@
 name: desktop-build
 
 # Compile l'application Windows (installeur NSIS) à partir de la même application que PP en ligne.
-# Déclenchement manuel uniquement. N'effectue aucun déploiement : l'installeur est un artefact téléchargeable.
+# Déclenchement : manuel, ou à chaque push sur une branche feature/desktop-*.
+# N'effectue aucun déploiement : l'installeur est un artefact téléchargeable.
 
 on:
   workflow_dispatch:
+  push:
+    branches: ["feature/desktop-**"]
 
 permissions:
   contents: read
