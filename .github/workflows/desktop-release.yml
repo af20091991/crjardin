@@ -5,9 +5,14 @@ name: desktop-release
 # Ne touche jamais à la production web (aucun déploiement O2switch).
 
 on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Version à publier, par exemple 3.0.0"
+        required: true
+        type: string
   push:
     tags: ["desktop-v*"]
-  workflow_dispatch:
 
 permissions:
   contents: write
@@ -17,6 +22,7 @@ jobs:
     runs-on: windows-latest
     timeout-minutes: 45
     env:
+      INPUT_VERSION: ${{ inputs.version }}
       VITE_SUPABASE_PROJECT_ID: wdygsbmivqxvgkgpbrqc
       VITE_SUPABASE_URL: https://wdygsbmivqxvgkgpbrqc.supabase.co
       VITE_SUPABASE_PUBLISHABLE_KEY: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6IndkeWdzYm1pdnF4dmdrZ3BicnFjIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODc3NTA1ODYsImV4cCI6MjEwMzMyNjU4Nn0.wjeh9V-sn8SLgppSz-J-gkGJRQ47-qcUkBQS8UFK_O0
