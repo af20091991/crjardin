@@ -3,6 +3,7 @@
 // Les données sont celles de la base de production : toute modification en ligne apparaît ici.
 // Hors ligne, l'application démarre et affiche les dernières données connues (cache IndexedDB).
 const { app, BrowserWindow, shell, dialog, net } = require("electron");
+const { autoUpdater } = require("electron-updater");
 const { spawn } = require("node:child_process");
 const path = require("node:path");
 const fs = require("node:fs");
@@ -116,6 +117,30 @@ function createWindow() {
   });
 }
 
+// Mise à jour automatique : vérifie les releases GitHub au démarrage puis toutes les 4 heures.
+// Hors ligne, la vérification échoue silencieusement et l'application fonctionne normalement.
+function setupAutoUpdate() {
+  if (!app.isPackaged) return;
+  autoUpdater.autoDownload = true;
+  autoUpdater.autoInstallOnAppQuit = true;
+  autoUpdater.on("update-downloaded", async (info) => {
+    const { response } = await dialog.showMessageBox(mainWindow, {
+      type: "info",
+      buttons: ["Redémarrer maintenant", "Plus tard"],
+      defaultId: 0,
+      cancelId: 1,
+      title: "Pilot Pro",
+      message: `Pilot Pro ${info.version} est prête à être installée.`,
+      detail: "La mise à jour sera installée au redémarrage de l'application.",
+    });
+    if (response === 0) autoUpdater.quitAndInstall();
+  });
+  autoUpdater.on("error", (error) => console.error("Mise à jour :", error?.message ?? error));
+  const check = () => autoUpdater.checkForUpdates().catch(() => undefined);
+  check();
+  setInterval(check, 4 * 60 * 60 * 1000);
+}
+
 const gotLock = app.requestSingleInstanceLock();
 if (!gotLock) {
   app.quit();
@@ -133,6 +158,7 @@ if (!gotLock) {
       startServer();
       await waitForServer();
       await mainWindow.loadURL(ORIGIN);
+      setupAutoUpdate();
     } catch (error) {
       await dialog.showErrorBox("Pilot Pro", String(error.message ?? error));
       await mainWindow.loadFile(path.join(__dirname, "error.html"));
