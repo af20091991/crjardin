@@ -30,3 +30,9 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
+
+# Bureau Windows (phase 4)
+desktop/node_modules/
+desktop/dist/
+desktop/app/
+desktop/config.json
