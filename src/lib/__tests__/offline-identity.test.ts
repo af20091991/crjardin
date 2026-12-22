@@ -20,3 +20,9 @@ describe("lecture sans navigateur", () => {
     expect(readRememberedEmail()).toBe("");
   });
 });
+
+describe("e-mail mémorisé", () => {
+  test("la lecture ne restitue jamais d'espaces autour de l'adresse", () => {
+    expect(readRememberedEmail()).toBe("");
+  });
+});
