@@ -8,6 +8,7 @@ export const FACTOR_CODES = {
   gazole: "carburant_gazole",
   utilitaire: "transport_utilitaire",
   eau: "eau_arrosage",
+  eauReseau: "eau_reseau_carbone",
   terre: "materiau_terre_vegetale",
   amendement: "materiau_amendement",
   paillage: "materiau_paillage",
@@ -158,6 +159,28 @@ export function computeWorksiteImpact(
     );
   } else {
     waterLines.push(line("Arrosage (première année)", "L", inputs.surfaceM2 * eau, null));
+  }
+
+  // Carbone de l'eau d'arrosage : volume (L) × facteur eau de réseau (kg CO2e/m³).
+  const eauReseau = usableFactor(factors, FACTOR_CODES.eauReseau);
+  const waterVolume = waterLines[0]?.value ?? null;
+  if (waterVolume === null) {
+    carbonLines.push(
+      line("Arrosage (carbone de l'eau)", "kg CO2e", null, "volume d'arrosage non calculé"),
+    );
+  } else if (eauReseau === null) {
+    carbonLines.push(
+      line(
+        "Arrosage (carbone de l'eau)",
+        "kg CO2e",
+        null,
+        missingFactorMessage(factors, FACTOR_CODES.eauReseau),
+      ),
+    );
+  } else {
+    carbonLines.push(
+      line("Arrosage (carbone de l'eau)", "kg CO2e", (waterVolume / 1000) * eauReseau, null),
+    );
   }
 
   const carbonKgCo2e = sumOrNull(carbonLines);
