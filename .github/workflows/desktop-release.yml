@@ -38,8 +38,11 @@ jobs:
       - name: Déterminer la version à publier
         shell: bash
         run: |
-          TAG="${GITHUB_REF_NAME:-desktop-v0.0.0}"
-          V="${TAG#desktop-v}"
+          if [ -n "$INPUT_VERSION" ]; then
+            V="$INPUT_VERSION"
+          else
+            V="${GITHUB_REF_NAME#desktop-v}"
+          fi
           case "$V" in
             *.*.*) ;;
             *) V="$V.0" ;;

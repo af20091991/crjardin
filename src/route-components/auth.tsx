@@ -2,6 +2,7 @@ import { createFileRoute, useNavigate, Link } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
+import { isNetworkFailure, readRememberedEmail, rememberLoginEmail } from "@/lib/offline-identity";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -20,7 +21,7 @@ function AuthPage() {
   const navigate = useNavigate();
   const { user, loading } = useAuth();
   const [mode, setMode] = useState<"signin" | "signup" | "forgot">("signin");
-  const [email, setEmail] = useState("");
+  const [email, setEmail] = useState(() => readRememberedEmail());
   const [password, setPassword] = useState("");
   const [displayName, setDisplayName] = useState("");
   const [busy, setBusy] = useState(false);
@@ -68,6 +69,7 @@ function AuthPage() {
       } else {
         const { error } = await supabase.auth.signInWithPassword({ email, password });
         if (error) throw error;
+        rememberLoginEmail(email);
         if (!biometricLoginEnabled() && (await canOfferBiometricLogin())) {
           if (window.confirm("Se connecter avec l'empreinte la prochaine fois ?")) {
             await saveBiometricLogin(email.trim(), password);
@@ -79,7 +81,11 @@ function AuthPage() {
       }
     } catch (err) {
       const msg = err instanceof Error ? err.message : "Erreur de connexion";
-      if (/already registered|already been registered/i.test(msg)) {
+      if (isNetworkFailure(err)) {
+        toast.error(
+          "Pas de connexion au serveur. Connectez-vous une fois en ligne pour pouvoir travailler hors connexion.",
+        );
+      } else if (/already registered|already been registered/i.test(msg)) {
         toast.error("Cette adresse e-mail est déjà utilisée. Connectez-vous plutôt.");
         setMode("signin");
       } else if (/email not confirmed/i.test(msg)) {

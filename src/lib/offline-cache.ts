@@ -5,6 +5,7 @@
 import type { QueryClient } from "@tanstack/react-query";
 import { dehydrate, hydrate } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
+import { currentUserIdOrOffline } from "@/lib/offline-identity";
 
 const DB_NAME = "pp-offline";
 const STORE = "snapshots";
@@ -63,8 +64,7 @@ export async function clearOfflineCache(): Promise<void> {
 export async function attachOfflineCache(queryClient: QueryClient): Promise<void> {
   if (typeof window === "undefined" || typeof indexedDB === "undefined") return;
 
-  const { data } = await supabase.auth.getSession();
-  const userId = data.session?.user.id;
+  const userId = await currentUserIdOrOffline();
 
   // Restauration : uniquement si le cache appartient au compte courant et n'est pas périmé.
   if (userId) {
@@ -84,7 +84,7 @@ export async function attachOfflineCache(queryClient: QueryClient): Promise<void
   const save = () => {
     clearTimeout(timer);
     timer = setTimeout(async () => {
-      const current = (await supabase.auth.getSession()).data.session?.user.id;
+      const current = await currentUserIdOrOffline();
       if (!current) return;
       try {
         await writeSnapshot({

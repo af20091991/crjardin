@@ -1,4 +1,5 @@
 import { supabase } from "@/integrations/supabase/client";
+import { currentUserIdOrOffline } from "@/lib/offline-identity";
 import { NetworkError, classifySupabaseError, enqueueOp } from "@/lib/offline-outbox";
 
 export interface FavoriteTask {
@@ -19,8 +20,7 @@ export async function listFavoriteTasks(): Promise<FavoriteTask[]> {
 
 export async function addFavoriteTask(label: string): Promise<void> {
   // Hors ligne : l'écriture est conservée localement et envoyée au retour du réseau.
-  const { data: session } = await supabase.auth.getSession();
-  const userId = session.session?.user.id;
+  const userId = await currentUserIdOrOffline();
   if (!userId) throw new Error("Non authentifié");
   const payload = { id: crypto.randomUUID(), user_id: userId, label: label.trim() };
   try {
