@@ -8,6 +8,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Card, CardContent } from "@/components/ui/card";
 import { Loader2 } from "lucide-react";
+import { isOfflineSimulationOn, setOfflineSimulation } from "@/lib/offline-simulation";
 import { toast } from "sonner";
 import {
   biometricLoginEnabled,
@@ -22,6 +23,7 @@ function AuthPage() {
   const { user, loading } = useAuth();
   const [mode, setMode] = useState<"signin" | "signup" | "forgot">("signin");
   const [email, setEmail] = useState(() => readRememberedEmail());
+  const simulated = isOfflineSimulationOn();
   const [password, setPassword] = useState("");
   const [displayName, setDisplayName] = useState("");
   const [busy, setBusy] = useState(false);
@@ -82,7 +84,11 @@ function AuthPage() {
       }
     } catch (err) {
       const msg = err instanceof Error ? err.message : "Erreur de connexion";
-      if (isNetworkFailure(err)) {
+      if (isOfflineSimulationOn()) {
+        toast.error(
+          "Le mode hors ligne simulé est actif. Désactivez-le avec le bouton ci-dessous, puis reconnectez-vous.",
+        );
+      } else if (isNetworkFailure(err)) {
         toast.error(
           "Pas de connexion au serveur. Connectez-vous une fois en ligne pour pouvoir travailler hors connexion.",
         );
@@ -147,6 +153,24 @@ function AuthPage() {
             paysagiste · au rythme de la nature
           </p>
         </div>
+        {simulated && (
+          <div
+            role="status"
+            className="mb-4 rounded-md border border-accent/40 bg-accent/10 p-3 text-center text-sm"
+          >
+            <p className="mb-2">
+              Le mode hors ligne simulé (test) est actif : la connexion est bloquée.
+            </p>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => setOfflineSimulation(false)}
+            >
+              Désactiver le mode hors ligne simulé
+            </Button>
+          </div>
+        )}
         <Card className="border-border/60 shadow-sm">
           <CardContent className="pt-6">
             <Button
