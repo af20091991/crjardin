@@ -28,7 +28,7 @@ const complete: WorksiteImpactInputs = {
   surfaceM2: 50,
   distanceKm: 20,
   engineFuelLitres: 10,
-  materialsStructured: true,
+  materialsMissing: [],
   materials: [{ factorCode: "materiau_terre_vegetale", label: "Terre", quantity: 3 }],
 };
 
@@ -62,7 +62,7 @@ describe("Empreinte eau + carbone — calcul", () => {
         surfaceM2: null,
         distanceKm: 10,
         engineFuelLitres: null,
-        materialsStructured: true,
+        materialsMissing: [],
         materials: [],
       },
       validFactors,
@@ -101,15 +101,13 @@ describe("Empreinte eau + carbone — calcul", () => {
     expect(r.missing).toContain("Terre : quantité non précisée");
   });
 
-  it("ne calcule pas le carbone tant que les matériaux ne sont pas structurés", () => {
+  it("ne calcule pas le carbone tant qu'une fourniture n'est pas rattachée", () => {
     const r = computeWorksiteImpact(
-      { ...complete, materialsStructured: false, materials: [] },
+      { ...complete, materialsMissing: ["Bigbag : non classée"], materials: [] },
       validFactors,
     );
     expect(r.carbonKgCo2e).toBeNull();
-    expect(r.missing).toContain(
-      "Matériaux : quantités de fournitures non structurées dans Assistant AP",
-    );
+    expect(r.missing).toContain("Matériaux : Bigbag : non classée");
   });
 
   it("sans aucun facteur validé, rien n'est inventé", () => {
