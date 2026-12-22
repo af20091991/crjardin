@@ -8,6 +8,7 @@ import {
 } from "react";
 import { Link, useNavigate, useRouterState } from "@tanstack/react-router";
 import { supabase } from "@/integrations/supabase/client";
+import { isOfflineSimulationOn, setOfflineSimulation } from "@/lib/offline-simulation";
 import { useAuth } from "@/hooks/use-auth";
 import { useIsAdmin } from "@/hooks/use-admin";
 import { useRole } from "@/hooks/use-role";
@@ -22,6 +23,8 @@ import {
   LayoutDashboard,
   Users,
   LogOut,
+  Wifi,
+  WifiOff,
   Settings,
   Menu,
   Plus,
@@ -779,6 +782,24 @@ export function AppShell({ children, title }: { children: ReactNode; title?: str
             {!collapsed ? (
               <div className="flex items-center justify-between gap-2 px-1">
                 <span className="truncate text-xs text-muted-foreground">{user?.email}</span>
+                <button
+                  onClick={() => setOfflineSimulation(!isOfflineSimulationOn())}
+                  className="shrink-0 text-muted-foreground hover:text-primary"
+                  title={
+                    isOfflineSimulationOn()
+                      ? "Revenir en ligne (test)"
+                      : "Tester le mode hors ligne"
+                  }
+                  aria-label={
+                    isOfflineSimulationOn() ? "Revenir en ligne" : "Tester le mode hors ligne"
+                  }
+                >
+                  {isOfflineSimulationOn() ? (
+                    <Wifi className="h-4 w-4" />
+                  ) : (
+                    <WifiOff className="h-4 w-4" />
+                  )}
+                </button>
                 <button
                   onClick={signOut}
                   className="shrink-0 text-muted-foreground hover:text-destructive"
