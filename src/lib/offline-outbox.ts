@@ -3,6 +3,7 @@
 // dès que la connexion revient. Une écriture refusée par le serveur (droits, validation)
 // n'est jamais perdue : elle passe dans une liste « refusées » consultable.
 import { supabase } from "@/integrations/supabase/client";
+import { currentUserIdOrOffline } from "@/lib/offline-identity";
 
 export type OutboxAction = "insert" | "delete";
 
@@ -174,8 +175,7 @@ export function enqueueOp(op: OutboxOp): Promise<void> {
 /** Rejoue la file avec la session courante. Sans effet si la file est vide. */
 export async function syncOutbox(): Promise<FlushResult | null> {
   if (typeof window === "undefined" || typeof indexedDB === "undefined") return null;
-  const { data } = await supabase.auth.getSession();
-  const userId = data.session?.user.id;
+  const userId = await currentUserIdOrOffline();
   if (!userId) return null;
   return flushOutbox(idbOutboxStore, supabaseTransport(userId));
 }

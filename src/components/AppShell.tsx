@@ -9,6 +9,7 @@ import {
 import { Link, useNavigate, useRouterState } from "@tanstack/react-router";
 import { supabase } from "@/integrations/supabase/client";
 import { isOfflineSimulationOn, setOfflineSimulation } from "@/lib/offline-simulation";
+import { clearOfflineIdentity } from "@/lib/offline-identity";
 import { useAuth } from "@/hooks/use-auth";
 import { useIsAdmin } from "@/hooks/use-admin";
 import { useRole } from "@/hooks/use-role";
@@ -311,7 +312,12 @@ export function AppShell({ children, title }: { children: ReactNode; title?: str
   }, []);
 
   async function signOut() {
-    await supabase.auth.signOut();
+    clearOfflineIdentity();
+    try {
+      await supabase.auth.signOut();
+    } catch {
+      // Hors connexion, la déconnexion locale suffit.
+    }
     navigate({ to: "/auth", replace: true });
   }
 
