@@ -10,7 +10,11 @@ import { useAnalytics } from "@/lib/pilot-analytics";
 import { listClients } from "@/lib/clients";
 import { buildDataQualityReport } from "@/lib/pilot-data-quality";
 import { buildQualityCenterReport } from "@/lib/pilot-quality-center";
-import { listChargesToClassify, listSalesMissingTime, listSstMissingClient } from "@/lib/pilot-fix-flows";
+import {
+  listChargesToClassify,
+  listSalesMissingTime,
+  listSstMissingClient,
+} from "@/lib/pilot-fix-flows";
 import {
   buildDesignationIndex,
   listLinkedEntries,
@@ -20,7 +24,7 @@ import {
 import { buildKpiReliability } from "@/lib/pilot-kpi-reliability";
 import { KPI_CONTRACTS } from "@/lib/pilot-kpi-contract";
 import { worstIntegrity } from "@/lib/pilot-integrity";
-import { resourceState, worstStatus } from "@/lib/pilot-data-state";
+import { resourceState, worstStatus, PILOT_AUTO_REFRESH_MS } from "@/lib/pilot-data-state";
 import { listControlStates } from "@/lib/pilot-control-log";
 import {
   buildControlQueue,
@@ -41,15 +45,51 @@ export function useControlQueue(): {
   const { snapshot, ...analytics } = useAnalytics();
   const { states } = usePilotData();
 
-  const orphans = useQuery({ queryKey: ["pilot-ca-orphans"], queryFn: listOrphanEntries });
-  const linked = useQuery({ queryKey: ["pilot-ca-linked-desig"], queryFn: listLinkedEntries });
-  const clients = useQuery({ queryKey: ["clients"], queryFn: listClients });
-  const charges = useQuery({ queryKey: ["fix-charges"], queryFn: listChargesToClassify });
-  const salesTime = useQuery({ queryKey: ["fix-sales-time"], queryFn: listSalesMissingTime });
-  const sst = useQuery({ queryKey: ["fix-sst"], queryFn: listSstMissingClient });
-  const quality = useQuery({ queryKey: ["pilot-quality-center"], queryFn: buildQualityCenterReport });
-  const dataQuality = useQuery({ queryKey: ["pilot-data-quality"], queryFn: buildDataQualityReport });
-  const log = useQuery({ queryKey: ["pilot-control-log"], queryFn: listControlStates });
+  const orphans = useQuery({
+    refetchInterval: PILOT_AUTO_REFRESH_MS,
+    queryKey: ["pilot-ca-orphans"],
+    queryFn: listOrphanEntries,
+  });
+  const linked = useQuery({
+    refetchInterval: PILOT_AUTO_REFRESH_MS,
+    queryKey: ["pilot-ca-linked-desig"],
+    queryFn: listLinkedEntries,
+  });
+  const clients = useQuery({
+    refetchInterval: PILOT_AUTO_REFRESH_MS,
+    queryKey: ["clients"],
+    queryFn: listClients,
+  });
+  const charges = useQuery({
+    refetchInterval: PILOT_AUTO_REFRESH_MS,
+    queryKey: ["fix-charges"],
+    queryFn: listChargesToClassify,
+  });
+  const salesTime = useQuery({
+    refetchInterval: PILOT_AUTO_REFRESH_MS,
+    queryKey: ["fix-sales-time"],
+    queryFn: listSalesMissingTime,
+  });
+  const sst = useQuery({
+    refetchInterval: PILOT_AUTO_REFRESH_MS,
+    queryKey: ["fix-sst"],
+    queryFn: listSstMissingClient,
+  });
+  const quality = useQuery({
+    refetchInterval: PILOT_AUTO_REFRESH_MS,
+    queryKey: ["pilot-quality-center"],
+    queryFn: buildQualityCenterReport,
+  });
+  const dataQuality = useQuery({
+    refetchInterval: PILOT_AUTO_REFRESH_MS,
+    queryKey: ["pilot-data-quality"],
+    queryFn: buildDataQualityReport,
+  });
+  const log = useQuery({
+    refetchInterval: PILOT_AUTO_REFRESH_MS,
+    queryKey: ["pilot-control-log"],
+    queryFn: listControlStates,
+  });
 
   const orphanInputs = useMemo<OrphanInput[] | null>(() => {
     if (!orphans.data || !clients.data || !linked.data) return null;
@@ -77,7 +117,12 @@ export function useControlQueue(): {
   }, [orphans.data, clients.data, linked.data]);
 
   const kpi = useMemo(() => {
-    const engineState = resourceState("pilot-analytics", "Moteur analytique", analytics, () => false);
+    const engineState = resourceState(
+      "pilot-analytics",
+      "Moteur analytique",
+      analytics,
+      () => false,
+    );
     const pool = [engineState, states.entries, states.clients];
     const baseStatus = worstStatus(pool);
     const base = pool.find((p) => p.status === baseStatus) ?? engineState;
@@ -120,7 +165,11 @@ export function useControlQueue(): {
             amount: c.amount,
             year: c.year,
             suggestion: c.suggestion
-              ? { target: c.suggestion.target, category: c.suggestion.category, why: c.suggestion.why }
+              ? {
+                  target: c.suggestion.target,
+                  category: c.suggestion.category,
+                  why: c.suggestion.why,
+                }
               : null,
           })) ?? null,
         salesMissingTime:
@@ -149,7 +198,19 @@ export function useControlQueue(): {
           err(quality, "pilot-quality-center", "Contrôle de qualité"),
         ].filter((x): x is { key: string; label: string; message: string } => x != null),
       }),
-    [integrity, reconciliation, quality, kpi, orphanInputs, charges, salesTime, sst, stateMap, clients, orphans],
+    [
+      integrity,
+      reconciliation,
+      quality,
+      kpi,
+      orphanInputs,
+      charges,
+      salesTime,
+      sst,
+      stateMap,
+      clients,
+      orphans,
+    ],
   );
 
   const loading =

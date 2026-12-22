@@ -7,14 +7,11 @@ import { usePilotData } from "@/components/pilot/usePilotData";
 import { usePilotScope } from "@/lib/pilot-mode";
 import { fetchHoursLedger } from "@/lib/pilot-hours-ledger";
 import { listChargeRows } from "@/lib/pilot-charges";
-import { resourceState } from "@/lib/pilot-data-state";
+import { resourceState, PILOT_AUTO_REFRESH_MS } from "@/lib/pilot-data-state";
 import { buildIntegrityReport, type IntegrityReport } from "@/lib/pilot-integrity";
 import { useAnalytics } from "@/lib/pilot-analytics";
 import { entriesForMode, chargeRowsForMode, hoursLedgerForMode } from "@/lib/pilot-realized";
-import {
-  buildReconciliationReport,
-  type ReconciliationReport,
-} from "@/lib/pilot-reconciliation";
+import { buildReconciliationReport, type ReconciliationReport } from "@/lib/pilot-reconciliation";
 import { saleRateScope } from "@/lib/pilot-sale-time";
 import { useSstReconciliation } from "@/components/pilot/useSstReconciliation";
 
@@ -30,12 +27,17 @@ export function usePilotIntegrity(): {
   const sst = useSstReconciliation();
   // Les lignes de charges analytiques (ChargeRow) sont la source utilisée par
   // les moteurs : la ressource « charges » du socle est un autre modèle.
-  const chargeRows = useQuery({ queryKey: ["pilot-charge-rows"], queryFn: listChargeRows });
+  const chargeRows = useQuery({
+    refetchInterval: PILOT_AUTO_REFRESH_MS,
+    queryKey: ["pilot-charge-rows"],
+    queryFn: listChargeRows,
+  });
   const chargeRowsState = useMemo(
     () => resourceState("pilot-charge-rows", "Lignes de charges", chargeRows),
     [chargeRows],
   );
   const ledger = useQuery({
+    refetchInterval: PILOT_AUTO_REFRESH_MS,
     queryKey: ["pilot-hours-ledger-all", mode, period],
     queryFn: () => fetchHoursLedger(undefined, { mode, period }),
   });
@@ -85,15 +87,12 @@ export function usePilotIntegrity(): {
           (r) => r.year === year && r.source === "pilot_ca_entries" && !r.estimated,
         )
       : null;
-    const sum = (list: readonly number[] | null) =>
-      list ? list.reduce((a, b) => a + b, 0) : null;
+    const sum = (list: readonly number[] | null) => (list ? list.reduce((a, b) => a + b, 0) : null);
 
     return buildReconciliationReport({
       salesLinesHt: sum(sales?.map((s) => s.amount_ht) ?? null),
       engineCaHt: snapshot?.ca.yearHt ?? null,
-      engineCaByMonthHt: snapshot
-        ? snapshot.ca.byMonth.reduce((s, m) => s + m.current, 0)
-        : null,
+      engineCaByMonthHt: snapshot ? snapshot.ca.byMonth.reduce((s, m) => s + m.current, 0) : null,
       chargeLinesHt: sum(charges?.map((c) => c.amount_ht) ?? null),
       engineChargesHt: snapshot?.charges.total ?? null,
       engineChargeParts: snapshot

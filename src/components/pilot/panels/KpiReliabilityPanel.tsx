@@ -13,7 +13,7 @@ import { useAnalytics } from "@/lib/pilot-analytics";
 import { usePilotData } from "@/components/pilot/usePilotData";
 import { usePilotIntegrity } from "@/components/pilot/usePilotIntegrity";
 import { DataStateNotice } from "@/components/pilot/DataStateNotice";
-import { resourceState, worstStatus } from "@/lib/pilot-data-state";
+import { resourceState, worstStatus, PILOT_AUTO_REFRESH_MS } from "@/lib/pilot-data-state";
 import { buildDataQualityReport } from "@/lib/pilot-data-quality";
 import { KPI_CATEGORY_LABEL, KPI_CONTRACTS, type KpiCategory } from "@/lib/pilot-kpi-contract";
 import { worstIntegrity } from "@/lib/pilot-integrity";
@@ -47,7 +47,11 @@ export function KpiReliabilityPanel() {
 
   const { snapshot, ...analytics } = useAnalytics();
   const { states } = usePilotData();
-  const quality = useQuery({ queryKey: ["pilot-data-quality"], queryFn: buildDataQualityReport });
+  const quality = useQuery({
+    refetchInterval: PILOT_AUTO_REFRESH_MS,
+    queryKey: ["pilot-data-quality"],
+    queryFn: buildDataQualityReport,
+  });
   const { report: integrity, reconciliation } = usePilotIntegrity();
 
   const engineState = useMemo(

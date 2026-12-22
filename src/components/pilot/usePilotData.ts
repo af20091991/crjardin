@@ -2,7 +2,7 @@ import { useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { listEntries, listCharges, getSettings } from "@/lib/pilot";
 import { listClients } from "@/lib/clients";
-import { resourceState, type DataState } from "@/lib/pilot-data-state";
+import { resourceState, type DataState, PILOT_AUTO_REFRESH_MS } from "@/lib/pilot-data-state";
 
 /**
  * Socle de données commun de Pilot Pro. Les clés React Query restent
@@ -10,10 +10,26 @@ import { resourceState, type DataState } from "@/lib/pilot-data-state";
  * en plus l'état typé de chaque ressource pour un affichage explicite.
  */
 export function usePilotData() {
-  const entries = useQuery({ queryKey: ["pilot-entries"], queryFn: () => listEntries() });
-  const charges = useQuery({ queryKey: ["pilot-charges"], queryFn: listCharges });
-  const settings = useQuery({ queryKey: ["pilot-settings"], queryFn: getSettings });
-  const clients = useQuery({ queryKey: ["clients"], queryFn: listClients });
+  const entries = useQuery({
+    refetchInterval: PILOT_AUTO_REFRESH_MS,
+    queryKey: ["pilot-entries"],
+    queryFn: () => listEntries(),
+  });
+  const charges = useQuery({
+    refetchInterval: PILOT_AUTO_REFRESH_MS,
+    queryKey: ["pilot-charges"],
+    queryFn: listCharges,
+  });
+  const settings = useQuery({
+    refetchInterval: PILOT_AUTO_REFRESH_MS,
+    queryKey: ["pilot-settings"],
+    queryFn: getSettings,
+  });
+  const clients = useQuery({
+    refetchInterval: PILOT_AUTO_REFRESH_MS,
+    queryKey: ["clients"],
+    queryFn: listClients,
+  });
 
   const states = useMemo(
     () => ({
