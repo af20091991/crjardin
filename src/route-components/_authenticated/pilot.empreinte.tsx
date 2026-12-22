@@ -16,6 +16,7 @@ import {
   type CarbonFactor,
   type FactorMap,
 } from "@/lib/empreinte-eau-carbone";
+import { classifySupplies, type SupplyForImpact } from "@/lib/empreinte-materiaux";
 
 // Tables ajoutées par la migration 20261222090000 : absentes des types générés pour l'instant.
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -34,6 +35,13 @@ interface InputRow {
   distance_km: number | null;
   engine_fuel_litres: number | null;
   notes: string | null;
+}
+
+interface SupplyRow {
+  worksite_id: string;
+  item: string;
+  quantity_value: number | null;
+  quantity_unit: string | null;
 }
 
 interface DraftInputs {
@@ -68,14 +76,16 @@ export function EmpreintePage() {
   const { data, isLoading, error } = useQuery({
     queryKey: ["pilot-empreinte"],
     queryFn: async () => {
-      const [w, f, i] = await Promise.all([
+      const [w, f, i, sup] = await Promise.all([
         supabase
           .from("ap_worksites")
           .select("id, client_label, scheduled_date, date_label")
           .order("scheduled_date", { ascending: false, nullsFirst: false }),
         apFrom("pilot_carbon_factors").select("*").order("code"),
         apFrom("pilot_worksite_impact_inputs").select("*"),
+        apFrom("ap_supplies").select("worksite_id, item, quantity_value, quantity_unit"),
       ]);
+      if (sup.error) throw sup.error;
       if (w.error) throw w.error;
       if (f.error) throw f.error;
       if (i.error) throw i.error;
@@ -83,6 +93,7 @@ export function EmpreintePage() {
         worksites: (w.data ?? []) as WorksiteRow[],
         factors: (f.data ?? []) as CarbonFactor[],
         inputs: (i.data ?? []) as InputRow[],
+        supplies: (sup.data ?? []) as SupplyRow[],
       };
     },
   });
@@ -99,6 +110,12 @@ export function EmpreintePage() {
 
   const factors: FactorMap = Object.fromEntries(data.factors.map((f) => [f.code, f]));
   const inputsByWorksite = new Map(data.inputs.map((r) => [r.worksite_id, r]));
+  const suppliesByWorksite = new Map<string, SupplyForImpact[]>();
+  for (const r of data.supplies) {
+    const list = suppliesByWorksite.get(r.worksite_id) ?? [];
+    list.push({ item: r.item, quantityValue: r.quantity_value, quantityUnit: r.quantity_unit });
+    suppliesByWorksite.set(r.worksite_id, list);
+  }
   const validatedCount = data.factors.filter(
     (f) => f.status === "valide" && f.value !== null,
   ).length;
@@ -140,6 +157,7 @@ export function EmpreintePage() {
             key={w.id}
             worksite={w}
             input={inputsByWorksite.get(w.id)}
+            supplies={suppliesByWorksite.get(w.id) ?? []}
             factors={factors}
             canEdit={canEdit}
             onSaved={() => qc.invalidateQueries({ queryKey: ["pilot-empreinte"] })}
@@ -221,12 +239,14 @@ function FactorRow({
 function WorksiteCard({
   worksite,
   input,
+  supplies,
   factors,
   canEdit,
   onSaved,
 }: {
   worksite: WorksiteRow;
   input: InputRow | undefined;
+  supplies: SupplyForImpact[];
   factors: FactorMap;
   canEdit: boolean;
   onSaved: () => void;
@@ -239,14 +259,14 @@ function WorksiteCard({
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
 
+  const classification = classifySupplies(supplies);
   const impact = computeWorksiteImpact(
     {
       surfaceM2: parseNumber(draft.surface),
       distanceKm: parseNumber(draft.distance),
       engineFuelLitres: parseNumber(draft.fuel),
-      // Les quantités des fournitures sont en texte libre dans Assistant AP : non calculables en v1.
-      materialsStructured: false,
-      materials: [],
+      materials: classification.materials,
+      materialsMissing: classification.unclassified,
     },
     factors,
   );

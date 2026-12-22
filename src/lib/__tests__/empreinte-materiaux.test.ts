@@ -1,0 +1,71 @@
+import { describe, expect, it } from "bun:test";
+import { bagWeightKg, classifySupplies, normalizeUnit } from "@/lib/empreinte-materiaux";
+import { FACTOR_CODES } from "@/lib/empreinte-eau-carbone";
+
+const s = (item: string, quantityValue: number | null, quantityUnit: string | null) => ({
+  item,
+  quantityValue,
+  quantityUnit,
+});
+
+describe("Empreinte — unités", () => {
+  it("normalise m³ et les accents", () => {
+    expect(normalizeUnit("m³")).toBe("m3");
+    expect(normalizeUnit(" Pièces ")).toBe("pieces");
+    expect(normalizeUnit(null)).toBe("");
+  });
+
+  it("lit le poids d'un sac dans le libellé", () => {
+    expect(bagWeightKg("Amendement organique racinaire - (sac 25 kg)")).toBe(25);
+    expect(bagWeightKg("Terre végétale")).toBeNull();
+  });
+});
+
+describe("Empreinte — rattachement des fournitures", () => {
+  it("rattache la terre végétale uniquement en m³", () => {
+    const r = classifySupplies([s("Terre végétale enrichie", 9.6, "m³")]);
+    expect(r.materials).toEqual([
+      { factorCode: FACTOR_CODES.terre, label: "Terre végétale enrichie", quantity: 9.6 },
+    ]);
+    expect(r.unclassified).toEqual([]);
+  });
+
+  it("refuse la conversion implicite des tonnes en m³", () => {
+    const r = classifySupplies([s("Terre végétale amendée criblée - T3", 11, "tonne")]);
+    expect(r.materials).toEqual([]);
+    expect(r.unclassified[0]).toContain("non convertible en m³");
+  });
+
+  it("déduit le poids total d'amendement : sacs × poids du libellé", () => {
+    const r = classifySupplies([s("Amendement organique racinaire - (sac 25 kg)", 3, "pièces")]);
+    expect(r.materials[0]).toEqual({
+      factorCode: FACTOR_CODES.amendement,
+      label: "Amendement organique racinaire - (sac 25 kg)",
+      quantity: 75,
+    });
+  });
+
+  it("rattache le paillage exprimé en kg", () => {
+    const r = classifySupplies([s("Paillage châtaignier", 100, "kg")]);
+    expect(r.materials[0]?.factorCode).toBe(FACTOR_CODES.paillage);
+    expect(r.materials[0]?.quantity).toBe(100);
+  });
+
+  it("rattache un végétal en conteneur par pièces", () => {
+    const r = classifySupplies([s("Agapanthe 2,5L", 1, null)]);
+    expect(r.materials[0]).toEqual({
+      factorCode: FACTOR_CODES.vegetal,
+      label: "Agapanthe 2,5L",
+      quantity: 1,
+    });
+  });
+
+  it("signale les quantités absentes et les fournitures non classées", () => {
+    const r = classifySupplies([s("Vivaces", null, null), s('Nez de robinet 3/4"', 1, "pièce")]);
+    expect(r.materials).toEqual([]);
+    expect(r.unclassified).toEqual([
+      "Vivaces : quantité non précisée",
+      'Nez de robinet 3/4" : fourniture non classée dans un facteur',
+    ]);
+  });
+});

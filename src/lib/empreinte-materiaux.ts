@@ -1,0 +1,86 @@
+// Empreinte eau + carbone — rattachement automatique des fournitures Assistant AP aux facteurs.
+// Règle : une quantité n'est rattachée à un facteur que si son unité correspond à l'unité du facteur.
+// Toute ligne non rattachable est listée avec son motif, jamais devinée.
+import type { MaterialLine } from "@/lib/empreinte-eau-carbone";
+import { FACTOR_CODES } from "@/lib/empreinte-eau-carbone";
+
+export interface SupplyForImpact {
+  item: string;
+  quantityValue: number | null;
+  quantityUnit: string | null;
+}
+
+export interface MaterialClassification {
+  materials: MaterialLine[];
+  /** Un message par fourniture non rattachée. */
+  unclassified: string[];
+}
+
+const TERRE = /terre\s+v[ée]g[ée]tale/i;
+const AMENDEMENT = /amendement|terreau/i;
+const PAILLAGE = /paillage|\bBRF\b|plaquette/i;
+const VEGETAL_SIZE =
+  /(\d+(?:[.,]\d+)?)\s*L\b|\bC\d+(?:\/\d+)?\b|\bG\d+\b|godet|conteneur|\bTV\b|\bA-C\b|\bH\d\b/i;
+const COUNT_UNITS = new Set(["", "piece", "pieces", "unite", "godet", "godets", "x", "u"]);
+
+/** Normalise l'unité : minuscules, sans accents, exposant ³ → 3. */
+export function normalizeUnit(unit: string | null): string {
+  if (!unit) return "";
+  return unit
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/³/g, "3")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+/** Poids par sac écrit dans le libellé, ex. « sac 25 kg » → 25. */
+export function bagWeightKg(item: string): number | null {
+  const m = item.match(/(\d+(?:[.,]\d+)?)\s*kg\b/i);
+  return m ? Number(m[1].replace(",", ".")) : null;
+}
+
+function classifyOne(s: SupplyForImpact): { material: MaterialLine } | { reason: string } {
+  const unit = normalizeUnit(s.quantityUnit);
+  const label = s.item.trim();
+  const value = s.quantityValue;
+
+  if (value === null) return { reason: `${label} : quantité non précisée` };
+
+  if (TERRE.test(label)) {
+    if (unit === "m3") {
+      return { material: { factorCode: FACTOR_CODES.terre, label, quantity: value } };
+    }
+    return { reason: `${label} : unité « ${unit || "absente"} » non convertible en m³` };
+  }
+
+  if (AMENDEMENT.test(label) || PAILLAGE.test(label)) {
+    const factorCode = AMENDEMENT.test(label) ? FACTOR_CODES.amendement : FACTOR_CODES.paillage;
+    const bag = bagWeightKg(label);
+    if (unit === "kg") {
+      return { material: { factorCode, label, quantity: value } };
+    }
+    if (bag !== null && (COUNT_UNITS.has(unit) || unit.startsWith("sac"))) {
+      return { material: { factorCode, label, quantity: value * bag } };
+    }
+    return { reason: `${label} : poids non déductible (unité « ${unit || "absente"} »)` };
+  }
+
+  if (VEGETAL_SIZE.test(label) && COUNT_UNITS.has(unit)) {
+    return { material: { factorCode: FACTOR_CODES.vegetal, label, quantity: value } };
+  }
+
+  return { reason: `${label} : fourniture non classée dans un facteur` };
+}
+
+export function classifySupplies(supplies: SupplyForImpact[]): MaterialClassification {
+  const materials: MaterialLine[] = [];
+  const unclassified: string[] = [];
+  for (const s of supplies) {
+    const r = classifyOne(s);
+    if ("material" in r) materials.push(r.material);
+    else unclassified.push(r.reason);
+  }
+  return { materials, unclassified };
+}

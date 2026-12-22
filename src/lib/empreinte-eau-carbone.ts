@@ -8,6 +8,10 @@ export const FACTOR_CODES = {
   gazole: "carburant_gazole",
   utilitaire: "transport_utilitaire",
   eau: "eau_arrosage",
+  terre: "materiau_terre_vegetale",
+  amendement: "materiau_amendement",
+  paillage: "materiau_paillage",
+  vegetal: "vegetal_conteneur",
 } as const;
 
 export interface CarbonFactor {
@@ -36,9 +40,9 @@ export interface WorksiteImpactInputs {
   surfaceM2: number | null;
   distanceKm: number | null;
   engineFuelLitres: number | null;
-  /** false = quantités de fournitures non structurées (texte libre dans Assistant AP) : non calculable. */
-  materialsStructured: boolean;
   materials: MaterialLine[];
+  /** Fournitures non rattachables : chaque motif rend le carbone « données insuffisantes ». */
+  materialsMissing: string[];
 }
 
 export interface ImpactLine {
@@ -130,15 +134,8 @@ export function computeWorksiteImpact(
   }
 
   // Matériaux : chaque ligne utilise son propre facteur.
-  if (!inputs.materialsStructured) {
-    carbonLines.push(
-      line(
-        "Matériaux",
-        "kg CO2e",
-        null,
-        "quantités de fournitures non structurées dans Assistant AP",
-      ),
-    );
+  for (const reason of inputs.materialsMissing) {
+    carbonLines.push(line("Matériaux", "kg CO2e", null, reason));
   }
   for (const m of inputs.materials) {
     const f = usableFactor(factors, m.factorCode);
