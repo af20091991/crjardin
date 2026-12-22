@@ -23,6 +23,17 @@ export const THEME_LABELS: ChangeTheme[] = [
 // Historique des évolutions de l'application — du plus récent au plus ancien.
 export const CHANGELOG: ChangeEntry[] = [
   {
+    date: "2026-12-22",
+    version: "3.1",
+    theme: "Général",
+    title: "Empreinte eau et carbone des chantiers",
+    details: [
+      "Nouvelle page Empreinte (administration) : estimation carbone et eau par chantier.",
+      "Les données viennent d'Assistant AP ; les facteurs doivent être validés avant tout calcul.",
+      "Tant qu'une donnée ou un facteur manque, le total reste « données insuffisantes ».",
+    ],
+  },
+  {
     date: "2026-12-21",
     version: "3.0",
     theme: "Général",

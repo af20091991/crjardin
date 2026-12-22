@@ -36,12 +36,14 @@ import { Route as AuthenticatedParcMaterielIndexRouteImport } from './routes/_au
 import { Route as AuthenticatedInterventionsIndexRouteImport } from './routes/_authenticated/interventions.index'
 import { Route as AuthenticatedFichesIndexRouteImport } from './routes/_authenticated/fiches.index'
 import { Route as AuthenticatedClientsIndexRouteImport } from './routes/_authenticated/clients.index'
+import { Route as ApiPublicRappelsInterventionsRouteImport } from './routes/api/public/rappels-interventions'
 import { Route as ApiPublicRadarQuotidienRouteImport } from './routes/api/public/radar-quotidien'
 import { Route as ApiPublicPushDispatchRouteImport } from './routes/api/public/push-dispatch'
 import { Route as ApiPublicPpFullBackupRouteImport } from './routes/api/public/pp-full-backup'
 import { Route as ApiPublicPpCaBackupRouteImport } from './routes/api/public/pp-ca-backup'
-import { Route as ApiPublicEmailOpenRouteImport } from './routes/api/public/email-open'
+import { Route as ApiPublicHealthRouteImport } from './routes/api/public/health'
 import { Route as ApiPublicEmailUnsubscribeRouteImport } from './routes/api/public/email-unsubscribe'
+import { Route as ApiPublicEmailOpenRouteImport } from './routes/api/public/email-open'
 import { Route as ApiPublicDevTimeRouteImport } from './routes/api/public/dev-time'
 import { Route as ApiPublicBrevoWebhookRouteImport } from './routes/api/public/brevo-webhook'
 import { Route as ApiPublicApRemindersRouteImport } from './routes/api/public/ap-reminders'
@@ -64,6 +66,7 @@ import { Route as AuthenticatedPilotParametresRouteImport } from './routes/_auth
 import { Route as AuthenticatedPilotObjectifsRouteImport } from './routes/_authenticated/pilot.objectifs'
 import { Route as AuthenticatedPilotMappingRouteImport } from './routes/_authenticated/pilot.mapping'
 import { Route as AuthenticatedPilotFinanceRouteImport } from './routes/_authenticated/pilot.finance'
+import { Route as AuthenticatedPilotEmpreinteRouteImport } from './routes/_authenticated/pilot.empreinte'
 import { Route as AuthenticatedPilotDonneesRouteImport } from './routes/_authenticated/pilot.donnees'
 import { Route as AuthenticatedPilotDirectionRouteImport } from './routes/_authenticated/pilot.direction'
 import { Route as AuthenticatedPilotDashboardRouteImport } from './routes/_authenticated/pilot.dashboard'
@@ -234,6 +237,12 @@ const AuthenticatedClientsIndexRoute =
     path: '/clients/',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
+const ApiPublicRappelsInterventionsRoute =
+  ApiPublicRappelsInterventionsRouteImport.update({
+    id: '/api/public/rappels-interventions',
+    path: '/api/public/rappels-interventions',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiPublicRadarQuotidienRoute = ApiPublicRadarQuotidienRouteImport.update({
   id: '/api/public/radar-quotidien',
   path: '/api/public/radar-quotidien',
@@ -254,14 +263,20 @@ const ApiPublicPpCaBackupRoute = ApiPublicPpCaBackupRouteImport.update({
   path: '/api/public/pp-ca-backup',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiPublicHealthRoute = ApiPublicHealthRouteImport.update({
+  id: '/api/public/health',
+  path: '/api/public/health',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiPublicEmailUnsubscribeRoute =
+  ApiPublicEmailUnsubscribeRouteImport.update({
+    id: '/api/public/email-unsubscribe',
+    path: '/api/public/email-unsubscribe',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiPublicEmailOpenRoute = ApiPublicEmailOpenRouteImport.update({
   id: '/api/public/email-open',
   path: '/api/public/email-open',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const ApiPublicEmailUnsubscribeRoute = ApiPublicEmailUnsubscribeRouteImport.update({
-  id: '/api/public/email-unsubscribe',
-  path: '/api/public/email-unsubscribe',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiPublicDevTimeRoute = ApiPublicDevTimeRouteImport.update({
@@ -386,6 +401,12 @@ const AuthenticatedPilotFinanceRoute =
   AuthenticatedPilotFinanceRouteImport.update({
     id: '/finance',
     path: '/finance',
+    getParentRoute: () => AuthenticatedPilotRoute,
+  } as any)
+const AuthenticatedPilotEmpreinteRoute =
+  AuthenticatedPilotEmpreinteRouteImport.update({
+    id: '/empreinte',
+    path: '/empreinte',
     getParentRoute: () => AuthenticatedPilotRoute,
   } as any)
 const AuthenticatedPilotDonneesRoute =
@@ -602,6 +623,7 @@ export interface FileRoutesByFullPath {
   '/pilot/dashboard': typeof AuthenticatedPilotDashboardRoute
   '/pilot/direction': typeof AuthenticatedPilotDirectionRoute
   '/pilot/donnees': typeof AuthenticatedPilotDonneesRoute
+  '/pilot/empreinte': typeof AuthenticatedPilotEmpreinteRoute
   '/pilot/finance': typeof AuthenticatedPilotFinanceRoute
   '/pilot/mapping': typeof AuthenticatedPilotMappingRoute
   '/pilot/objectifs': typeof AuthenticatedPilotObjectifsRoute
@@ -626,10 +648,12 @@ export interface FileRoutesByFullPath {
   '/api/public/dev-time': typeof ApiPublicDevTimeRoute
   '/api/public/email-open': typeof ApiPublicEmailOpenRoute
   '/api/public/email-unsubscribe': typeof ApiPublicEmailUnsubscribeRoute
+  '/api/public/health': typeof ApiPublicHealthRoute
   '/api/public/pp-ca-backup': typeof ApiPublicPpCaBackupRoute
   '/api/public/pp-full-backup': typeof ApiPublicPpFullBackupRoute
   '/api/public/push-dispatch': typeof ApiPublicPushDispatchRoute
   '/api/public/radar-quotidien': typeof ApiPublicRadarQuotidienRoute
+  '/api/public/rappels-interventions': typeof ApiPublicRappelsInterventionsRoute
   '/clients/': typeof AuthenticatedClientsIndexRoute
   '/fiches/': typeof AuthenticatedFichesIndexRoute
   '/interventions/': typeof AuthenticatedInterventionsIndexRoute
@@ -685,6 +709,7 @@ export interface FileRoutesByTo {
   '/pilot/dashboard': typeof AuthenticatedPilotDashboardRoute
   '/pilot/direction': typeof AuthenticatedPilotDirectionRoute
   '/pilot/donnees': typeof AuthenticatedPilotDonneesRoute
+  '/pilot/empreinte': typeof AuthenticatedPilotEmpreinteRoute
   '/pilot/finance': typeof AuthenticatedPilotFinanceRoute
   '/pilot/mapping': typeof AuthenticatedPilotMappingRoute
   '/pilot/objectifs': typeof AuthenticatedPilotObjectifsRoute
@@ -709,10 +734,12 @@ export interface FileRoutesByTo {
   '/api/public/dev-time': typeof ApiPublicDevTimeRoute
   '/api/public/email-open': typeof ApiPublicEmailOpenRoute
   '/api/public/email-unsubscribe': typeof ApiPublicEmailUnsubscribeRoute
+  '/api/public/health': typeof ApiPublicHealthRoute
   '/api/public/pp-ca-backup': typeof ApiPublicPpCaBackupRoute
   '/api/public/pp-full-backup': typeof ApiPublicPpFullBackupRoute
   '/api/public/push-dispatch': typeof ApiPublicPushDispatchRoute
   '/api/public/radar-quotidien': typeof ApiPublicRadarQuotidienRoute
+  '/api/public/rappels-interventions': typeof ApiPublicRappelsInterventionsRoute
   '/clients': typeof AuthenticatedClientsIndexRoute
   '/fiches': typeof AuthenticatedFichesIndexRoute
   '/interventions': typeof AuthenticatedInterventionsIndexRoute
@@ -772,6 +799,7 @@ export interface FileRoutesById {
   '/_authenticated/pilot/dashboard': typeof AuthenticatedPilotDashboardRoute
   '/_authenticated/pilot/direction': typeof AuthenticatedPilotDirectionRoute
   '/_authenticated/pilot/donnees': typeof AuthenticatedPilotDonneesRoute
+  '/_authenticated/pilot/empreinte': typeof AuthenticatedPilotEmpreinteRoute
   '/_authenticated/pilot/finance': typeof AuthenticatedPilotFinanceRoute
   '/_authenticated/pilot/mapping': typeof AuthenticatedPilotMappingRoute
   '/_authenticated/pilot/objectifs': typeof AuthenticatedPilotObjectifsRoute
@@ -796,10 +824,12 @@ export interface FileRoutesById {
   '/api/public/dev-time': typeof ApiPublicDevTimeRoute
   '/api/public/email-open': typeof ApiPublicEmailOpenRoute
   '/api/public/email-unsubscribe': typeof ApiPublicEmailUnsubscribeRoute
+  '/api/public/health': typeof ApiPublicHealthRoute
   '/api/public/pp-ca-backup': typeof ApiPublicPpCaBackupRoute
   '/api/public/pp-full-backup': typeof ApiPublicPpFullBackupRoute
   '/api/public/push-dispatch': typeof ApiPublicPushDispatchRoute
   '/api/public/radar-quotidien': typeof ApiPublicRadarQuotidienRoute
+  '/api/public/rappels-interventions': typeof ApiPublicRappelsInterventionsRoute
   '/_authenticated/clients/': typeof AuthenticatedClientsIndexRoute
   '/_authenticated/fiches/': typeof AuthenticatedFichesIndexRoute
   '/_authenticated/interventions/': typeof AuthenticatedInterventionsIndexRoute
@@ -859,6 +889,7 @@ export interface FileRouteTypes {
     | '/pilot/dashboard'
     | '/pilot/direction'
     | '/pilot/donnees'
+    | '/pilot/empreinte'
     | '/pilot/finance'
     | '/pilot/mapping'
     | '/pilot/objectifs'
@@ -883,10 +914,12 @@ export interface FileRouteTypes {
     | '/api/public/dev-time'
     | '/api/public/email-open'
     | '/api/public/email-unsubscribe'
+    | '/api/public/health'
     | '/api/public/pp-ca-backup'
     | '/api/public/pp-full-backup'
     | '/api/public/push-dispatch'
     | '/api/public/radar-quotidien'
+    | '/api/public/rappels-interventions'
     | '/clients/'
     | '/fiches/'
     | '/interventions/'
@@ -942,6 +975,7 @@ export interface FileRouteTypes {
     | '/pilot/dashboard'
     | '/pilot/direction'
     | '/pilot/donnees'
+    | '/pilot/empreinte'
     | '/pilot/finance'
     | '/pilot/mapping'
     | '/pilot/objectifs'
@@ -966,10 +1000,12 @@ export interface FileRouteTypes {
     | '/api/public/dev-time'
     | '/api/public/email-open'
     | '/api/public/email-unsubscribe'
+    | '/api/public/health'
     | '/api/public/pp-ca-backup'
     | '/api/public/pp-full-backup'
     | '/api/public/push-dispatch'
     | '/api/public/radar-quotidien'
+    | '/api/public/rappels-interventions'
     | '/clients'
     | '/fiches'
     | '/interventions'
@@ -1028,6 +1064,7 @@ export interface FileRouteTypes {
     | '/_authenticated/pilot/dashboard'
     | '/_authenticated/pilot/direction'
     | '/_authenticated/pilot/donnees'
+    | '/_authenticated/pilot/empreinte'
     | '/_authenticated/pilot/finance'
     | '/_authenticated/pilot/mapping'
     | '/_authenticated/pilot/objectifs'
@@ -1052,10 +1089,12 @@ export interface FileRouteTypes {
     | '/api/public/dev-time'
     | '/api/public/email-open'
     | '/api/public/email-unsubscribe'
+    | '/api/public/health'
     | '/api/public/pp-ca-backup'
     | '/api/public/pp-full-backup'
     | '/api/public/push-dispatch'
     | '/api/public/radar-quotidien'
+    | '/api/public/rappels-interventions'
     | '/_authenticated/clients/'
     | '/_authenticated/fiches/'
     | '/_authenticated/interventions/'
@@ -1087,10 +1126,12 @@ export interface RootRouteChildren {
   ApiPublicDevTimeRoute: typeof ApiPublicDevTimeRoute
   ApiPublicEmailOpenRoute: typeof ApiPublicEmailOpenRoute
   ApiPublicEmailUnsubscribeRoute: typeof ApiPublicEmailUnsubscribeRoute
+  ApiPublicHealthRoute: typeof ApiPublicHealthRoute
   ApiPublicPpCaBackupRoute: typeof ApiPublicPpCaBackupRoute
   ApiPublicPpFullBackupRoute: typeof ApiPublicPpFullBackupRoute
   ApiPublicPushDispatchRoute: typeof ApiPublicPushDispatchRoute
   ApiPublicRadarQuotidienRoute: typeof ApiPublicRadarQuotidienRoute
+  ApiPublicRappelsInterventionsRoute: typeof ApiPublicRappelsInterventionsRoute
   LovableEmailTransactionalPreviewRoute: typeof LovableEmailTransactionalPreviewRoute
 }
 
@@ -1285,6 +1326,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedClientsIndexRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/api/public/rappels-interventions': {
+      id: '/api/public/rappels-interventions'
+      path: '/api/public/rappels-interventions'
+      fullPath: '/api/public/rappels-interventions'
+      preLoaderRoute: typeof ApiPublicRappelsInterventionsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/radar-quotidien': {
       id: '/api/public/radar-quotidien'
       path: '/api/public/radar-quotidien'
@@ -1313,11 +1361,11 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicPpCaBackupRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/api/public/email-open': {
-      id: '/api/public/email-open'
-      path: '/api/public/email-open'
-      fullPath: '/api/public/email-open'
-      preLoaderRoute: typeof ApiPublicEmailOpenRouteImport
+    '/api/public/health': {
+      id: '/api/public/health'
+      path: '/api/public/health'
+      fullPath: '/api/public/health'
+      preLoaderRoute: typeof ApiPublicHealthRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/public/email-unsubscribe': {
@@ -1325,6 +1373,13 @@ declare module '@tanstack/react-router' {
       path: '/api/public/email-unsubscribe'
       fullPath: '/api/public/email-unsubscribe'
       preLoaderRoute: typeof ApiPublicEmailUnsubscribeRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/public/email-open': {
+      id: '/api/public/email-open'
+      path: '/api/public/email-open'
+      fullPath: '/api/public/email-open'
+      preLoaderRoute: typeof ApiPublicEmailOpenRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/public/dev-time': {
@@ -1479,6 +1534,13 @@ declare module '@tanstack/react-router' {
       path: '/finance'
       fullPath: '/pilot/finance'
       preLoaderRoute: typeof AuthenticatedPilotFinanceRouteImport
+      parentRoute: typeof AuthenticatedPilotRoute
+    }
+    '/_authenticated/pilot/empreinte': {
+      id: '/_authenticated/pilot/empreinte'
+      path: '/empreinte'
+      fullPath: '/pilot/empreinte'
+      preLoaderRoute: typeof AuthenticatedPilotEmpreinteRouteImport
       parentRoute: typeof AuthenticatedPilotRoute
     }
     '/_authenticated/pilot/donnees': {
@@ -1718,6 +1780,7 @@ interface AuthenticatedPilotRouteChildren {
   AuthenticatedPilotDashboardRoute: typeof AuthenticatedPilotDashboardRoute
   AuthenticatedPilotDirectionRoute: typeof AuthenticatedPilotDirectionRoute
   AuthenticatedPilotDonneesRoute: typeof AuthenticatedPilotDonneesRoute
+  AuthenticatedPilotEmpreinteRoute: typeof AuthenticatedPilotEmpreinteRoute
   AuthenticatedPilotFinanceRoute: typeof AuthenticatedPilotFinanceRoute
   AuthenticatedPilotMappingRoute: typeof AuthenticatedPilotMappingRoute
   AuthenticatedPilotObjectifsRoute: typeof AuthenticatedPilotObjectifsRoute
@@ -1758,6 +1821,7 @@ const AuthenticatedPilotRouteChildren: AuthenticatedPilotRouteChildren = {
   AuthenticatedPilotDashboardRoute: AuthenticatedPilotDashboardRoute,
   AuthenticatedPilotDirectionRoute: AuthenticatedPilotDirectionRoute,
   AuthenticatedPilotDonneesRoute: AuthenticatedPilotDonneesRoute,
+  AuthenticatedPilotEmpreinteRoute: AuthenticatedPilotEmpreinteRoute,
   AuthenticatedPilotFinanceRoute: AuthenticatedPilotFinanceRoute,
   AuthenticatedPilotMappingRoute: AuthenticatedPilotMappingRoute,
   AuthenticatedPilotObjectifsRoute: AuthenticatedPilotObjectifsRoute,
@@ -1869,10 +1933,12 @@ const rootRouteChildren: RootRouteChildren = {
   ApiPublicDevTimeRoute: ApiPublicDevTimeRoute,
   ApiPublicEmailOpenRoute: ApiPublicEmailOpenRoute,
   ApiPublicEmailUnsubscribeRoute: ApiPublicEmailUnsubscribeRoute,
+  ApiPublicHealthRoute: ApiPublicHealthRoute,
   ApiPublicPpCaBackupRoute: ApiPublicPpCaBackupRoute,
   ApiPublicPpFullBackupRoute: ApiPublicPpFullBackupRoute,
   ApiPublicPushDispatchRoute: ApiPublicPushDispatchRoute,
   ApiPublicRadarQuotidienRoute: ApiPublicRadarQuotidienRoute,
+  ApiPublicRappelsInterventionsRoute: ApiPublicRappelsInterventionsRoute,
   LovableEmailTransactionalPreviewRoute: LovableEmailTransactionalPreviewRoute,
 }
 export const routeTree = rootRouteImport
