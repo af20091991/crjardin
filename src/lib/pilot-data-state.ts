@@ -42,6 +42,13 @@ export interface QueryLike<T> {
  */
 export const STALE_AFTER_MS = 5 * 60 * 1000;
 
+/**
+ * Rechargement automatique des données du tableau de bord pendant que la page
+ * est visible. Doit rester nettement inférieur à STALE_AFTER_MS : sinon une page
+ * laissée ouverte affiche « potentiellement périmées » alors que le réseau fonctionne.
+ */
+export const PILOT_AUTO_REFRESH_MS = 2 * 60 * 1000;
+
 export function formatFreshness(updatedAt: Date | null): string {
   if (!updatedAt) return "fraîcheur non disponible";
   return `actualisé à ${updatedAt.toLocaleTimeString("fr-FR", {
@@ -113,7 +120,12 @@ export function resourceState<T>(
       unreliable: false,
     };
   }
-  return { ...base, status: "success", message: `${label} : données disponibles.`, unreliable: false };
+  return {
+    ...base,
+    status: "success",
+    message: `${label} : données disponibles.`,
+    unreliable: false,
+  };
 }
 
 function defaultIsEmpty(data: unknown): boolean {

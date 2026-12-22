@@ -34,7 +34,7 @@ import {
   type SeriesDef,
 } from "@/components/pilot/DashboardCharts";
 import { DataHealthBar, DataStateNotice } from "@/components/pilot/DataStateNotice";
-import { resourceState } from "@/lib/pilot-data-state";
+import { resourceState, PILOT_AUTO_REFRESH_MS } from "@/lib/pilot-data-state";
 import { EmptyState } from "@/components/pilot/EmptyState";
 import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
@@ -167,23 +167,43 @@ function DashboardPage() {
   const [showAllCommunes, setShowAllCommunes] = useState(false);
   const entityStatuses = useEntityStatuses();
 
-  const chargeRows = useQuery({ queryKey: ["pilot-charge-rows"], queryFn: listChargeRows });
-  const hoursRows = useQuery({ queryKey: ["pilot-hours", year], queryFn: () => listHours(year) });
+  const chargeRows = useQuery({
+    refetchInterval: PILOT_AUTO_REFRESH_MS,
+    queryKey: ["pilot-charge-rows"],
+    queryFn: listChargeRows,
+  });
+  const hoursRows = useQuery({
+    refetchInterval: PILOT_AUTO_REFRESH_MS,
+    queryKey: ["pilot-hours", year],
+    queryFn: () => listHours(year),
+  });
   const caEntries = useQuery({
+    refetchInterval: PILOT_AUTO_REFRESH_MS,
     queryKey: ["pilot-ca-entries", year],
     queryFn: () => listCaEntries(year),
   });
   const hoursLedger = useQuery({
+    refetchInterval: PILOT_AUTO_REFRESH_MS,
     queryKey: ["pilot-hours-ledger", year],
     queryFn: () => fetchHoursLedger(year),
   });
-  const missions = useQuery({ queryKey: ["sst-missions"], queryFn: listMissions });
+  const missions = useQuery({
+    refetchInterval: PILOT_AUTO_REFRESH_MS,
+    queryKey: ["sst-missions"],
+    queryFn: listMissions,
+  });
   const subcontractors = useQuery({
+    refetchInterval: PILOT_AUTO_REFRESH_MS,
     queryKey: ["sst-subcontractors"],
     queryFn: listSubcontractors,
   });
-  const notifications = useQuery({ queryKey: ["notifications"], queryFn: listNotifications });
+  const notifications = useQuery({
+    refetchInterval: PILOT_AUTO_REFRESH_MS,
+    queryKey: ["notifications"],
+    queryFn: listNotifications,
+  });
   const siteWeb = useQuery({
+    refetchInterval: PILOT_AUTO_REFRESH_MS,
     queryKey: ["site-web-dashboard", year],
     queryFn: loadSiteSnapshot,
     staleTime: 1000 * 60 * 15,
