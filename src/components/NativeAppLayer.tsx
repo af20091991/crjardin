@@ -1,3 +1,4 @@
+import { isOfflineSimulationOn } from "@/lib/offline-simulation";
 import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import { useQueryClient } from "@tanstack/react-query";
@@ -30,6 +31,7 @@ export function NativeAppLayer() {
   const native = isNativeApp();
   const appLike = native || isStandalonePwa();
   const [offline, setOffline] = useState(false);
+  const simulated = isOfflineSimulationOn();
   const [locked, setLocked] = useState(false);
   const hiddenAt = useRef<number | null>(null);
   usePushRegistration();
@@ -210,7 +212,16 @@ export function NativeAppLayer() {
 
   return (
     <>
-      {offline && (
+      {simulated && (
+        <div
+          role="status"
+          className="fixed inset-x-0 top-0 z-[60] flex items-center justify-center gap-2 bg-accent px-3 pb-1.5 pt-[calc(env(safe-area-inset-top)+0.375rem)] text-xs font-medium text-accent-foreground"
+        >
+          <WifiOff className="h-3.5 w-3.5" />
+          Mode hors ligne simulé (test) — les écritures sont mises en file d&apos;attente
+        </div>
+      )}
+      {offline && !simulated && (
         <div
           role="status"
           className="fixed inset-x-0 top-0 z-[60] flex items-center justify-center gap-2 bg-destructive px-3 pb-1.5 pt-[calc(env(safe-area-inset-top)+0.375rem)] text-xs font-medium text-destructive-foreground"
