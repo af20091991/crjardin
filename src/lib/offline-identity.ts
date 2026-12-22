@@ -70,7 +70,7 @@ export function rememberLoginEmail(email: string): void {
 export function readRememberedEmail(): string {
   if (typeof window === "undefined") return "";
   const value = readJson<string>(EMAIL_KEY);
-  return typeof value === "string" ? value : "";
+  return typeof value === "string" ? value.trim() : "";
 }
 
 /**

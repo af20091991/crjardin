@@ -48,7 +48,7 @@ function AuthPage() {
       }
       if (mode === "signup") {
         const { data, error } = await supabase.auth.signUp({
-          email,
+          email: email.trim(),
           password,
           options: {
             emailRedirectTo: window.location.origin,
@@ -67,9 +67,10 @@ function AuthPage() {
         toast.success("Compte créé. Il doit être validé par un administrateur avant l'accès.");
         setMode("signin");
       } else {
-        const { error } = await supabase.auth.signInWithPassword({ email, password });
+        const cleanEmail = email.trim();
+        const { error } = await supabase.auth.signInWithPassword({ email: cleanEmail, password });
         if (error) throw error;
-        rememberLoginEmail(email);
+        rememberLoginEmail(cleanEmail);
         if (!biometricLoginEnabled() && (await canOfferBiometricLogin())) {
           if (window.confirm("Se connecter avec l'empreinte la prochaine fois ?")) {
             await saveBiometricLogin(email.trim(), password);
