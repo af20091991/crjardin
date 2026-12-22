@@ -1,0 +1,359 @@
+// Empreinte eau + carbone des chantiers. Calcul dans src/lib/empreinte-eau-carbone.ts.
+// Aucun facteur n'est inventé : tant qu'un facteur n'est pas validé, le total reste « données insuffisantes ».
+import { useState } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { supabase } from "@/integrations/supabase/client";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Badge } from "@/components/ui/badge";
+import { Checkbox } from "@/components/ui/checkbox";
+import { useRole } from "@/hooks/use-role";
+
+import {
+  computeWorksiteImpact,
+  type CarbonFactor,
+  type FactorMap,
+} from "@/lib/empreinte-eau-carbone";
+
+// Tables ajoutées par la migration 20261222090000 : absentes des types générés pour l'instant.
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+const apFrom = (table: string) => (supabase.from as any)(table);
+
+interface WorksiteRow {
+  id: string;
+  client_label: string;
+  scheduled_date: string | null;
+  date_label: string | null;
+}
+
+interface InputRow {
+  worksite_id: string;
+  surface_m2: number | null;
+  distance_km: number | null;
+  engine_fuel_litres: number | null;
+  notes: string | null;
+}
+
+interface DraftInputs {
+  surface: string;
+  distance: string;
+  fuel: string;
+}
+
+function parseNumber(value: string): number | null {
+  const normalized = value.trim().replace(",", ".");
+  if (normalized === "") return null;
+  const n = Number(normalized);
+  return Number.isFinite(n) && n >= 0 ? n : null;
+}
+
+function formatValue(value: number | null, unit: string): string {
+  if (value === null) return "données insuffisantes";
+  return `${Math.round(value).toLocaleString("fr-FR")} ${unit}`;
+}
+
+function formatDate(row: WorksiteRow): string {
+  if (row.scheduled_date) return new Date(row.scheduled_date).toLocaleDateString("fr-FR");
+  return row.date_label ?? "date non fixée";
+}
+
+export function EmpreintePage() {
+  const qc = useQueryClient();
+  // Écriture réservée à l'administrateur (politiques RLS de la migration) ; le super lecteur reste en lecture.
+  const { isAdmin, isSuperLecteur } = useRole();
+  const canEdit = isAdmin && !isSuperLecteur;
+
+  const { data, isLoading, error } = useQuery({
+    queryKey: ["pilot-empreinte"],
+    queryFn: async () => {
+      const [w, f, i] = await Promise.all([
+        supabase
+          .from("ap_worksites")
+          .select("id, client_label, scheduled_date, date_label")
+          .order("scheduled_date", { ascending: false, nullsFirst: false }),
+        apFrom("pilot_carbon_factors").select("*").order("code"),
+        apFrom("pilot_worksite_impact_inputs").select("*"),
+      ]);
+      if (w.error) throw w.error;
+      if (f.error) throw f.error;
+      if (i.error) throw i.error;
+      return {
+        worksites: (w.data ?? []) as WorksiteRow[],
+        factors: (f.data ?? []) as CarbonFactor[],
+        inputs: (i.data ?? []) as InputRow[],
+      };
+    },
+  });
+
+  if (isLoading) return <p className="p-6 text-sm text-muted-foreground">Chargement…</p>;
+  if (error) {
+    return (
+      <p className="p-6 text-sm text-destructive">
+        Impossible de charger le module : {(error as Error).message}
+      </p>
+    );
+  }
+  if (!data) return null;
+
+  const factors: FactorMap = Object.fromEntries(data.factors.map((f) => [f.code, f]));
+  const inputsByWorksite = new Map(data.inputs.map((r) => [r.worksite_id, r]));
+  const validatedCount = data.factors.filter(
+    (f) => f.status === "valide" && f.value !== null,
+  ).length;
+
+  return (
+    <div className="mx-auto max-w-5xl space-y-6 p-4 md:p-6">
+      <header>
+        <h1 className="font-serif text-2xl text-primary">Empreinte eau + carbone</h1>
+        <p className="text-sm text-muted-foreground">
+          Estimation par chantier. Les données viennent d'Assistant AP ; les facteurs doivent être
+          validés avant tout calcul. {validatedCount} facteur(s) sur {data.factors.length} sont
+          validés.
+        </p>
+      </header>
+
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-base">Facteurs d'émission</CardTitle>
+        </CardHeader>
+        <CardContent className="space-y-3">
+          {data.factors.map((f) => (
+            <FactorRow
+              key={f.code}
+              factor={f}
+              canEdit={canEdit}
+              onSaved={() => qc.invalidateQueries({ queryKey: ["pilot-empreinte"] })}
+            />
+          ))}
+        </CardContent>
+      </Card>
+
+      <section className="space-y-4">
+        <h2 className="font-serif text-lg text-primary">Chantiers</h2>
+        {data.worksites.length === 0 && (
+          <p className="text-sm text-muted-foreground">Aucun chantier dans Assistant AP.</p>
+        )}
+        {data.worksites.map((w) => (
+          <WorksiteCard
+            key={w.id}
+            worksite={w}
+            input={inputsByWorksite.get(w.id)}
+            factors={factors}
+            canEdit={canEdit}
+            onSaved={() => qc.invalidateQueries({ queryKey: ["pilot-empreinte"] })}
+          />
+        ))}
+      </section>
+    </div>
+  );
+}
+
+function FactorRow({
+  factor,
+  canEdit,
+  onSaved,
+}: {
+  factor: CarbonFactor;
+  canEdit: boolean;
+  onSaved: () => void;
+}) {
+  const [value, setValue] = useState(factor.value === null ? "" : String(factor.value));
+  const [validated, setValidated] = useState(factor.status === "valide");
+  const [saving, setSaving] = useState(false);
+  const [message, setMessage] = useState<string | null>(null);
+
+  async function save() {
+    const parsed = parseNumber(value);
+    if (validated && parsed === null) {
+      setMessage("Un facteur validé doit avoir une valeur.");
+      return;
+    }
+    setSaving(true);
+    const { error } = await apFrom("pilot_carbon_factors")
+      .update({ value: parsed, status: validated ? "valide" : "a_sourcer" })
+      .eq("code", factor.code);
+    setSaving(false);
+    setMessage(error ? `Erreur : ${error.message}` : "Enregistré.");
+    if (!error) onSaved();
+  }
+
+  return (
+    <div className="grid gap-2 border-b pb-3 last:border-0 md:grid-cols-[1fr_120px_auto] md:items-end">
+      <div>
+        <div className="flex items-center gap-2">
+          <span className="font-medium">{factor.label}</span>
+          <Badge variant={factor.status === "valide" ? "default" : "outline"}>
+            {factor.status === "valide" ? "Validé" : "À sourcer"}
+          </Badge>
+        </div>
+        <p className="text-xs text-muted-foreground">
+          Unité : {factor.unit} · Source : {factor.source || "non renseignée"}
+        </p>
+      </div>
+      <div>
+        <Label className="text-xs">Valeur</Label>
+        <Input
+          inputMode="decimal"
+          value={value}
+          disabled={!canEdit}
+          onChange={(e) => setValue(e.target.value)}
+          placeholder="à renseigner"
+        />
+      </div>
+      {canEdit && (
+        <div className="flex items-center gap-3">
+          <label className="flex items-center gap-2 text-xs">
+            <Checkbox checked={validated} onCheckedChange={(c) => setValidated(c === true)} />
+            Validé
+          </label>
+          <Button size="sm" onClick={save} disabled={saving}>
+            Enregistrer
+          </Button>
+        </div>
+      )}
+      {message && <p className="text-xs text-muted-foreground md:col-span-3">{message}</p>}
+    </div>
+  );
+}
+
+function WorksiteCard({
+  worksite,
+  input,
+  factors,
+  canEdit,
+  onSaved,
+}: {
+  worksite: WorksiteRow;
+  input: InputRow | undefined;
+  factors: FactorMap;
+  canEdit: boolean;
+  onSaved: () => void;
+}) {
+  const [draft, setDraft] = useState<DraftInputs>({
+    surface: input?.surface_m2 == null ? "" : String(input.surface_m2),
+    distance: input?.distance_km == null ? "" : String(input.distance_km),
+    fuel: input?.engine_fuel_litres == null ? "" : String(input.engine_fuel_litres),
+  });
+  const [saving, setSaving] = useState(false);
+  const [message, setMessage] = useState<string | null>(null);
+
+  const impact = computeWorksiteImpact(
+    {
+      surfaceM2: parseNumber(draft.surface),
+      distanceKm: parseNumber(draft.distance),
+      engineFuelLitres: parseNumber(draft.fuel),
+      // Les quantités des fournitures sont en texte libre dans Assistant AP : non calculables en v1.
+      materialsStructured: false,
+      materials: [],
+    },
+    factors,
+  );
+
+  async function save() {
+    setSaving(true);
+    const { error } = await apFrom("pilot_worksite_impact_inputs").upsert(
+      {
+        worksite_id: worksite.id,
+        surface_m2: parseNumber(draft.surface),
+        distance_km: parseNumber(draft.distance),
+        engine_fuel_litres: parseNumber(draft.fuel),
+      },
+      { onConflict: "worksite_id" },
+    );
+    setSaving(false);
+    setMessage(error ? `Erreur : ${error.message}` : "Enregistré.");
+    if (!error) onSaved();
+  }
+
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle className="text-base">
+          {worksite.client_label}{" "}
+          <span className="text-sm font-normal text-muted-foreground">
+            · {formatDate(worksite)}
+          </span>
+        </CardTitle>
+      </CardHeader>
+      <CardContent className="space-y-4">
+        <div className="grid gap-3 md:grid-cols-3">
+          <Field
+            label="Surface (m²)"
+            value={draft.surface}
+            disabled={!canEdit}
+            onChange={(v) => setDraft({ ...draft, surface: v })}
+          />
+          <Field
+            label="Distance fournisseur / chantier (km, aller simple)"
+            value={draft.distance}
+            disabled={!canEdit}
+            onChange={(v) => setDraft({ ...draft, distance: v })}
+          />
+          <Field
+            label="Carburant des engins (L)"
+            value={draft.fuel}
+            disabled={!canEdit}
+            onChange={(v) => setDraft({ ...draft, fuel: v })}
+          />
+        </div>
+
+        <div className="grid gap-2 text-sm md:grid-cols-2">
+          <div>
+            <p className="text-xs text-muted-foreground">Carbone</p>
+            <p className="font-medium">{formatValue(impact.carbonKgCo2e, "kg CO2e")}</p>
+          </div>
+          <div>
+            <p className="text-xs text-muted-foreground">Eau</p>
+            <p className="font-medium">{formatValue(impact.waterLitres, "L")}</p>
+          </div>
+        </div>
+
+        {impact.missing.length > 0 && (
+          <div className="rounded-md bg-muted/50 p-3 text-xs">
+            <p className="mb-1 font-medium">Données manquantes</p>
+            <ul className="list-disc space-y-0.5 pl-4">
+              {impact.missing.map((m) => (
+                <li key={m}>{m}</li>
+              ))}
+            </ul>
+          </div>
+        )}
+
+        {canEdit && (
+          <div className="flex items-center gap-3">
+            <Button size="sm" onClick={save} disabled={saving}>
+              Enregistrer les saisies
+            </Button>
+            {message && <span className="text-xs text-muted-foreground">{message}</span>}
+          </div>
+        )}
+      </CardContent>
+    </Card>
+  );
+}
+
+function Field({
+  label,
+  value,
+  disabled,
+  onChange,
+}: {
+  label: string;
+  value: string;
+  disabled: boolean;
+  onChange: (v: string) => void;
+}) {
+  return (
+    <div>
+      <Label className="text-xs">{label}</Label>
+      <Input
+        inputMode="decimal"
+        value={value}
+        disabled={disabled}
+        onChange={(e) => onChange(e.target.value)}
+      />
+    </div>
+  );
+}
