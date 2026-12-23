@@ -20,6 +20,9 @@ const TERRE = /terre\s+v[ée]g[ée]tale/i;
 const AMENDEMENT = /amendement|terreau/i;
 const PAILLAGE = /paillage|\bBRF\b|plaquette/i;
 const BRF = /\bBRF\b/i;
+/** Arbre de calibre 10/12 : conteneur de 45 L (hypothèse validée par l'utilisateur). */
+const ARBRE_10_12 = /arbre\s+10\s*\/\s*12/i;
+const ARBRE_10_12_LITRES = 45;
 /** Masse volumique de la terre végétale : 1,4 t/m³, donnée fournie par l'utilisateur (non sourcée). */
 export const TERRE_DENSITY_T_M3 = 1.4;
 /**
@@ -100,6 +103,17 @@ function classifyOne(s: SupplyForImpact): { material: MaterialLine } | { reason:
 
   if (COUNT_UNITS.has(unit) && GODET_8CM.test(label)) {
     return { material: { factorCode: FACTOR_CODES.vegetalGodet, label, quantity: value } };
+  }
+
+  // Hypothèse validée par l'utilisateur : les arbres 10/12 sont en conteneur de 45 L.
+  if (COUNT_UNITS.has(unit) && ARBRE_10_12.test(label)) {
+    return {
+      material: {
+        factorCode: FACTOR_CODES.vegetalImport,
+        label,
+        quantity: value * ARBRE_10_12_LITRES,
+      },
+    };
   }
 
   if (COUNT_UNITS.has(unit)) {

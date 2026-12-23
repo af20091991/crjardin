@@ -111,4 +111,12 @@ describe("Empreinte — rattachement des fournitures", () => {
     expect(r.materials[0]?.factorCode).toBe(FACTOR_CODES.terre);
     expect(r.materials[0]?.quantity).toBeCloseTo(18 / 1.4, 6);
   });
+
+  it("arbre 10/12 : conteneur de 45 L, rattaché au végétal importé", () => {
+    const r = classifySupplies([s("Arbre 10/12 - A3", 1, "pièce")]);
+    expect(r.unclassified).toEqual([]);
+    expect(r.materials).toEqual([
+      { factorCode: FACTOR_CODES.vegetalImport, label: "Arbre 10/12 - A3", quantity: 45 },
+    ]);
+  });
 });
