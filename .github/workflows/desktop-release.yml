@@ -38,15 +38,15 @@ jobs:
       - name: Déterminer la version à publier
         shell: bash
         run: |
-          if [ -n "$INPUT_VERSION" ]; then
-            V="$INPUT_VERSION"
-          else
-            V="${GITHUB_REF_NAME#desktop-v}"
+          # Source unique : la version du changelog (APP_VERSION). Une version saisie ou un tag
+          # qui ne correspond pas est refusé, pour ne jamais publier un bureau désynchronisé.
+          V=$(node scripts/sync-versions.mjs --print)
+          REQUESTED="${INPUT_VERSION:-${GITHUB_REF_NAME#desktop-v}}"
+          case "$REQUESTED" in *.*.*) ;; *) REQUESTED="$REQUESTED.0" ;; esac
+          if [ -n "$REQUESTED" ] && [ "$REQUESTED" != "$V" ]; then
+            echo "Version demandée $REQUESTED ≠ version du changelog $V : refus." >&2
+            exit 1
           fi
-          case "$V" in
-            *.*.*) ;;
-            *) V="$V.0" ;;
-          esac
           echo "VERSION=$V" >> "$GITHUB_ENV"
           echo "Version publiée : $V"
 

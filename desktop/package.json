@@ -1,7 +1,7 @@
 {
   "name": "pp-desktop",
   "productName": "Pilot Pro",
-  "version": "0.1.0",
+  "version": "3.2.0",
   "description": "Application Windows de Pilot Pro (PP) : même application, mode hors ligne de lecture.",
   "private": true,
   "main": "main.cjs",
