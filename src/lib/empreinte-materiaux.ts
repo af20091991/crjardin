@@ -19,8 +19,6 @@ export interface MaterialClassification {
 const TERRE = /terre\s+v[ée]g[ée]tale/i;
 const AMENDEMENT = /amendement|terreau/i;
 const PAILLAGE = /paillage|\bBRF\b|plaquette/i;
-const VEGETAL_SIZE =
-  /(\d+(?:[.,]\d+)?)\s*L\b|\bC\d+(?:\/\d+)?\b|\bG\d+\b|godet|conteneur|\bTV\b|\bA-C\b|\bH\d\b/i;
 const GODET_8CM = /godet|\b8\s*cm\b/i;
 /** Seuil au-delà duquel un végétal est considéré comme importé (ex. Espagne). */
 export const LOCAL_MAX_LITRES = 5;
@@ -90,10 +88,6 @@ function classifyOne(s: SupplyForImpact): { material: MaterialLine } | { reason:
         litres <= LOCAL_MAX_LITRES ? FACTOR_CODES.vegetalLocal : FACTOR_CODES.vegetalImport;
       return { material: { factorCode: code, label, quantity: value * litres } };
     }
-  }
-
-  if (VEGETAL_SIZE.test(label) && COUNT_UNITS.has(unit)) {
-    return { material: { factorCode: FACTOR_CODES.vegetal, label, quantity: value } };
   }
 
   return { reason: `${label} : fourniture non classée dans un facteur` };

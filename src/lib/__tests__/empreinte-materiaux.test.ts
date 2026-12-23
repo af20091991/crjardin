@@ -77,6 +77,12 @@ describe("Empreinte — rattachement des fournitures", () => {
     ]);
   });
 
+  it("ne devine pas le calibre : un végétal sans volume reconnu reste non classé", () => {
+    const r = classifySupplies([s("Arbuste de haie G8", 2, null)]);
+    expect(r.materials).toEqual([]);
+    expect(r.unclassified[0]).toContain("non classée dans un facteur");
+  });
+
   it("signale les quantités absentes et les fournitures non classées", () => {
     const r = classifySupplies([s("Vivaces", null, null), s('Nez de robinet 3/4"', 1, "pièce")]);
     expect(r.materials).toEqual([]);

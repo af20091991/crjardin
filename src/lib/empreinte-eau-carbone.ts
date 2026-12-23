@@ -12,7 +12,6 @@ export const FACTOR_CODES = {
   terre: "materiau_terre_vegetale",
   amendement: "materiau_amendement",
   paillage: "materiau_paillage",
-  vegetal: "vegetal_conteneur",
   /** Végétaux produits sur place : godet 8 cm (kgCO2e / plant). */
   vegetalGodet: "vegetal_godet_8cm",
   /** Végétaux produits sur place, 2 à 5 L (kgCO2e / litre de pot). */
