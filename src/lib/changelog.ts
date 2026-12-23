@@ -23,6 +23,17 @@ export const THEME_LABELS: ChangeTheme[] = [
 // Historique des évolutions de l'application — du plus récent au plus ancien.
 export const CHANGELOG: ChangeEntry[] = [
   {
+    date: "2026-12-23",
+    version: "3.2",
+    theme: "Clients",
+    title: "Calendrier de travaux de référence (Premium)",
+    details: [
+      "Le calendrier de travaux se remplit uniquement depuis Documents : l'administrateur désigne le document de référence.",
+      "Remplacer une référence existante demande confirmation ; les interventions saisies à la main sont conservées.",
+      "Sans document de référence, l'onglet Calendrier de travaux reste vide.",
+    ],
+  },
+  {
     date: "2026-12-22",
     version: "3.1",
     theme: "Général",

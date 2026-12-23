@@ -47,6 +47,5 @@ export const provisionPremiumAccount = createServerFn({ method: "POST" })
       status: result.status,
       calendarImported: result.status === "imported",
       alreadyProvisioned: result.status === "already_imported",
-      importedItems: result.importedItems ?? 0,
     };
   });

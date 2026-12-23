@@ -21,6 +21,8 @@ export interface ClientPremium {
   /** Qui a choisi la couverture : le client (son choix est protégé) ou le jardinier. */
   cover_set_by: "client" | "gardener" | null;
   cover_set_at: string | null;
+  /** Document de référence du calendrier de travaux (désigné par l'admin dans Documents). */
+  reference_document_id: string | null;
 }
 
 export type PremiumDocumentUploader = "gardener" | "client";
@@ -299,6 +301,13 @@ export async function deletePremiumDocument(id: string, storagePath: string): Pr
   if (storageError) {
     throw new Error(`Impossible de supprimer le fichier : ${storageError.message}`);
   }
+  // Les interventions issues de ce document disparaissent avec lui (la référence est remise à zéro par la base).
+  const { error: itemsError } = await premiumCalendarDb
+    .from("client_premium_work_calendar_items")
+    .delete()
+    .eq("document_id", id)
+    .eq("source", "pdf");
+  if (itemsError) throw new Error(`Impossible de supprimer le calendrier : ${itemsError.message}`);
   const { error } = await supabase.from("client_premium_documents").delete().eq("id", id);
   if (error) throw new Error(`Impossible de supprimer le document : ${error.message}`);
 }
@@ -364,6 +373,11 @@ export async function listPremiumWorkCalendar(
   return data as PremiumWorkCalendarItem[];
 }
 
+/**
+ * Remplace les interventions issues du PDF du calendrier de travaux de référence.
+ * Seules les lignes `pdf` du client sont supprimées : les lignes saisies à la main
+ * (`manuel`) ne sont jamais touchées.
+ */
 export async function replacePremiumWorkCalendar(
   clientId: string,
   documentId: string,
@@ -375,23 +389,13 @@ export async function replacePremiumWorkCalendar(
     title: string;
     details: string;
   }>,
-  source: "pdf" | "ia" | "manuel" = "ia",
 ): Promise<void> {
   const user_id = await uid();
-  // Un nouveau calendrier remplace uniquement les années qu'il couvre (et son propre import) :
-  // le planning 2027 s'ajoute au 2026 au lieu de l'effacer.
-  const years = Array.from(
-    new Set(items.map((item) => item.year).filter((y): y is number => typeof y === "number")),
-  );
-  const scope = [
-    `document_id.eq.${documentId}`,
-    ...(years.length ? [`year.in.(${years.join(",")})`] : []),
-  ];
   const { error: deleteError } = await premiumCalendarDb
     .from("client_premium_work_calendar_items")
     .delete()
     .eq("client_id", clientId)
-    .or(scope.join(","));
+    .eq("source", "pdf");
   if (deleteError)
     throw new Error(`Impossible de remplacer le calendrier : ${deleteError.message}`);
 
@@ -408,11 +412,36 @@ export async function replacePremiumWorkCalendar(
     title: item.title,
     details: item.details,
     position,
-    source,
+    source: "pdf" as const,
   }));
 
   const { error } = await premiumCalendarDb.from("client_premium_work_calendar_items").insert(rows);
   if (error) throw new Error(`Impossible d'enregistrer le calendrier : ${error.message}`);
+}
+
+/** Supprime toutes les interventions issues de PDF (sans document de référence, l'onglet reste vide). */
+export async function clearPdfWorkCalendar(clientId: string): Promise<void> {
+  const { error } = await premiumCalendarDb
+    .from("client_premium_work_calendar_items")
+    .delete()
+    .eq("client_id", clientId)
+    .eq("source", "pdf");
+  if (error) throw new Error(`Impossible de vider le calendrier : ${error.message}`);
+}
+
+/** Désigne (ou retire, avec null) le document de référence du calendrier de travaux. */
+export async function setReferenceCalendarDocument(
+  clientId: string,
+  documentId: string | null,
+): Promise<void> {
+  const user_id = await uid();
+  const { error } = await premiumCalendarDb
+    .from("client_premium")
+    .upsert(
+      { client_id: clientId, user_id, reference_document_id: documentId },
+      { onConflict: "client_id" },
+    );
+  if (error) throw new Error(`Impossible d'enregistrer la référence : ${error.message}`);
 }
 
 export interface PremiumCalendarItemInput {

@@ -21,7 +21,7 @@ async function resyncPremiumCalendar(db: PremiumPlanningDb, clientId: string) {
       .single();
     if (!row) return;
     const { importPremiumPlanning } = await import("./premium-planning-import.server");
-    await importPremiumPlanning(db, row, { replace: true });
+    await importPremiumPlanning(db, row);
   } catch (error) {
     console.error("[premium-calendar] resynchronisation impossible", error);
   }
