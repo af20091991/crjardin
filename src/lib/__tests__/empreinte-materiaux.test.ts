@@ -51,13 +51,30 @@ describe("Empreinte — rattachement des fournitures", () => {
     expect(r.materials[0]?.quantity).toBe(100);
   });
 
-  it("rattache un végétal en conteneur par pièces", () => {
-    const r = classifySupplies([s("Agapanthe 2,5L", 1, null)]);
+  it("rattache un végétal produit sur place au litre de pot (2 à 5 L)", () => {
+    const r = classifySupplies([s("Agapanthe 2,5L", 4, null)]);
     expect(r.materials[0]).toEqual({
-      factorCode: FACTOR_CODES.vegetal,
+      factorCode: FACTOR_CODES.vegetalLocal,
       label: "Agapanthe 2,5L",
-      quantity: 1,
+      quantity: 10,
     });
+  });
+
+  it("rattache un godet 8 cm au plant", () => {
+    const r = classifySupplies([s("Gazon alternatif - Godet", 3, "pièce")]);
+    expect(r.materials[0]).toEqual({
+      factorCode: FACTOR_CODES.vegetalGodet,
+      label: "Gazon alternatif - Godet",
+      quantity: 3,
+    });
+  });
+
+  it("rattache un végétal de plus de 5 L (import) au litre de pot, calibre C7 compris", () => {
+    const r = classifySupplies([s("Nandina C12", 2, null), s("Yucca rostrata C30", 1, null)]);
+    expect(r.materials).toEqual([
+      { factorCode: FACTOR_CODES.vegetalImport, label: "Nandina C12", quantity: 24 },
+      { factorCode: FACTOR_CODES.vegetalImport, label: "Yucca rostrata C30", quantity: 30 },
+    ]);
   });
 
   it("signale les quantités absentes et les fournitures non classées", () => {

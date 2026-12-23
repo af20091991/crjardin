@@ -21,6 +21,17 @@ const AMENDEMENT = /amendement|terreau/i;
 const PAILLAGE = /paillage|\bBRF\b|plaquette/i;
 const VEGETAL_SIZE =
   /(\d+(?:[.,]\d+)?)\s*L\b|\bC\d+(?:\/\d+)?\b|\bG\d+\b|godet|conteneur|\bTV\b|\bA-C\b|\bH\d\b/i;
+const GODET_8CM = /godet|\b8\s*cm\b/i;
+/** Seuil au-delà duquel un végétal est considéré comme importé (ex. Espagne). */
+export const LOCAL_MAX_LITRES = 5;
+
+/** Volume du pot en litres : « 2,5L », « 35 L » ou calibre « C7 ». Null si absent. */
+export function potLitres(label: string): number | null {
+  const l = label.match(/(\d+(?:[.,]\d+)?)\s*L\b/i);
+  if (l) return Number(l[1].replace(",", "."));
+  const c = label.match(/\bC(\d+)(?:\/\d+)?\b/);
+  return c ? Number(c[1]) : null;
+}
 const COUNT_UNITS = new Set(["", "piece", "pieces", "unite", "godet", "godets", "x", "u"]);
 
 /** Normalise l'unité : minuscules, sans accents, exposant ³ → 3. */
@@ -65,6 +76,20 @@ function classifyOne(s: SupplyForImpact): { material: MaterialLine } | { reason:
       return { material: { factorCode, label, quantity: value * bag } };
     }
     return { reason: `${label} : poids non déductible (unité « ${unit || "absente"} »)` };
+  }
+
+  if (COUNT_UNITS.has(unit) && GODET_8CM.test(label)) {
+    return { material: { factorCode: FACTOR_CODES.vegetalGodet, label, quantity: value } };
+  }
+
+  if (COUNT_UNITS.has(unit)) {
+    const litres = potLitres(label);
+    if (litres !== null) {
+      // Par litre de pot : la quantité totale = nombre de plants × volume du pot.
+      const code =
+        litres <= LOCAL_MAX_LITRES ? FACTOR_CODES.vegetalLocal : FACTOR_CODES.vegetalImport;
+      return { material: { factorCode: code, label, quantity: value * litres } };
+    }
   }
 
   if (VEGETAL_SIZE.test(label) && COUNT_UNITS.has(unit)) {
