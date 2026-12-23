@@ -101,3 +101,14 @@ ${JSON.stringify(source, null, 2)}`;
 
     return { items };
   });
+
+const ExtractInput = z.object({ text: z.string().min(1).max(200000) });
+
+/** Lecture complète d'un calendrier de travaux (tout format texte) : contrôlée contre le document. */
+export const extractPremiumWorkCalendarFromText = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: unknown) => ExtractInput.parse(input))
+  .handler(async ({ data }) => {
+    const { extractCalendarFromText } = await import("@/lib/premium-calendar-extract.server");
+    return extractCalendarFromText(data.text);
+  });

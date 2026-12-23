@@ -124,7 +124,7 @@ function isStopRow(joined: string): boolean {
 
 // ───────────────────────── Extraction du tableau ─────────────────────────
 
-async function tableFromDocx(file: File): Promise<string[][]> {
+export async function tableFromDocx(file: File): Promise<string[][]> {
   const mammoth = await import("mammoth/mammoth.browser");
   const arrayBuffer = await file.arrayBuffer();
   const { value: html } = await mammoth.convertToHtml({ arrayBuffer });

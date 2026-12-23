@@ -50,21 +50,8 @@ import {
   type PremiumDocument,
 } from "@/lib/client-premium";
 import { signedPhotoUrl } from "@/lib/interventions";
-import {
-  applyReferenceWorkCalendar,
-  clearReferenceCalendar,
-  designateReferenceCalendar,
-} from "@/lib/premium-calendar-detect";
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "@/components/ui/alert-dialog";
+import { clearReferenceCalendar } from "@/lib/premium-calendar-detect";
+import { useReferenceCalendarFlow } from "@/components/premium-admin/ReferenceCalendarFlow";
 import { getCeevPlanningUrlByClientId } from "@/lib/client-portal.functions";
 import {
   Dialog,
@@ -784,16 +771,16 @@ function PremiumDocumentsCard({
   const replace = useMutation({
     mutationFn: async ({ id, file }: { id: string; file: File }) => {
       await replacePremiumDocumentFile(id, clientId, file);
-      // Le document de référence a changé de contenu : son calendrier est analysé à nouveau.
-      if (id === referenceDocumentId) {
-        const fresh = (await listPremiumDocuments(clientId)).find((d) => d.id === id);
-        if (fresh) await applyReferenceWorkCalendar(clientId, fresh);
-      }
+      return id;
     },
-    onSuccess: () => {
+    onSuccess: async (id) => {
       toast.success("Fichier remplacé");
       invalidate();
-      qc.invalidateQueries({ queryKey: ["client-premium-work-calendar", clientId] });
+      // Le document de référence a changé de contenu : aperçu à valider avant enregistrement.
+      if (id === referenceDocumentId) {
+        const fresh = (await listPremiumDocuments(clientId)).find((d) => d.id === id);
+        if (fresh) await designationFlow.start(fresh);
+      }
     },
     onError: (e) => toast.error(e instanceof Error ? e.message : "Erreur"),
     onSettled: () => setReplacingDocId(null),
@@ -808,30 +795,17 @@ function PremiumDocumentsCard({
     rename.mutate({ id: doc.id, title });
   };
 
-  const [pendingDesignation, setPendingDesignation] = useState<PremiumDocument | null>(null);
   const currentReference = documents.find((d) => d.id === referenceDocumentId) ?? null;
-
-  const designate = useMutation({
-    mutationFn: (doc: PremiumDocument) =>
-      designateReferenceCalendar(clientId, doc, referenceDocumentId),
-    onSuccess: (count) => {
-      toast.success(`Calendrier de travaux mis à jour : ${count} interventions repérées.`);
-      setPendingDesignation(null);
-      invalidate();
-      qc.invalidateQueries({ queryKey: ["client-premium-work-calendar", clientId] });
-      qc.invalidateQueries({ queryKey: ["client-premium", clientId] });
-    },
-    onError: (e) => {
-      setPendingDesignation(null);
-      toast.error(e instanceof Error ? e.message : "Analyse impossible");
-    },
+  const designationFlow = useReferenceCalendarFlow({
+    clientId,
+    referenceDocumentId,
+    referenceTitle: currentReference?.title ?? null,
+    invalidateKeys: [
+      ["client-premium-documents", clientId],
+      ["client-premium-work-calendar", clientId],
+      ["client-premium", clientId],
+    ],
   });
-
-  // Remplacer une référence existante demande toujours une confirmation.
-  const requestDesignation = (doc: PremiumDocument) => {
-    if (currentReference && currentReference.id !== doc.id) setPendingDesignation(doc);
-    else designate.mutate(doc);
-  };
 
   const remove = useMutation({
     mutationFn: ({ id, storagePath }: { id: string; storagePath: string }) =>
@@ -872,36 +846,7 @@ function PremiumDocumentsCard({
           </Button>
         </div>
 
-        <AlertDialog
-          open={pendingDesignation !== null}
-          onOpenChange={(open) => {
-            if (!open) setPendingDesignation(null);
-          }}
-        >
-          <AlertDialogContent>
-            <AlertDialogHeader>
-              <AlertDialogTitle>Remplacer le calendrier de référence ?</AlertDialogTitle>
-              <AlertDialogDescription>
-                Les interventions issues de « {currentReference?.title} » seront remplacées par
-                celles de « {pendingDesignation?.title} ». Les interventions saisies à la main sont
-                conservées.
-              </AlertDialogDescription>
-            </AlertDialogHeader>
-            <AlertDialogFooter>
-              <AlertDialogCancel disabled={designate.isPending}>Annuler</AlertDialogCancel>
-              <AlertDialogAction
-                disabled={designate.isPending}
-                onClick={(e) => {
-                  e.preventDefault();
-                  if (pendingDesignation) designate.mutate(pendingDesignation);
-                }}
-              >
-                {designate.isPending && <Loader2 className="mr-2 size-4 animate-spin" />}
-                Remplacer
-              </AlertDialogAction>
-            </AlertDialogFooter>
-          </AlertDialogContent>
-        </AlertDialog>
+        {designationFlow.dialog}
 
         <input
           ref={replaceInputRef}
@@ -959,8 +904,8 @@ function PremiumDocumentsCard({
                       variant="outline"
                       size="sm"
                       className="h-8 px-2 text-xs"
-                      disabled={designate.isPending}
-                      onClick={() => requestDesignation(doc)}
+                      disabled={designationFlow.busy}
+                      onClick={() => void designationFlow.start(doc)}
                     >
                       <CalendarDays className="mr-1 h-3.5 w-3.5" />
                       Utiliser comme calendrier de travaux
