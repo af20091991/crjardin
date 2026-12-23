@@ -15,6 +15,7 @@ import {
   computeWorksiteImpact,
   type CarbonFactor,
   type FactorMap,
+  type Range,
 } from "@/lib/empreinte-eau-carbone";
 import { classifySupplies, type SupplyForImpact } from "@/lib/empreinte-materiaux";
 
@@ -34,6 +35,10 @@ interface InputRow {
   surface_m2: number | null;
   distance_km: number | null;
   engine_fuel_litres: number | null;
+  pct_couvre_sol: number | null;
+  pct_vivaces: number | null;
+  pct_arbustes: number | null;
+  pct_arbres: number | null;
   notes: string | null;
 }
 
@@ -48,6 +53,20 @@ interface DraftInputs {
   surface: string;
   distance: string;
   fuel: string;
+  pctCouvre: string;
+  pctVivaces: string;
+  pctArbustes: string;
+  pctArbres: string;
+}
+
+/** Répartition envoyée au calcul : couvre-sol et vivaces sont regroupés (même plage d'arrosage). */
+function wateringMixFrom(draft: DraftInputs) {
+  const vals = [draft.pctCouvre, draft.pctVivaces, draft.pctArbustes, draft.pctArbres].map(
+    parseNumber,
+  );
+  if (vals.every((v) => v === null)) return null;
+  const [couvre, vivaces, arbustes, arbres] = vals.map((v) => v ?? 0);
+  return { couvreSolVivaces: couvre + vivaces, arbustes, arbres };
 }
 
 function parseNumber(value: string): number | null {
@@ -57,9 +76,18 @@ function parseNumber(value: string): number | null {
   return Number.isFinite(n) && n >= 0 ? n : null;
 }
 
-function formatValue(value: number | null, unit: string): string {
+function formatValue(value: Range | null, unit: string): string {
   if (value === null) return "données insuffisantes";
-  return `${Math.round(value).toLocaleString("fr-FR")} ${unit}`;
+  const fmt = (n: number) => Math.round(n).toLocaleString("fr-FR");
+  if (Math.round(value.min) === Math.round(value.max)) return `${fmt(value.min)} ${unit}`;
+  return `${fmt(value.min)} – ${fmt(value.max)} ${unit}`;
+}
+
+function formatFactorValue(f: CarbonFactor): string {
+  if (f.value === null) return "à renseigner";
+  return f.valueMax != null && f.valueMax !== f.value
+    ? `${f.value} – ${f.valueMax}`
+    : String(f.value);
 }
 
 function formatDate(row: WorksiteRow): string {
@@ -207,7 +235,8 @@ function FactorRow({
           </Badge>
         </div>
         <p className="text-xs text-muted-foreground">
-          Unité : {factor.unit} · Source : {factor.source || "non renseignée"}
+          Unité : {factor.unit} · Valeur : {formatFactorValue(factor)} · Source :{" "}
+          {factor.source || "non renseignée"}
         </p>
       </div>
       <div>
@@ -251,25 +280,35 @@ function WorksiteCard({
   canEdit: boolean;
   onSaved: () => void;
 }) {
+  const toText = (v: number | null | undefined) => (v == null ? "" : String(v));
   const [draft, setDraft] = useState<DraftInputs>({
-    surface: input?.surface_m2 == null ? "" : String(input.surface_m2),
-    distance: input?.distance_km == null ? "" : String(input.distance_km),
-    fuel: input?.engine_fuel_litres == null ? "" : String(input.engine_fuel_litres),
+    surface: toText(input?.surface_m2),
+    distance: toText(input?.distance_km),
+    fuel: toText(input?.engine_fuel_litres),
+    pctCouvre: toText(input?.pct_couvre_sol),
+    pctVivaces: toText(input?.pct_vivaces),
+    pctArbustes: toText(input?.pct_arbustes),
+    pctArbres: toText(input?.pct_arbres),
   });
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
 
   const classification = classifySupplies(supplies);
+  const mix = wateringMixFrom(draft);
   const impact = computeWorksiteImpact(
     {
       surfaceM2: parseNumber(draft.surface),
       distanceKm: parseNumber(draft.distance),
       engineFuelLitres: parseNumber(draft.fuel),
+      wateringMix: mix,
       materials: classification.materials,
       materialsMissing: classification.unclassified,
     },
     factors,
   );
+  const mixTotal = [draft.pctCouvre, draft.pctVivaces, draft.pctArbustes, draft.pctArbres]
+    .map((v) => parseNumber(v) ?? 0)
+    .reduce((a, b) => a + b, 0);
 
   async function save() {
     setSaving(true);
@@ -279,6 +318,10 @@ function WorksiteCard({
         surface_m2: parseNumber(draft.surface),
         distance_km: parseNumber(draft.distance),
         engine_fuel_litres: parseNumber(draft.fuel),
+        pct_couvre_sol: parseNumber(draft.pctCouvre),
+        pct_vivaces: parseNumber(draft.pctVivaces),
+        pct_arbustes: parseNumber(draft.pctArbustes),
+        pct_arbres: parseNumber(draft.pctArbres),
       },
       { onConflict: "worksite_id" },
     );
@@ -319,14 +362,46 @@ function WorksiteCard({
           />
         </div>
 
+        <div className="space-y-2">
+          <p className="text-xs text-muted-foreground">
+            Répartition de la surface (%) — doit totaliser 100 % · total saisi : {mixTotal} %
+          </p>
+          <div className="grid gap-3 md:grid-cols-4">
+            <Field
+              label="Couvre-sol (5–10 L/m²)"
+              value={draft.pctCouvre}
+              disabled={!canEdit}
+              onChange={(v) => setDraft({ ...draft, pctCouvre: v })}
+            />
+            <Field
+              label="Vivaces (5–10 L/m²)"
+              value={draft.pctVivaces}
+              disabled={!canEdit}
+              onChange={(v) => setDraft({ ...draft, pctVivaces: v })}
+            />
+            <Field
+              label="Petits arbustes (15–25 L/m²)"
+              value={draft.pctArbustes}
+              disabled={!canEdit}
+              onChange={(v) => setDraft({ ...draft, pctArbustes: v })}
+            />
+            <Field
+              label="Grands arbustes et arbres (30–50 L/m²)"
+              value={draft.pctArbres}
+              disabled={!canEdit}
+              onChange={(v) => setDraft({ ...draft, pctArbres: v })}
+            />
+          </div>
+        </div>
+
         <div className="grid gap-2 text-sm md:grid-cols-2">
           <div>
             <p className="text-xs text-muted-foreground">Carbone</p>
-            <p className="font-medium">{formatValue(impact.carbonKgCo2e, "kg CO2e")}</p>
+            <p className="font-medium">{formatValue(impact.carbon, "kg CO2e")}</p>
           </div>
           <div>
-            <p className="text-xs text-muted-foreground">Eau</p>
-            <p className="font-medium">{formatValue(impact.waterLitres, "L")}</p>
+            <p className="text-xs text-muted-foreground">Eau (1re année, majoration incluse)</p>
+            <p className="font-medium">{formatValue(impact.water, "L")}</p>
           </div>
         </div>
 
