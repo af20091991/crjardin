@@ -89,3 +89,10 @@ jobs:
         run: |
           gh release list --limit 3
           gh release view "v$VERSION" --json assets --jq '.assets[].name'
+
+      - name: Marquer la release comme dernière (feed de mise à jour du bureau)
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          RID=$(gh api "repos/${GITHUB_REPOSITORY}/releases/tags/v${VERSION}" --jq .id)
+          gh api -X PATCH "repos/${GITHUB_REPOSITORY}/releases/${RID}" -F make_latest=true >/dev/null
