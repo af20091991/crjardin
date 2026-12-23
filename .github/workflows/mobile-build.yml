@@ -58,7 +58,27 @@ jobs:
             -f body="${NOTES}" -F draft=false -F prerelease=false --jq .id)
           gh api -X POST "https://uploads.github.com/repos/${REPO}/releases/${RELEASE_ID}/assets?name=PilotPro.apk" \
             -H "Content-Type: application/vnd.android.package-archive" --input PilotPro.apk >/dev/null
-          gh api -X PATCH "repos/${REPO}/releases/${RELEASE_ID}" -F make_latest=true >/dev/null
+          # Ne pas marquer cette release comme « dernière » : le lien stable est android-latest.
+          gh api -X PATCH "repos/${REPO}/releases/${RELEASE_ID}" -F make_latest=false >/dev/null
+      - name: Publier le lien stable Android (android-latest)
+        if: github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # Release à nom fixe : l'appli télécharge toujours PilotPro.apk depuis ici.
+          REPO="${GITHUB_REPOSITORY}"
+          TAG=android-latest
+          if ! gh api "repos/${REPO}/releases/tags/${TAG}" >/dev/null 2>&1; then
+            gh api -X POST "repos/${REPO}/releases" -f tag_name="${TAG}" -f target_commitish="${GITHUB_SHA}" \
+              -f name="PilotPro Android (dernière version, lien stable)" \
+              -f body="APK stable : toujours la dernière version Android." -F draft=false -F prerelease=false -F make_latest=false >/dev/null
+          fi
+          RID=$(gh api "repos/${REPO}/releases/tags/${TAG}" --jq .id)
+          for a in $(gh api "repos/${REPO}/releases/${RID}/assets" --jq '.[] | select(.name=="PilotPro.apk") | .id'); do
+            gh api -X DELETE "repos/${REPO}/releases/assets/$a" >/dev/null
+          done
+          gh api -X POST "https://uploads.github.com/repos/${REPO}/releases/${RID}/assets?name=PilotPro.apk" \
+            -H "Content-Type: application/vnd.android.package-archive" --input PilotPro.apk >/dev/null
   ios:
     runs-on: macos-latest
     env:
