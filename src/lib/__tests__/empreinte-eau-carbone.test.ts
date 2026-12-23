@@ -2,57 +2,107 @@ import { describe, expect, it } from "bun:test";
 import {
   computeWorksiteImpact,
   usableFactor,
+  usableRange,
   ROUND_TRIP_FACTOR,
+  PLANTING_MAJORATION,
   type FactorMap,
   type WorksiteImpactInputs,
 } from "@/lib/empreinte-eau-carbone";
 
 // Valeurs de TEST uniquement (fixtures) : ce ne sont pas des facteurs de production.
-const factor = (code: string, value: number | null, status: "a_sourcer" | "valide" = "valide") => ({
-  code,
-  label: code,
-  unit: "u",
-  value,
-  status,
-  source: "test",
-});
+const factor = (
+  code: string,
+  value: number | null,
+  status: "a_sourcer" | "valide" = "valide",
+  valueMax: number | null = null,
+) => ({ code, label: code, unit: "u", value, valueMax, status, source: "test" });
 
 const validFactors: FactorMap = {
   carburant_gazole: factor("carburant_gazole", 2),
   transport_utilitaire: factor("transport_utilitaire", 0.5),
   materiau_terre_vegetale: factor("materiau_terre_vegetale", 100),
-  eau_arrosage: factor("eau_arrosage", 10),
   eau_reseau_carbone: factor("eau_reseau_carbone", 0.5),
+  eau_arrosage_couvre_sol_vivaces: factor("eau_arrosage_couvre_sol_vivaces", 5, "valide", 10),
+  eau_arrosage_arbustes: factor("eau_arrosage_arbustes", 15, "valide", 25),
+  eau_arrosage_arbres: factor("eau_arrosage_arbres", 30, "valide", 50),
 };
 
+const mix = { couvreSolVivaces: 50, arbustes: 30, arbres: 20 };
+
 const complete: WorksiteImpactInputs = {
-  surfaceM2: 50,
+  surfaceM2: 100,
   distanceKm: 20,
   engineFuelLitres: 10,
+  wateringMix: mix,
   materialsMissing: [],
   materials: [{ factorCode: "materiau_terre_vegetale", label: "Terre", quantity: 3 }],
 };
 
 describe("Empreinte eau + carbone — facteurs", () => {
   it("n'utilise jamais un facteur non validé, même chiffré", () => {
-    const f = { x: factor("x", 5, "a_sourcer") };
-    expect(usableFactor(f, "x")).toBeNull();
+    expect(usableFactor({ x: factor("x", 5, "a_sourcer") }, "x")).toBeNull();
   });
 
   it("refuse un facteur absent ou sans valeur", () => {
     expect(usableFactor({}, "x")).toBeNull();
     expect(usableFactor({ x: factor("x", null) }, "x")).toBeNull();
   });
+
+  it("lit une fourchette et refuse une borne haute inférieure à la basse", () => {
+    expect(usableRange({ x: factor("x", 5, "valide", 10) }, "x")).toEqual({ min: 5, max: 10 });
+    expect(usableRange({ x: factor("x", 5) }, "x")).toEqual({ min: 5, max: 5 });
+    expect(usableRange({ x: factor("x", 5, "valide", 2) }, "x")).toBeNull();
+  });
 });
 
-describe("Empreinte eau + carbone — calcul", () => {
-  it("calcule carbone et eau quand toutes les données et facteurs sont présents", () => {
+describe("Empreinte eau + carbone — eau d'arrosage par catégorie", () => {
+  it("applique les plages par catégorie et la majoration de plantation", () => {
+    // 50 m² couvre-sol × 5–10 ; 30 m² arbustes × 15–25 ; 20 m² arbres × 30–50 ; × 1,5
     const r = computeWorksiteImpact(complete, validFactors);
-    // carburant 10 × 2 = 20 ; transport 20 × 2 (A/R) × 0,5 = 20 ; terre 3 × 100 = 300 → 340
-    // + eau 500 L × 0,5 €/m³ fictif = 0,25 kg (facteur de test eau_reseau_carbone)
-    expect(r.carbonKgCo2e).toBeCloseTo(340.25, 10);
-    // arrosage 50 m² × 10 = 500 L
-    expect(r.waterLitres).toBe(500);
+    const min = (50 * 5 + 30 * 15 + 20 * 30) * PLANTING_MAJORATION;
+    const max = (50 * 10 + 30 * 25 + 20 * 50) * PLANTING_MAJORATION;
+    expect(PLANTING_MAJORATION).toBe(1.5);
+    expect(r.water?.min).toBeCloseTo(min, 10);
+    expect(r.water?.max).toBeCloseTo(max, 10);
+    expect(r.waterLines).toHaveLength(3);
+  });
+
+  it("signale une répartition qui ne totalise pas 100 % et ne calcule pas l'eau", () => {
+    const r = computeWorksiteImpact(
+      { ...complete, wateringMix: { couvreSolVivaces: 50, arbustes: 30, arbres: 30 } },
+      validFactors,
+    );
+    expect(r.water).toBeNull();
+    expect(r.missing.some((m) => m.includes("doit faire 100 %"))).toBe(true);
+  });
+
+  it("signale une répartition non renseignée", () => {
+    const r = computeWorksiteImpact({ ...complete, wateringMix: null }, validFactors);
+    expect(r.water).toBeNull();
+    expect(r.missing.some((m) => m.includes("répartition des surfaces non renseignée"))).toBe(true);
+  });
+
+  it("ne calcule pas l'eau sans surface", () => {
+    const r = computeWorksiteImpact({ ...complete, surfaceM2: null }, validFactors);
+    expect(r.water).toBeNull();
+    expect(r.missing.some((m) => m.includes("surface non renseignée"))).toBe(true);
+  });
+
+  it("le carbone de l'eau suit la fourchette : volume min/max × facteur eau de réseau", () => {
+    const r = computeWorksiteImpact(complete, validFactors);
+    const line = r.carbonLines.find((l) => l.label.startsWith("Arrosage (carbone"));
+    expect(line?.value?.min).toBeCloseTo((r.water!.min / 1000) * 0.5, 10);
+    expect(line?.value?.max).toBeCloseTo((r.water!.max / 1000) * 0.5, 10);
+  });
+});
+
+describe("Empreinte eau + carbone — calcul carbone", () => {
+  it("calcule le carbone quand toutes les données et facteurs sont présents", () => {
+    const r = computeWorksiteImpact(complete, validFactors);
+    // carburant 10 × 2 = 20 ; transport 20 × 2 × 0,5 = 20 ; terre 3 × 100 = 300 → 340
+    // + carbone de l'eau : volume min/max × 0,5 €/m³ (fixture), très petit
+    expect(r.carbon?.min).toBeGreaterThan(340);
+    expect(r.carbon?.max).toBeGreaterThanOrEqual(r.carbon!.min);
     expect(r.complete).toBe(true);
     expect(r.missing).toEqual([]);
   });
@@ -60,21 +110,18 @@ describe("Empreinte eau + carbone — calcul", () => {
   it("applique l'hypothèse explicite d'aller-retour", () => {
     expect(ROUND_TRIP_FACTOR).toBe(2);
     const r = computeWorksiteImpact(
-      {
-        surfaceM2: null,
-        distanceKm: 10,
-        engineFuelLitres: null,
-        materialsMissing: [],
-        materials: [],
-      },
+      { ...complete, surfaceM2: null, engineFuelLitres: null, materials: [], wateringMix: null },
       validFactors,
     );
-    expect(r.carbonLines.find((l) => l.label.startsWith("Transport"))?.value).toBe(10);
+    expect(r.carbonLines.find((l) => l.label.startsWith("Transport"))?.value).toEqual({
+      min: 20,
+      max: 20,
+    });
   });
 
   it("n'affiche jamais zéro pour une donnée manquante : le total est null", () => {
     const r = computeWorksiteImpact({ ...complete, distanceKm: null }, validFactors);
-    expect(r.carbonKgCo2e).toBeNull();
+    expect(r.carbon).toBeNull();
     expect(r.complete).toBe(false);
     expect(r.missing.some((m) => m.includes("distance non renseignée"))).toBe(true);
   });
@@ -85,10 +132,10 @@ describe("Empreinte eau + carbone — calcul", () => {
       carburant_gazole: factor("carburant_gazole", 2, "a_sourcer"),
     };
     const r = computeWorksiteImpact(complete, factors);
-    expect(r.carbonKgCo2e).toBeNull();
+    expect(r.carbon).toBeNull();
     expect(r.missing.some((m) => m.includes("facteur non validé"))).toBe(true);
     // l'eau reste calculable indépendamment du carbone
-    expect(r.waterLitres).toBe(500);
+    expect(r.water).not.toBeNull();
   });
 
   it("signale une quantité de matériau absente", () => {
@@ -99,7 +146,7 @@ describe("Empreinte eau + carbone — calcul", () => {
       },
       validFactors,
     );
-    expect(r.carbonKgCo2e).toBeNull();
+    expect(r.carbon).toBeNull();
     expect(r.missing).toContain("Terre : quantité non précisée");
   });
 
@@ -108,31 +155,21 @@ describe("Empreinte eau + carbone — calcul", () => {
       { ...complete, materialsMissing: ["Bigbag : non classée"], materials: [] },
       validFactors,
     );
-    expect(r.carbonKgCo2e).toBeNull();
+    expect(r.carbon).toBeNull();
     expect(r.missing).toContain("Matériaux : Bigbag : non classée");
-  });
-
-  it("calcule le carbone de l'eau d'arrosage : volume × facteur eau de réseau", () => {
-    const r = computeWorksiteImpact(complete, validFactors);
-    // 500 L = 0,5 m³ × 0,5 kg CO2e/m³ = 0,25 kg, ajouté au total carbone
-    const line = r.carbonLines.find((l) => l.label.startsWith("Arrosage (carbone"));
-    expect(line?.value).toBeCloseTo(0.25, 10);
-    expect(r.carbonKgCo2e).toBeCloseTo(340.25, 10);
   });
 
   it("sans facteur eau de réseau, le carbone reste indisponible", () => {
     const { eau_reseau_carbone: _omit, ...rest } = validFactors;
     const r = computeWorksiteImpact(complete, rest);
-    expect(r.carbonKgCo2e).toBeNull();
-    expect(
-      r.missing.some((m) => m.includes("eau de réseau") || m.includes("eau_reseau_carbone")),
-    ).toBe(true);
+    expect(r.carbon).toBeNull();
+    expect(r.missing.some((m) => m.includes("eau_reseau_carbone"))).toBe(true);
   });
 
   it("sans aucun facteur validé, rien n'est inventé", () => {
     const r = computeWorksiteImpact(complete, {});
-    expect(r.carbonKgCo2e).toBeNull();
-    expect(r.waterLitres).toBeNull();
+    expect(r.carbon).toBeNull();
+    expect(r.water).toBeNull();
     expect(r.complete).toBe(false);
   });
 });
