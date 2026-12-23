@@ -29,7 +29,11 @@ if (mode === "--print") {
 }
 
 const targets = [
-  { file: "public/mobile-version.json", read: (j) => j.versionName, write: (j) => (j.versionName = raw) },
+  {
+    file: "public/mobile-version.json",
+    read: (j) => j.versionName,
+    write: (j) => (j.versionName = raw),
+  },
   { file: "mobile/package.json", read: (j) => j.version, write: (j) => (j.version = version) },
   { file: "desktop/package.json", read: (j) => j.version, write: (j) => (j.version = version) },
 ];
