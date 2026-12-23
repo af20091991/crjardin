@@ -16,7 +16,11 @@ import {
   type FactorMap,
   type Range,
 } from "@/lib/empreinte-eau-carbone";
-import { classifySupplies, type SupplyForImpact } from "@/lib/empreinte-materiaux";
+import {
+  classifySupplies,
+  needsManualInput,
+  type SupplyForImpact,
+} from "@/lib/empreinte-materiaux";
 
 // Tables ajoutées par la migration 20261222090000 : absentes des types générés pour l'instant.
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -42,10 +46,18 @@ interface InputRow {
 }
 
 interface SupplyRow {
+  id: string;
   worksite_id: string;
   item: string;
   quantity_value: number | null;
   quantity_unit: string | null;
+}
+
+interface SupplyOverrideRow {
+  supply_id: string;
+  distance_km_one_way: number | null;
+  trips: number | null;
+  excluded: boolean;
 }
 
 interface DraftInputs {
@@ -103,15 +115,17 @@ export function EmpreintePage() {
   const { data, isLoading, error } = useQuery({
     queryKey: ["pilot-empreinte"],
     queryFn: async () => {
-      const [w, f, i, sup] = await Promise.all([
+      const [w, f, i, sup, ov] = await Promise.all([
         supabase
           .from("ap_worksites")
           .select("id, client_label, scheduled_date, date_label")
           .order("scheduled_date", { ascending: false, nullsFirst: false }),
         apFrom("pilot_carbon_factors").select("*").order("code"),
         apFrom("pilot_worksite_impact_inputs").select("*"),
-        apFrom("ap_supplies").select("worksite_id, item, quantity_value, quantity_unit"),
+        apFrom("ap_supplies").select("id, worksite_id, item, quantity_value, quantity_unit"),
+        apFrom("pilot_supply_impact_overrides").select("*"),
       ]);
+      if (ov.error) throw ov.error;
       if (sup.error) throw sup.error;
       if (w.error) throw w.error;
       if (f.error) throw f.error;
@@ -121,6 +135,7 @@ export function EmpreintePage() {
         factors: (f.data ?? []) as CarbonFactor[],
         inputs: (i.data ?? []) as InputRow[],
         supplies: (sup.data ?? []) as SupplyRow[],
+        overrides: (ov.data ?? []) as SupplyOverrideRow[],
       };
     },
   });
@@ -138,9 +153,23 @@ export function EmpreintePage() {
   const factors: FactorMap = Object.fromEntries(data.factors.map((f) => [f.code, f]));
   const inputsByWorksite = new Map(data.inputs.map((r) => [r.worksite_id, r]));
   const suppliesByWorksite = new Map<string, SupplyForImpact[]>();
+  const overrideBySupply = new Map(data.overrides.map((o) => [o.supply_id, o]));
   for (const r of data.supplies) {
     const list = suppliesByWorksite.get(r.worksite_id) ?? [];
-    list.push({ item: r.item, quantityValue: r.quantity_value, quantityUnit: r.quantity_unit });
+    const o = overrideBySupply.get(r.id);
+    list.push({
+      id: r.id,
+      item: r.item,
+      quantityValue: r.quantity_value,
+      quantityUnit: r.quantity_unit,
+      override: o
+        ? {
+            distanceKmOneWay: o.distance_km_one_way,
+            trips: o.trips,
+            excluded: o.excluded,
+          }
+        : null,
+    });
     suppliesByWorksite.set(r.worksite_id, list);
   }
   const validatedCount = data.factors.filter(
@@ -421,6 +450,8 @@ function WorksiteCard({
           </div>
         </div>
 
+        <SupplyOverrides supplies={supplies} canEdit={canEdit} onSaved={onSaved} />
+
         {impact.missing.length > 0 && (
           <div className="rounded-md bg-muted/50 p-3 text-xs">
             <p className="mb-1 font-medium">Données manquantes</p>
@@ -442,6 +473,101 @@ function WorksiteCard({
         )}
       </CardContent>
     </Card>
+  );
+}
+
+function SupplyOverrides({
+  supplies,
+  canEdit,
+  onSaved,
+}: {
+  supplies: SupplyForImpact[];
+  canEdit: boolean;
+  onSaved: () => void;
+}) {
+  const rows = supplies.filter(needsManualInput);
+  if (rows.length === 0) return null;
+  return (
+    <div className="space-y-3 rounded-md border p-3">
+      <p className="text-xs font-medium">
+        Fournitures à compléter (distance et nombre de livraisons, ou exclusion)
+      </p>
+      {rows.map((s) => (
+        <SupplyOverrideRow key={s.id ?? s.item} supply={s} canEdit={canEdit} onSaved={onSaved} />
+      ))}
+    </div>
+  );
+}
+
+function SupplyOverrideRow({
+  supply,
+  canEdit,
+  onSaved,
+}: {
+  supply: SupplyForImpact;
+  canEdit: boolean;
+  onSaved: () => void;
+}) {
+  const txt = (v: number | null | undefined) => (v == null ? "" : String(v));
+  const [distance, setDistance] = useState(txt(supply.override?.distanceKmOneWay));
+  const [trips, setTrips] = useState(txt(supply.override?.trips));
+  const [excluded, setExcluded] = useState(supply.override?.excluded ?? false);
+  const [saving, setSaving] = useState(false);
+  const [message, setMessage] = useState<string | null>(null);
+
+  async function save() {
+    if (!supply.id) return;
+    setSaving(true);
+    const { error } = await apFrom("pilot_supply_impact_overrides").upsert(
+      {
+        supply_id: supply.id,
+        distance_km_one_way: parseNumber(distance),
+        trips: parseNumber(trips),
+        excluded,
+      },
+      { onConflict: "supply_id" },
+    );
+    setSaving(false);
+    setMessage(error ? `Erreur : ${error.message}` : "Enregistré.");
+    if (!error) onSaved();
+  }
+
+  return (
+    <div className="grid items-end gap-3 md:grid-cols-[1fr_9rem_9rem_auto]">
+      <p className="text-sm">
+        {supply.item}
+        {supply.quantityValue !== null && (
+          <span className="text-xs text-muted-foreground">
+            {" "}
+            · {supply.quantityValue} {supply.quantityUnit ?? ""}
+          </span>
+        )}
+      </p>
+      <Field
+        label="Aller simple (km)"
+        value={distance}
+        disabled={!canEdit}
+        onChange={setDistance}
+      />
+      <Field label="Livraisons" value={trips} disabled={!canEdit} onChange={setTrips} />
+      <div className="flex items-center gap-2">
+        <label className="flex items-center gap-1 text-xs">
+          <input
+            type="checkbox"
+            checked={excluded}
+            disabled={!canEdit}
+            onChange={(e) => setExcluded(e.target.checked)}
+          />
+          Exclure
+        </label>
+        {canEdit && (
+          <Button size="sm" onClick={save} disabled={saving}>
+            Enregistrer
+          </Button>
+        )}
+        {message && <span className="text-xs text-muted-foreground">{message}</span>}
+      </div>
+    </div>
   );
 }
 
