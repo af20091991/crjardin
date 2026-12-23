@@ -119,4 +119,19 @@ describe("Empreinte — rattachement des fournitures", () => {
       { factorCode: FACTOR_CODES.vegetalImport, label: "Arbre 10/12 - A3", quantity: 45 },
     ]);
   });
+
+  it("terreau biologique professionnel : sac de 25 kg (référence validée)", () => {
+    const r = classifySupplies([s("Terreau biologique professionnel - T4", 5, "pièce")]);
+    expect(r.unclassified).toEqual([]);
+    expect(r.materials[0]?.quantity).toBe(125);
+  });
+
+  it("collier de tuteurage et tuteur : exclus du calcul, sans signalement", () => {
+    const r = classifySupplies([
+      s("Collier de tuteurage", 3, "pièce"),
+      s("Tuteur arbre pin classe 4", 3, "pièce"),
+    ]);
+    expect(r.materials).toEqual([]);
+    expect(r.unclassified).toEqual([]);
+  });
 });
