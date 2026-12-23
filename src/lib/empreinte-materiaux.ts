@@ -20,6 +20,8 @@ const TERRE = /terre\s+v[ée]g[ée]tale/i;
 const AMENDEMENT = /amendement|terreau/i;
 const PAILLAGE = /paillage|\bBRF\b|plaquette/i;
 const BRF = /\bBRF\b/i;
+/** Masse volumique de la terre végétale : 1,4 t/m³, donnée fournie par l'utilisateur (non sourcée). */
+export const TERRE_DENSITY_T_M3 = 1.4;
 /**
  * Masse volumique du BRF : 353 kg/m³ (« 1m3 = 353 kg »).
  * Source : Chambre d'agriculture de l'Aude, GuidePO Tome 2 BRF.
@@ -67,6 +69,16 @@ function classifyOne(s: SupplyForImpact): { material: MaterialLine } | { reason:
   if (TERRE.test(label)) {
     if (unit === "m3") {
       return { material: { factorCode: FACTOR_CODES.terre, label, quantity: value } };
+    }
+    if (unit === "tonnes" || unit === "tonne" || unit === "t") {
+      // Masse volumique fournie par l'utilisateur : 1,4 t/m³.
+      return {
+        material: {
+          factorCode: FACTOR_CODES.terre,
+          label,
+          quantity: value / TERRE_DENSITY_T_M3,
+        },
+      };
     }
     return { reason: `${label} : unité « ${unit || "absente"} » non convertible en m³` };
   }

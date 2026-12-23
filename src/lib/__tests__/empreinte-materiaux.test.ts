@@ -35,10 +35,9 @@ describe("Empreinte — rattachement des fournitures", () => {
     expect(r.unclassified).toEqual([]);
   });
 
-  it("refuse la conversion implicite des tonnes en m³", () => {
+  it("convertit les tonnes de terre à 1,4 t/m³ (masse volumique fournie)", () => {
     const r = classifySupplies([s("Terre végétale amendée criblée - T3", 11, "tonne")]);
-    expect(r.materials).toEqual([]);
-    expect(r.unclassified[0]).toContain("non convertible en m³");
+    expect(r.materials[0]?.quantity).toBeCloseTo(11 / 1.4, 6);
   });
 
   it("déduit le poids total d'amendement : sacs × poids du libellé", () => {
@@ -104,5 +103,12 @@ describe("Empreinte — rattachement des fournitures", () => {
     expect(r.materials).toEqual([
       { factorCode: FACTOR_CODES.paillage, label: "BRF vrac (m3)", quantity: 7 * 353 },
     ]);
+  });
+
+  it("terre végétale en tonnes : convertie en m³ à 1,4 t/m³", () => {
+    const r = classifySupplies([s("Terre végétale amendée criblée - T3", 18, "tonnes")]);
+    expect(r.unclassified).toEqual([]);
+    expect(r.materials[0]?.factorCode).toBe(FACTOR_CODES.terre);
+    expect(r.materials[0]?.quantity).toBeCloseTo(18 / 1.4, 6);
   });
 });
