@@ -13,7 +13,7 @@ import {
 const factor = (
   code: string,
   value: number | null,
-  status: "a_sourcer" | "valide" = "valide",
+  status: "a_sourcer" | "valide" | "estimation" = "valide",
   valueMax: number | null = null,
 ) => ({ code, label: code, unit: "u", value, valueMax, status, source: "test" });
 
@@ -171,5 +171,35 @@ describe("Empreinte eau + carbone — calcul carbone", () => {
     expect(r.carbon).toBeNull();
     expect(r.water).toBeNull();
     expect(r.complete).toBe(false);
+  });
+});
+
+describe("Empreinte eau + carbone — estimations non sourcées", () => {
+  it("utilise une estimation et la signale dans le carbone", () => {
+    const factors = {
+      ...validFactors,
+      materiau_terre_vegetale: {
+        ...factor("materiau_terre_vegetale", 10, "estimation", 35),
+        source: "estimation",
+      },
+    };
+    const r = computeWorksiteImpact(complete, factors);
+    expect(r.carbon).not.toBeNull();
+    expect(r.carbonEstimated).toBe(true);
+    const terre = r.carbonLines.find((l) => l.label === "Terre");
+    // 3 m³ × 10 à 35 kgCO2e/m³
+    expect(terre?.value).toEqual({ min: 30, max: 105 });
+    expect(terre?.estimated).toBe(true);
+  });
+
+  it("ne marque pas l'estimation quand tous les facteurs sont sourcés", () => {
+    const r = computeWorksiteImpact(complete, validFactors);
+    expect(r.carbonEstimated).toBe(false);
+  });
+
+  it("une estimation n'est jamais considérée comme validée", () => {
+    const f = { x: factor("x", 5, "estimation") };
+    expect(usableFactor(f, "x")).toBe(5);
+    expect(usableRange(f, "x")).toEqual({ min: 5, max: 5 });
   });
 });

@@ -27,7 +27,8 @@ export interface CarbonFactor {
   value: number | null;
   /** Borne haute de la fourchette ; null = valeur unique. */
   valueMax?: number | null;
-  status: "a_sourcer" | "valide";
+  /** « estimation » = valeur de travail non sourcée, affichée comme telle dans les résultats. */
+  status: "a_sourcer" | "valide" | "estimation";
   source: string;
 }
 
@@ -77,10 +78,14 @@ export interface ImpactLine {
   unit: string;
   /** Motif d'indisponibilité, affiché à l'utilisateur. */
   missing: string | null;
+  /** Vrai si la ligne repose sur une estimation non sourcée. */
+  estimated?: boolean;
 }
 
 export interface WorksiteImpact {
   carbon: Range | null;
+  /** Vrai si le total carbone repose au moins en partie sur une estimation non sourcée. */
+  carbonEstimated: boolean;
   water: Range | null;
   carbonLines: ImpactLine[];
   waterLines: ImpactLine[];
@@ -91,8 +96,14 @@ export interface WorksiteImpact {
 /** Un facteur n'est utilisable que s'il est validé et chiffré. */
 export function usableFactor(factors: FactorMap, code: string): number | null {
   const f = factors[code];
-  if (!f || f.status !== "valide" || f.value === null || !Number.isFinite(f.value)) return null;
+  const usable = f?.status === "valide" || f?.status === "estimation";
+  if (!f || !usable || f.value === null || !Number.isFinite(f.value)) return null;
   return f.value;
+}
+
+/** Vrai si le facteur utilisé est une estimation non sourcée. */
+export function isEstimatedFactor(factors: FactorMap, code: string): boolean {
+  return factors[code]?.status === "estimation";
 }
 
 /** Fourchette d'un facteur validé ; une valeur unique donne min = max. */
@@ -186,15 +197,16 @@ export function computeWorksiteImpact(
     carbonLines.push(line("Matériaux", "kg CO2e", null, reason));
   }
   for (const m of inputs.materials) {
-    const f = usableFactor(factors, m.factorCode);
+    const range = usableRange(factors, m.factorCode);
     if (m.quantity === null) {
       carbonLines.push(line(m.label, "kg CO2e", null, "quantité non précisée"));
-    } else if (f === null) {
+    } else if (range === null) {
       carbonLines.push(line(m.label, "kg CO2e", null, missingFactorMessage(factors, m.factorCode)));
     } else {
-      carbonLines.push(
-        line(m.label, "kg CO2e", { min: m.quantity * f, max: m.quantity * f }, null),
-      );
+      carbonLines.push({
+        ...line(m.label, "kg CO2e", scale(range, m.quantity), null),
+        estimated: isEstimatedFactor(factors, m.factorCode),
+      });
     }
   }
 
@@ -265,12 +277,14 @@ export function computeWorksiteImpact(
 
   const carbon = sumOrNull(carbonLines);
   const water = sumOrNull(waterLines);
+  const carbonEstimated = carbonLines.some((l) => l.estimated === true);
   const missing = [...carbonLines, ...waterLines]
     .filter((l) => l.missing !== null)
     .map((l) => `${l.label} : ${l.missing}`);
 
   return {
     carbon,
+    carbonEstimated,
     water,
     carbonLines,
     waterLines,
