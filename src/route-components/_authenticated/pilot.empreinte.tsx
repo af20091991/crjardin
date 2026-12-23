@@ -197,7 +197,7 @@ export function EmpreintePage() {
 
 const STATUS_LABEL: Record<CarbonFactor["status"], string> = {
   a_sourcer: "À sourcer",
-  estimation: "Estimation",
+  estimation: "Estimatif",
   valide: "Validé",
 };
 
@@ -263,7 +263,7 @@ function FactorRow({
             onChange={(e) => setStatus(e.target.value as CarbonFactor["status"])}
           >
             <option value="a_sourcer">À sourcer</option>
-            <option value="estimation">Estimation (non sourcée)</option>
+            <option value="estimation">Estimatif (non sourcé)</option>
             <option value="valide">Validé</option>
           </select>
           <Button size="sm" onClick={save} disabled={saving}>

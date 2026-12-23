@@ -13,6 +13,12 @@ export const FACTOR_CODES = {
   amendement: "materiau_amendement",
   paillage: "materiau_paillage",
   vegetal: "vegetal_conteneur",
+  /** Végétaux produits sur place : godet 8 cm (kgCO2e / plant). */
+  vegetalGodet: "vegetal_godet_8cm",
+  /** Végétaux produits sur place, 2 à 5 L (kgCO2e / litre de pot). */
+  vegetalLocal: "vegetal_local_par_litre",
+  /** Végétaux importés d'Espagne, au-dessus de 5 L (kgCO2e / litre de pot, transport compris). */
+  vegetalImport: "vegetal_import_par_litre",
   /** Besoin en eau (L/m², régime établi) par catégorie de végétaux. */
   eauCouvreSolVivaces: "eau_arrosage_couvre_sol_vivaces",
   eauArbustes: "eau_arrosage_arbustes",
