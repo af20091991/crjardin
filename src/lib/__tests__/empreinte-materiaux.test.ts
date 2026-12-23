@@ -1,5 +1,10 @@
 import { describe, expect, it } from "bun:test";
-import { bagWeightKg, classifySupplies, normalizeUnit } from "@/lib/empreinte-materiaux";
+import {
+  BRF_DENSITY_KG_M3,
+  bagWeightKg,
+  classifySupplies,
+  normalizeUnit,
+} from "@/lib/empreinte-materiaux";
 import { FACTOR_CODES } from "@/lib/empreinte-eau-carbone";
 
 const s = (item: string, quantityValue: number | null, quantityUnit: string | null) => ({
@@ -89,6 +94,15 @@ describe("Empreinte — rattachement des fournitures", () => {
     expect(r.unclassified).toEqual([
       "Vivaces : quantité non précisée",
       'Nez de robinet 3/4" : fourniture non classée dans un facteur',
+    ]);
+  });
+
+  it("BRF en m³ : converti en kg à 353 kg/m³ (source Chambre d'agriculture de l'Aude)", () => {
+    const r = classifySupplies([s("BRF vrac (m3)", 7, "m³")]);
+    expect(BRF_DENSITY_KG_M3).toBe(353);
+    expect(r.unclassified).toEqual([]);
+    expect(r.materials).toEqual([
+      { factorCode: FACTOR_CODES.paillage, label: "BRF vrac (m3)", quantity: 7 * 353 },
     ]);
   });
 });

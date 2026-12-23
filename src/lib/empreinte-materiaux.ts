@@ -19,6 +19,13 @@ export interface MaterialClassification {
 const TERRE = /terre\s+v[ée]g[ée]tale/i;
 const AMENDEMENT = /amendement|terreau/i;
 const PAILLAGE = /paillage|\bBRF\b|plaquette/i;
+const BRF = /\bBRF\b/i;
+/**
+ * Masse volumique du BRF : 353 kg/m³ (« 1m3 = 353 kg »).
+ * Source : Chambre d'agriculture de l'Aude, GuidePO Tome 2 BRF.
+ * https://aude.chambre-agriculture.fr/fileadmin/user_upload/National/FAL_commun/publications/Occitanie/GuidePO_Tome2_BRF.pdf
+ */
+export const BRF_DENSITY_KG_M3 = 353;
 const GODET_8CM = /godet|\b8\s*cm\b/i;
 /** Seuil au-delà duquel un végétal est considéré comme importé (ex. Espagne). */
 export const LOCAL_MAX_LITRES = 5;
@@ -69,6 +76,9 @@ function classifyOne(s: SupplyForImpact): { material: MaterialLine } | { reason:
     const bag = bagWeightKg(label);
     if (unit === "kg") {
       return { material: { factorCode, label, quantity: value } };
+    }
+    if (unit === "m3" && BRF.test(label)) {
+      return { material: { factorCode, label, quantity: value * BRF_DENSITY_KG_M3 } };
     }
     if (bag !== null && (COUNT_UNITS.has(unit) || unit.startsWith("sac"))) {
       return { material: { factorCode, label, quantity: value * bag } };
