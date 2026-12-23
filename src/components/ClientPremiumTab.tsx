@@ -47,13 +47,24 @@ import {
   listClientPhotosForCover,
   imageDocuments,
   listPremiumWorkCalendar,
-  replacePremiumWorkCalendar,
   type PremiumDocument,
 } from "@/lib/client-premium";
 import { signedPhotoUrl } from "@/lib/interventions";
-import { parsePlanning } from "@/lib/file-parser";
-import { detectAndImportWorkCalendar } from "@/lib/premium-calendar-detect";
-import { planningRowsToCalendarItems } from "@/lib/premium-planning-items";
+import {
+  applyReferenceWorkCalendar,
+  clearReferenceCalendar,
+  designateReferenceCalendar,
+} from "@/lib/premium-calendar-detect";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { getCeevPlanningUrlByClientId } from "@/lib/client-portal.functions";
 import {
   Dialog,
@@ -175,128 +186,6 @@ export function ClientPremiumTab({ clientId, canEdit }: { clientId: string; canE
 
   const invalidate = () => qc.invalidateQueries({ queryKey: ["client-premium", clientId] });
 
-  const importExistingPlanning = async () => {
-    const existingPlanning = (documents ?? []).find(
-      (doc) =>
-        doc.title.toLowerCase() === "calendrier travaux" ||
-        /calendrier|planning/.test(doc.filename.toLowerCase()),
-    );
-    if (existingPlanning && (workCalendar?.length ?? 0) > 0) return true;
-
-    let file: File | null = null;
-    if (existingPlanning) {
-      const signedUrl = await signedPremiumDocumentUrl(existingPlanning.storage_path);
-      const response = await fetch(signedUrl);
-      if (!response.ok) throw new Error("Impossible de télécharger le PDF du calendrier Premium.");
-      const blob = await response.blob();
-      file = new File([blob], existingPlanning.filename, { type: "application/pdf" });
-    } else {
-      try {
-        const source = await getCeevPlanningUrlByClientId({ data: { clientId } });
-        const response = await fetch(source.url);
-        if (!response.ok) {
-          throw new Error("Impossible de télécharger le PDF du calendrier client.");
-        }
-        const blob = await response.blob();
-        file = new File([blob], source.filename, { type: "application/pdf" });
-      } catch (error) {
-        if (error instanceof Error && error.message === "Aucun calendrier disponible") return false;
-        throw error;
-      }
-    }
-
-    if (!file) throw new Error("Impossible de récupérer le PDF du calendrier travaux.");
-
-    const rows = await parsePlanning(file);
-    if (rows.length === 0) {
-      throw new Error("Le PDF du calendrier client ne contient aucune intervention exploitable.");
-    }
-
-    const items = planningRowsToCalendarItems(rows);
-
-    const document = existingPlanning
-      ? existingPlanning
-      : await uploadPremiumDocument(clientId, file, "Calendrier travaux");
-    await replacePremiumWorkCalendar(clientId, document.id, items, "pdf");
-    return true;
-  };
-
-  const calendarSyncAttempted = useRef<string | null>(null);
-  useEffect(() => {
-    if (
-      !canEdit ||
-      !premium?.enabled ||
-      documents === undefined ||
-      workCalendar === undefined ||
-      calendarSyncAttempted.current === clientId ||
-      workCalendar.length > 0
-    ) {
-      return;
-    }
-
-    calendarSyncAttempted.current = clientId;
-    importExistingPlanning()
-      .then((imported) => {
-        if (!imported) return;
-        qc.invalidateQueries({ queryKey: ["client-premium-documents", clientId] });
-        qc.invalidateQueries({ queryKey: ["client-premium-work-calendar", clientId] });
-        qc.invalidateQueries({ queryKey: ["client-premium", clientId] });
-        toast.success("Calendrier travaux synchronisé depuis la fiche client.");
-      })
-      .catch((error) => {
-        toast.error(
-          error instanceof Error
-            ? error.message
-            : "Impossible de synchroniser le calendrier travaux.",
-        );
-      });
-  }, [canEdit, premium?.enabled, documents, workCalendar, clientId, importExistingPlanning]);
-
-  // Un planning ajouté depuis un autre écran (ex. dashboard) après le dernier import est
-  // détecté ici à l'ouverture de la fiche et fusionné par année avec le calendrier existant.
-  const resyncedFor = useRef<string | null>(null);
-  useEffect(() => {
-    if (!canEdit || !premium?.enabled || !documents || !workCalendar || workCalendar.length === 0)
-      return;
-    if (resyncedFor.current === clientId) return;
-    const lastImport = workCalendar.reduce((max, item) => {
-      const at = item.created_at ?? "";
-      return at > max ? at : max;
-    }, "");
-    if (!lastImport) return;
-    const fresh = documents
-      .filter(
-        (doc) =>
-          doc.created_at > lastImport &&
-          doc.uploaded_by === "gardener" &&
-          /\.pdf$/i.test(doc.filename) &&
-          /calendrier|planning/i.test(`${doc.title} ${doc.filename}`),
-      )
-      .sort((a, b) => a.created_at.localeCompare(b.created_at));
-    if (fresh.length === 0) return;
-    resyncedFor.current = clientId;
-    void (async () => {
-      let total = 0;
-      for (const doc of fresh) {
-        try {
-          const response = await fetch(await signedPremiumDocumentUrl(doc.storage_path));
-          if (!response.ok) continue;
-          const file = new File([await response.blob()], doc.filename, {
-            type: "application/pdf",
-          });
-          total = await detectAndImportWorkCalendar(clientId, file, doc);
-        } catch {
-          /* document illisible : ignoré */
-        }
-      }
-      if (total > 0) {
-        toast.success("Nouveau planning détecté et ajouté au calendrier travaux.");
-        qc.invalidateQueries({ queryKey: ["client-premium-work-calendar", clientId] });
-        qc.invalidateQueries({ queryKey: ["client-premium", clientId] });
-      }
-    })();
-  }, [canEdit, premium?.enabled, documents, workCalendar, clientId, qc]);
-
   const [activationOpen, setActivationOpen] = useState(false);
   const [activationFile, setActivationFile] = useState<File | null>(null);
 
@@ -313,26 +202,14 @@ export function ClientPremiumTab({ clientId, canEdit }: { clientId: string; canE
       if (!/\.pdf$/i.test(file.name) && file.type !== "application/pdf") {
         throw new Error("Le calendrier travaux doit être fourni au format PDF.");
       }
-      const rows = await parsePlanning(file);
-      if (rows.length === 0) {
-        throw new Error("Aucune intervention exploitable n'a été trouvée dans ce PDF.");
-      }
       await setClientPremiumEnabled(clientId, true);
-      const document = await uploadPremiumDocument(clientId, file, "Calendrier travaux");
-      await replacePremiumWorkCalendar(
-        clientId,
-        document.id,
-        planningRowsToCalendarItems(rows),
-        "pdf",
-      );
-      return rows.length;
+      await uploadPremiumDocument(clientId, file, "Calendrier travaux");
     },
-    onSuccess: (count) => {
-      toast.success(`Espace Premium activé : ${count} interventions importées depuis le PDF.`);
+    onSuccess: () => {
+      toast.success("Espace Premium activé. Désignez le calendrier de référence dans Documents.");
       setActivationOpen(false);
       setActivationFile(null);
       qc.invalidateQueries({ queryKey: ["client-premium-documents", clientId] });
-      qc.invalidateQueries({ queryKey: ["client-premium-work-calendar", clientId] });
       invalidate();
     },
     onError: (e) => toast.error(e instanceof Error ? e.message : "Activation impossible"),
@@ -418,8 +295,8 @@ export function ClientPremiumTab({ clientId, canEdit }: { clientId: string; canE
           <DialogHeader>
             <DialogTitle>Activer l'espace Premium</DialogTitle>
             <DialogDescription>
-              Fournissez le PDF du calendrier travaux : il sera classé dans Documents, converti en
-              planning et alimentera « Prochaine intervention » sur l'accueil du client.
+              Le PDF sera classé dans Documents. Il n'alimentera l'onglet Calendrier de travaux
+              qu'une fois désigné comme calendrier de référence dans Documents.
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-2">
@@ -454,9 +331,8 @@ export function ClientPremiumTab({ clientId, canEdit }: { clientId: string; canE
       {premium?.enabled && workCalendar !== undefined && workCalendar.length === 0 && (
         <Card className="border-accent bg-accent/10">
           <CardContent className="pt-6 text-sm">
-            Aucun calendrier travaux n'est encore importé. Importez le PDF dans l'onglet Calendrier
-            de cette fiche : il sera copié dans Documents et converti ici automatiquement ; l'encart
-            « Prochaine intervention » sera alimenté.
+            Aucun calendrier travaux n'est encore repris. Dans Documents, désignez le PDF voulu
+            comme calendrier de référence : l'encart « Prochaine intervention » sera alimenté.
           </CardContent>
         </Card>
       )}
@@ -516,9 +392,11 @@ export function ClientPremiumTab({ clientId, canEdit }: { clientId: string; canE
               documents={documents ?? []}
               workCalendar={workCalendar ?? []}
               canEdit={canEdit}
+              referenceDocumentId={premium?.reference_document_id ?? null}
               onUpdated={() => {
                 qc.invalidateQueries({ queryKey: ["client-premium-documents", clientId] });
                 qc.invalidateQueries({ queryKey: ["client-premium-work-calendar", clientId] });
+                qc.invalidateQueries({ queryKey: ["client-premium", clientId] });
               }}
             />
           )}
@@ -527,6 +405,7 @@ export function ClientPremiumTab({ clientId, canEdit }: { clientId: string; canE
               clientId={clientId}
               documents={documents ?? []}
               canEdit={canEdit}
+              referenceDocumentId={premium?.reference_document_id ?? null}
             />
           )}
           {section === "note" && (
@@ -773,109 +652,68 @@ function PremiumWorkCalendarCard({
   documents,
   workCalendar,
   canEdit,
+  referenceDocumentId,
   onUpdated,
 }: {
   clientId: string;
   documents: PremiumDocument[];
   workCalendar: Awaited<ReturnType<typeof listPremiumWorkCalendar>>;
   canEdit: boolean;
+  referenceDocumentId: string | null;
   onUpdated: () => void;
 }) {
-  const [busy, setBusy] = useState(false);
-  const planningDocument = documents.find(
-    (doc) =>
-      doc.title.toLowerCase() === "calendrier travaux" ||
-      /calendrier|planning/.test(doc.filename.toLowerCase()),
-  );
+  const reference = documents.find((d) => d.id === referenceDocumentId) ?? null;
 
-  const importCalendar = async (e: ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    e.target.value = "";
-    if (!file) return;
-    if (!/\.pdf$/i.test(file.name) && file.type !== "application/pdf") {
-      toast.error("Le calendrier travaux doit être fourni au format PDF.");
-      return;
-    }
-    setBusy(true);
-    try {
-      const rows = await parsePlanning(file);
-      if (rows.length === 0)
-        throw new Error("Aucune intervention exploitable n'a été trouvée dans ce PDF.");
-      const items = planningRowsToCalendarItems(rows);
-      const document = await uploadPremiumDocument(clientId, file, "Calendrier travaux");
-      await replacePremiumWorkCalendar(clientId, document.id, items, "pdf");
-      toast.success("Calendrier travaux importé depuis le PDF.");
+  const clearReference = useMutation({
+    mutationFn: () => clearReferenceCalendar(clientId),
+    onSuccess: () => {
+      toast.success("Référence retirée : l'onglet Calendrier de travaux est vide.");
       onUpdated();
-    } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Impossible d'importer le calendrier.");
-    } finally {
-      setBusy(false);
-    }
-  };
+    },
+    onError: (e) => toast.error(e instanceof Error ? e.message : "Erreur"),
+  });
 
   return (
-    <Card
-      className={
-        planningDocument && workCalendar.length > 0 ? "" : "border-primary/40 bg-primary/5"
-      }
-    >
+    <Card className={reference && workCalendar.length > 0 ? "" : "border-primary/40 bg-primary/5"}>
       <CardContent className="space-y-4 pt-6">
         <div className="flex items-start gap-3">
           <CalendarDays className="mt-0.5 size-5 shrink-0 text-primary" />
           <div className="min-w-0 flex-1">
             <p className="font-medium">Calendrier travaux</p>
             <p className="mt-1 text-sm text-muted-foreground">
-              Le PDF source est conservé dans Documents et son contenu est repris dans l'onglet «
-              Calendrier travaux » du Compte Premium.
+              Cet onglet est repris du document de référence désigné dans Documents. Seul
+              l'administrateur choisit ce document.
             </p>
           </div>
         </div>
 
-        {planningDocument ? (
+        {reference ? (
           <div className="rounded-lg border bg-background p-3 text-sm">
-            <p className="font-medium truncate">{planningDocument.filename}</p>
+            <p className="truncate font-medium">{reference.filename}</p>
             <p className="mt-1 text-xs text-muted-foreground">
               {workCalendar.length} passage{workCalendar.length > 1 ? "s" : ""} structuré
               {workCalendar.length > 1 ? "s" : ""}.
             </p>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              className="mt-3"
+              disabled={!canEdit || clearReference.isPending}
+              onClick={() => clearReference.mutate()}
+            >
+              Retirer la référence
+            </Button>
           </div>
         ) : (
           <div className="rounded-xl border border-dashed bg-background p-5">
-            <p className="font-medium">Le calendrier travaux n'est pas encore associé.</p>
+            <p className="font-medium">Aucun document de référence.</p>
             <p className="mt-1 text-sm leading-6 text-muted-foreground">
-              Importez le PDF du calendrier d'entretien à la création du Compte Premium. Il sera
-              automatiquement ajouté aux Documents et transformé en liste de prochaines
-              interventions.
+              Dans Documents, utilisez « Utiliser comme calendrier de travaux » sur le PDF voulu.
+              Ses interventions apparaîtront ici.
             </p>
           </div>
         )}
-
-        <Button
-          type="button"
-          variant={planningDocument ? "outline" : "default"}
-          disabled={!canEdit || busy}
-          asChild
-        >
-          <label className="cursor-pointer">
-            {busy ? (
-              <Loader2 className="mr-2 size-4 animate-spin" />
-            ) : (
-              <Upload className="mr-2 size-4" />
-            )}
-            {busy
-              ? "Analyse du calendrier…"
-              : planningDocument
-                ? "Remplacer le calendrier PDF"
-                : "Importer le calendrier PDF"}
-            <input
-              type="file"
-              accept="application/pdf,.pdf"
-              className="hidden"
-              onChange={importCalendar}
-              disabled={!canEdit || busy}
-            />
-          </label>
-        </Button>
       </CardContent>
     </Card>
   );
@@ -890,10 +728,12 @@ function PremiumDocumentsCard({
   clientId,
   documents,
   canEdit,
+  referenceDocumentId,
 }: {
   clientId: string;
   documents: PremiumDocument[];
   canEdit: boolean;
+  referenceDocumentId: string | null;
 }) {
   const qc = useQueryClient();
   const [title, setTitle] = useState("");
@@ -908,16 +748,10 @@ function PremiumDocumentsCard({
     if (!file) return;
     setBusy(true);
     try {
-      const added = await uploadPremiumDocument(clientId, file, title || file.name);
+      await uploadPremiumDocument(clientId, file, title || file.name);
       setTitle("");
       invalidate();
       toast.success("Document ajouté");
-      const detected = await detectAndImportWorkCalendar(clientId, file, added).catch(() => 0);
-      if (detected > 0) {
-        toast.success(`Calendrier de travaux détecté : ${detected} interventions importées.`);
-        qc.invalidateQueries({ queryKey: ["client-premium-work-calendar", clientId] });
-        qc.invalidateQueries({ queryKey: ["client-premium", clientId] });
-      }
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Échec de l'envoi");
     } finally {
@@ -948,11 +782,18 @@ function PremiumDocumentsCard({
   });
 
   const replace = useMutation({
-    mutationFn: ({ id, file }: { id: string; file: File }) =>
-      replacePremiumDocumentFile(id, clientId, file),
+    mutationFn: async ({ id, file }: { id: string; file: File }) => {
+      await replacePremiumDocumentFile(id, clientId, file);
+      // Le document de référence a changé de contenu : son calendrier est analysé à nouveau.
+      if (id === referenceDocumentId) {
+        const fresh = (await listPremiumDocuments(clientId)).find((d) => d.id === id);
+        if (fresh) await applyReferenceWorkCalendar(clientId, fresh);
+      }
+    },
     onSuccess: () => {
       toast.success("Fichier remplacé");
       invalidate();
+      qc.invalidateQueries({ queryKey: ["client-premium-work-calendar", clientId] });
     },
     onError: (e) => toast.error(e instanceof Error ? e.message : "Erreur"),
     onSettled: () => setReplacingDocId(null),
@@ -967,12 +808,38 @@ function PremiumDocumentsCard({
     rename.mutate({ id: doc.id, title });
   };
 
+  const [pendingDesignation, setPendingDesignation] = useState<PremiumDocument | null>(null);
+  const currentReference = documents.find((d) => d.id === referenceDocumentId) ?? null;
+
+  const designate = useMutation({
+    mutationFn: (doc: PremiumDocument) =>
+      designateReferenceCalendar(clientId, doc, referenceDocumentId),
+    onSuccess: (count) => {
+      toast.success(`Calendrier de travaux mis à jour : ${count} interventions repérées.`);
+      setPendingDesignation(null);
+      invalidate();
+      qc.invalidateQueries({ queryKey: ["client-premium-work-calendar", clientId] });
+      qc.invalidateQueries({ queryKey: ["client-premium", clientId] });
+    },
+    onError: (e) => {
+      setPendingDesignation(null);
+      toast.error(e instanceof Error ? e.message : "Analyse impossible");
+    },
+  });
+
+  // Remplacer une référence existante demande toujours une confirmation.
+  const requestDesignation = (doc: PremiumDocument) => {
+    if (currentReference && currentReference.id !== doc.id) setPendingDesignation(doc);
+    else designate.mutate(doc);
+  };
+
   const remove = useMutation({
     mutationFn: ({ id, storagePath }: { id: string; storagePath: string }) =>
       deletePremiumDocument(id, storagePath),
     onSuccess: () => {
       toast.success("Document supprimé");
       invalidate();
+      qc.invalidateQueries({ queryKey: ["client-premium-work-calendar", clientId] });
     },
     onError: (e) => toast.error(e instanceof Error ? e.message : "Erreur"),
   });
@@ -1004,6 +871,37 @@ function PremiumDocumentsCard({
             </label>
           </Button>
         </div>
+
+        <AlertDialog
+          open={pendingDesignation !== null}
+          onOpenChange={(open) => {
+            if (!open) setPendingDesignation(null);
+          }}
+        >
+          <AlertDialogContent>
+            <AlertDialogHeader>
+              <AlertDialogTitle>Remplacer le calendrier de référence ?</AlertDialogTitle>
+              <AlertDialogDescription>
+                Les interventions issues de « {currentReference?.title} » seront remplacées par
+                celles de « {pendingDesignation?.title} ». Les interventions saisies à la main sont
+                conservées.
+              </AlertDialogDescription>
+            </AlertDialogHeader>
+            <AlertDialogFooter>
+              <AlertDialogCancel disabled={designate.isPending}>Annuler</AlertDialogCancel>
+              <AlertDialogAction
+                disabled={designate.isPending}
+                onClick={(e) => {
+                  e.preventDefault();
+                  if (pendingDesignation) designate.mutate(pendingDesignation);
+                }}
+              >
+                {designate.isPending && <Loader2 className="mr-2 size-4 animate-spin" />}
+                Remplacer
+              </AlertDialogAction>
+            </AlertDialogFooter>
+          </AlertDialogContent>
+        </AlertDialog>
 
         <input
           ref={replaceInputRef}
@@ -1047,9 +945,27 @@ function PremiumDocumentsCard({
                     <Badge variant="outline" className="gap-1 text-[10px]">
                       <User className="h-3 w-3" /> {UPLOADER_LABEL[doc.uploaded_by]}
                     </Badge>
+                    {doc.id === referenceDocumentId && (
+                      <Badge className="gap-1 text-[10px]">
+                        <CalendarDays className="h-3 w-3" /> Calendrier de référence
+                      </Badge>
+                    )}
                   </div>
                 </div>
                 <div className="flex shrink-0 items-center gap-1">
+                  {canEdit && doc.id !== referenceDocumentId && /\.pdf$/i.test(doc.filename) && (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      className="h-8 px-2 text-xs"
+                      disabled={designate.isPending}
+                      onClick={() => requestDesignation(doc)}
+                    >
+                      <CalendarDays className="mr-1 h-3.5 w-3.5" />
+                      Utiliser comme calendrier de travaux
+                    </Button>
+                  )}
                   <Button
                     type="button"
                     variant="ghost"
