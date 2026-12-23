@@ -132,7 +132,9 @@ export function EmpreintePage() {
       if (i.error) throw i.error;
       return {
         worksites: (w.data ?? []) as WorksiteRow[],
-        factors: (f.data ?? []) as CarbonFactor[],
+        factors: ((f.data ?? []) as (CarbonFactor & { value_max?: number | null })[]).map(
+          (row) => ({ ...row, valueMax: row.value_max ?? null }),
+        ),
         inputs: (i.data ?? []) as InputRow[],
         supplies: (sup.data ?? []) as SupplyRow[],
         overrides: (ov.data ?? []) as SupplyOverrideRow[],
