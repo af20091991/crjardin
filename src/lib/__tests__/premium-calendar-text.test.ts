@@ -53,9 +53,9 @@ describe("lecture sans IA des calendriers de travaux", () => {
       "Taille d’hivernage : ébourgeonnage des rosiers. · Soufflage des feuilles · Taille du Pittospore : engager une restructuration vers une forme naturelle.",
     );
     expect(items[0].year).toBe(2027);
-    expect(items.map((i) => i.details).join(" ")).not.toMatch(
-      /forfait|reste à charge|planning annuel/i,
-    );
+    expect(
+      /forfait|reste à charge|planning annuel/i.test(items.map((i) => i.details).join(" ")),
+    ).toBe(false);
   });
 
   test("mois en majuscules avec types sur la même ligne", () => {
