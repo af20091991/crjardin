@@ -13,7 +13,7 @@ import {
 } from "@/components/ui/dialog";
 import type { PremiumDocument } from "@/lib/client-premium";
 import { commitReferenceCalendar, previewReferenceCalendar } from "@/lib/premium-calendar-detect";
-import type { VerifiedCalendar } from "@/lib/premium-calendar-extract";
+import type { PlainCalendarResult } from "@/lib/premium-calendar-text";
 
 type Doc = Pick<PremiumDocument, "id" | "title" | "filename" | "storage_path">;
 
@@ -34,7 +34,7 @@ export function useReferenceCalendarFlow({
 }) {
   const qc = useQueryClient();
   const [busy, setBusy] = useState(false);
-  const [pending, setPending] = useState<{ doc: Doc; preview: VerifiedCalendar } | null>(null);
+  const [pending, setPending] = useState<{ doc: Doc; preview: PlainCalendarResult } | null>(null);
   const [saving, setSaving] = useState(false);
 
   const start = async (doc: Doc) => {
@@ -81,11 +81,12 @@ export function useReferenceCalendarFlow({
             Les interventions saisies à la main sont conservées.
           </DialogDescription>
         </DialogHeader>
-        {pending.preview.rejectedTasks.length > 0 && (
-          <p className="rounded-md bg-accent/20 p-2 text-sm">
-            {pending.preview.rejectedTasks.length} tâche(s) non retrouvée(s) dans le document ont
-            été écartées.
-          </p>
+        {pending.preview.warnings.length > 0 && (
+          <div className="rounded-md bg-accent/20 p-2 text-sm">
+            {pending.preview.warnings.map((w) => (
+              <p key={w}>{w}</p>
+            ))}
+          </div>
         )}
         <p className="text-sm text-muted-foreground">
           {pending.preview.items.length} intervention(s) détectée(s).

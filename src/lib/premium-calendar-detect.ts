@@ -1,6 +1,5 @@
 import { documentToText } from "@/lib/premium-document-text";
-import { extractPremiumWorkCalendarFromText } from "@/lib/premium-work-calendar.functions";
-import type { VerifiedCalendar } from "@/lib/premium-calendar-extract";
+import { calendarFromPlainText, type PlainCalendarResult } from "@/lib/premium-calendar-text";
 import {
   clearPdfWorkCalendar,
   replacePremiumWorkCalendar,
@@ -12,10 +11,12 @@ import {
 type CalendarDocument = Pick<PremiumDocument, "id" | "title" | "filename" | "storage_path">;
 
 /**
- * Lit le document de référence en entier et propose les interventions détectées.
- * Ne modifie rien : l'administrateur valide ensuite l'aperçu.
+ * Lit le document de référence en entier (sans IA, sans envoi externe) et propose
+ * toutes les interventions et leurs tâches. Ne modifie rien : l'administrateur valide l'aperçu.
  */
-export async function previewReferenceCalendar(doc: CalendarDocument): Promise<VerifiedCalendar> {
+export async function previewReferenceCalendar(
+  doc: CalendarDocument,
+): Promise<PlainCalendarResult> {
   const response = await fetch(await signedPremiumDocumentUrl(doc.storage_path));
   if (!response.ok) throw new Error("Impossible de télécharger le document.");
   const file = new File([await response.blob()], doc.filename, {
@@ -25,7 +26,7 @@ export async function previewReferenceCalendar(doc: CalendarDocument): Promise<V
   if (!text.trim()) {
     throw new Error("Aucun texte lisible dans ce document (scan sans texte ?).");
   }
-  const result = await extractPremiumWorkCalendarFromText({ data: { text } });
+  const result = calendarFromPlainText(text);
   if (result.items.length === 0) {
     throw new Error("Aucune intervention détectée dans ce document.");
   }
@@ -39,7 +40,7 @@ export async function previewReferenceCalendar(doc: CalendarDocument): Promise<V
 export async function commitReferenceCalendar(
   clientId: string,
   doc: CalendarDocument,
-  items: VerifiedCalendar["items"],
+  items: PlainCalendarResult["items"],
   previousReferenceId: string | null,
 ): Promise<number> {
   await setReferenceCalendarDocument(clientId, doc.id);
