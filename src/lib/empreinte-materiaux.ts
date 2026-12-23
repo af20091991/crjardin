@@ -23,6 +23,11 @@ const BRF = /\bBRF\b/i;
 /** Arbre de calibre 10/12 : conteneur de 45 L (hypothèse validée par l'utilisateur). */
 const ARBRE_10_12 = /arbre\s+10\s*\/\s*12/i;
 const ARBRE_10_12_LITRES = 45;
+/** Articles sans impact chiffrable retenus comme exclus par l'utilisateur (collier, tuteur). */
+const EXCLUDED = /collier de tuteurage|tuteur arbre/i;
+/** Sac de « Terreau biologique professionnel » (70 L) : 25 kg, référence validée par l'utilisateur. */
+const TERREAU_PRO = /terreau biologique professionnel/i;
+const TERREAU_PRO_BAG_KG = 25;
 /** Masse volumique de la terre végétale : 1,4 t/m³, donnée fournie par l'utilisateur (non sourcée). */
 export const TERRE_DENSITY_T_M3 = 1.4;
 /**
@@ -62,10 +67,14 @@ export function bagWeightKg(item: string): number | null {
   return m ? Number(m[1].replace(",", ".")) : null;
 }
 
-function classifyOne(s: SupplyForImpact): { material: MaterialLine } | { reason: string } {
+function classifyOne(
+  s: SupplyForImpact,
+): { material: MaterialLine } | { reason: string } | { excluded: true } {
   const unit = normalizeUnit(s.quantityUnit);
   const label = s.item.trim();
   const value = s.quantityValue;
+
+  if (EXCLUDED.test(label)) return { excluded: true };
 
   if (value === null) return { reason: `${label} : quantité non précisée` };
 
@@ -88,7 +97,7 @@ function classifyOne(s: SupplyForImpact): { material: MaterialLine } | { reason:
 
   if (AMENDEMENT.test(label) || PAILLAGE.test(label)) {
     const factorCode = AMENDEMENT.test(label) ? FACTOR_CODES.amendement : FACTOR_CODES.paillage;
-    const bag = bagWeightKg(label);
+    const bag = bagWeightKg(label) ?? (TERREAU_PRO.test(label) ? TERREAU_PRO_BAG_KG : null);
     if (unit === "kg") {
       return { material: { factorCode, label, quantity: value } };
     }
@@ -134,6 +143,7 @@ export function classifySupplies(supplies: SupplyForImpact[]): MaterialClassific
   const unclassified: string[] = [];
   for (const s of supplies) {
     const r = classifyOne(s);
+    if ("excluded" in r) continue;
     if ("material" in r) materials.push(r.material);
     else unclassified.push(r.reason);
   }
