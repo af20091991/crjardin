@@ -134,4 +134,44 @@ describe("Empreinte — rattachement des fournitures", () => {
     expect(r.materials).toEqual([]);
     expect(r.unclassified).toEqual([]);
   });
+
+  it("livraison avec surcharge : aller-retour × nombre de livraisons × km", () => {
+    const r = classifySupplies([
+      {
+        item: "Livraison BRF",
+        quantityValue: 1,
+        quantityUnit: "unité à préciser",
+        override: { distanceKmOneWay: 14.2, trips: 1, excluded: false },
+      },
+    ]);
+    expect(r.unclassified).toEqual([]);
+    expect(r.materials).toEqual([
+      { factorCode: FACTOR_CODES.camion, label: "Livraison BRF", quantity: 28.4 },
+    ]);
+  });
+
+  it("surcharge d'exclusion : article retiré sans signalement", () => {
+    const r = classifySupplies([
+      {
+        item: "Livraison",
+        quantityValue: 2,
+        quantityUnit: "pièces",
+        override: { distanceKmOneWay: null, trips: null, excluded: true },
+      },
+    ]);
+    expect(r.materials).toEqual([]);
+    expect(r.unclassified).toEqual([]);
+  });
+
+  it("livraison sans nombre de livraisons : signalée", () => {
+    const r = classifySupplies([
+      {
+        item: "Livraison",
+        quantityValue: 2,
+        quantityUnit: "pièces",
+        override: { distanceKmOneWay: 10, trips: null, excluded: false },
+      },
+    ]);
+    expect(r.unclassified[0]).toContain("nombre de livraisons non renseigné");
+  });
 });

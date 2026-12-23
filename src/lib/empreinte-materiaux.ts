@@ -4,10 +4,19 @@
 import type { MaterialLine } from "@/lib/empreinte-eau-carbone";
 import { FACTOR_CODES } from "@/lib/empreinte-eau-carbone";
 
+/** Saisie manuelle par fourniture (table pilot_supply_impact_overrides). */
+export interface SupplyOverride {
+  distanceKmOneWay: number | null;
+  trips: number | null;
+  excluded: boolean;
+}
+
 export interface SupplyForImpact {
+  id?: string;
   item: string;
   quantityValue: number | null;
   quantityUnit: string | null;
+  override?: SupplyOverride | null;
 }
 
 export interface MaterialClassification {
@@ -73,6 +82,20 @@ function classifyOne(
   const unit = normalizeUnit(s.quantityUnit);
   const label = s.item.trim();
   const value = s.quantityValue;
+
+  const ov = s.override;
+  if (ov?.excluded) return { excluded: true };
+  if (ov && ov.distanceKmOneWay !== null) {
+    if (ov.trips === null) return { reason: `${label} : nombre de livraisons non renseigné` };
+    // Livraison : aller-retour depuis le dépôt, par nombre de livraisons.
+    return {
+      material: {
+        factorCode: FACTOR_CODES.camion,
+        label,
+        quantity: ov.trips * 2 * ov.distanceKmOneWay,
+      },
+    };
+  }
 
   if (EXCLUDED.test(label)) return { excluded: true };
 
@@ -148,4 +171,11 @@ export function classifySupplies(supplies: SupplyForImpact[]): MaterialClassific
     else unclassified.push(r.reason);
   }
   return { materials, unclassified };
+}
+
+/** Fourniture à compléter dans l'application : non chiffrable ou livraison sans distance. */
+export function needsManualInput(s: SupplyForImpact): boolean {
+  if (s.override?.excluded) return false;
+  if (s.override && s.override.distanceKmOneWay !== null) return false;
+  return /livraison/i.test(s.item) || classifySupplies([s]).unclassified.length > 0;
 }

@@ -8,6 +8,8 @@
 export const FACTOR_CODES = {
   gazole: "carburant_gazole",
   utilitaire: "transport_utilitaire",
+  /** Camion 18 t, livraisons (kgCO2e / km, estimatif dérivé). */
+  camion: "transport_camion_18t",
   eauReseau: "eau_reseau_carbone",
   terre: "materiau_terre_vegetale",
   amendement: "materiau_amendement",
