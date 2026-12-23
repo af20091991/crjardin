@@ -18,6 +18,7 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { DashboardDocumentSender } from "@/components/premium-admin/DashboardDocumentSender";
+import { DashboardReferenceButton } from "@/components/premium-admin/DashboardReferenceCalendar";
 import { DashboardComposer } from "@/components/premium-admin/DashboardComposer";
 import { DashboardPhotoUploader } from "@/components/premium-admin/DashboardPhotoUploader";
 import {
@@ -51,7 +52,9 @@ function Empty({ text }: { text: string }) {
 // pour ne jamais fausser les statistiques ni déclencher de notification.
 function PremiumClientDashboard() {
   const { clientId } = Route.useParams();
-  const { isAdmin, isLoading: adminLoading } = useIsAdmin();
+  const { isAdmin, isSuperLecteur, isLoading: adminLoading } = useIsAdmin();
+  // Seul l'administrateur désigne le calendrier de référence (le super_lecteur reste en lecture).
+  const canDesignate = isAdmin && !isSuperLecteur;
 
   const clientQuery = useQuery({
     queryKey: ["client", clientId],
@@ -404,23 +407,41 @@ function PremiumClientDashboard() {
               <Empty text="Aucun document partagé." />
             ) : (
               <ul className="divide-y rounded-xl border bg-background">
-                {premium.documents.map((d) => (
-                  <li key={d.id}>
-                    <a
-                      href={d.url ?? undefined}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="flex items-center gap-3 p-3 text-sm hover:bg-muted/40"
-                    >
-                      <FileText className="h-4 w-4 shrink-0 text-primary" />
-                      <span className="min-w-0 flex-1 truncate">{d.title}</span>
-                      <Badge variant="outline">
-                        {d.uploaded_by === "client" ? "Client" : "Jardinier"}
-                      </Badge>
-                      <span className="text-xs text-muted-foreground">{fmtDate(d.created_at)}</span>
-                    </a>
-                  </li>
-                ))}
+                {premium.documents.map((d) => {
+                  const isReference = d.id === premium.reference_document_id;
+                  return (
+                    <li key={d.id} className="flex items-center gap-2 pr-3">
+                      <a
+                        href={d.url ?? undefined}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="flex min-w-0 flex-1 items-center gap-3 p-3 text-sm hover:bg-muted/40"
+                      >
+                        <FileText className="h-4 w-4 shrink-0 text-primary" />
+                        <span className="min-w-0 flex-1 truncate">{d.title}</span>
+                        {isReference && <Badge>Calendrier de référence</Badge>}
+                        <Badge variant="outline">
+                          {d.uploaded_by === "client" ? "Client" : "Jardinier"}
+                        </Badge>
+                        <span className="text-xs text-muted-foreground">
+                          {fmtDate(d.created_at)}
+                        </span>
+                      </a>
+                      {canDesignate && (
+                        <DashboardReferenceButton
+                          clientId={clientId}
+                          premiumKey={["premium-dashboard-premium", token]}
+                          doc={{ id: d.id, title: d.title, filename: d.filename }}
+                          referenceDocumentId={premium.reference_document_id ?? null}
+                          referenceTitle={
+                            premium.documents.find((x) => x.id === premium.reference_document_id)
+                              ?.title ?? null
+                          }
+                        />
+                      )}
+                    </li>
+                  );
+                })}
               </ul>
             )}
           </TabsContent>

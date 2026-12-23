@@ -134,6 +134,8 @@ export interface SharedPremiumData {
   documents: SharedPremiumDocument[];
   upcoming: SharedPremiumUpcoming[];
   work_calendar: SharedPremiumWorkCalendarItem[];
+  /** Document de référence du calendrier de travaux (id interne, sans accès au fichier). */
+  reference_document_id?: string | null;
 }
 
 export interface SharedPremiumWorkCalendarItem {
@@ -684,6 +686,14 @@ export const getSharedPremium = createServerFn({ method: "GET" })
     }
 
     const premiumCalendarDb = supabaseAdmin as unknown as PremiumPlanningDb;
+    const { data: referenceRow } = await premiumCalendarDb
+      .from("client_premium")
+      .select("reference_document_id")
+      .eq("client_id", client.id)
+      .maybeSingle();
+    const referenceDocumentId =
+      (referenceRow as { reference_document_id?: string | null } | null)?.reference_document_id ??
+      null;
     const { data: workCalendarRows, error: workCalendarError } = await premiumCalendarDb
       .from("client_premium_work_calendar_items")
       .select("id, period_label, year, month, sequence, title, details")
@@ -825,6 +835,7 @@ export const getSharedPremium = createServerFn({ method: "GET" })
       cover_photo_id: raw.cover_photo_id ?? null,
       upcoming: raw.upcoming,
       work_calendar: syncedWorkCalendar as SharedPremiumWorkCalendarItem[],
+      reference_document_id: referenceDocumentId,
       documents: syncedDocuments.map((d) => ({
         id: d.id,
         title: d.title,
