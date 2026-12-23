@@ -8,7 +8,6 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
-import { Checkbox } from "@/components/ui/checkbox";
 import { useRole } from "@/hooks/use-role";
 
 import {
@@ -196,6 +195,12 @@ export function EmpreintePage() {
   );
 }
 
+const STATUS_LABEL: Record<CarbonFactor["status"], string> = {
+  a_sourcer: "À sourcer",
+  estimation: "Estimation",
+  valide: "Validé",
+};
+
 function FactorRow({
   factor,
   canEdit,
@@ -206,19 +211,19 @@ function FactorRow({
   onSaved: () => void;
 }) {
   const [value, setValue] = useState(factor.value === null ? "" : String(factor.value));
-  const [validated, setValidated] = useState(factor.status === "valide");
+  const [status, setStatus] = useState<CarbonFactor["status"]>(factor.status);
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
 
   async function save() {
     const parsed = parseNumber(value);
-    if (validated && parsed === null) {
-      setMessage("Un facteur validé doit avoir une valeur.");
+    if ((status === "valide" || status === "estimation") && parsed === null) {
+      setMessage("Un facteur validé ou estimé doit avoir une valeur.");
       return;
     }
     setSaving(true);
     const { error } = await apFrom("pilot_carbon_factors")
-      .update({ value: parsed, status: validated ? "valide" : "a_sourcer" })
+      .update({ value: parsed, status })
       .eq("code", factor.code);
     setSaving(false);
     setMessage(error ? `Erreur : ${error.message}` : "Enregistré.");
@@ -231,7 +236,7 @@ function FactorRow({
         <div className="flex items-center gap-2">
           <span className="font-medium">{factor.label}</span>
           <Badge variant={factor.status === "valide" ? "default" : "outline"}>
-            {factor.status === "valide" ? "Validé" : "À sourcer"}
+            {STATUS_LABEL[factor.status]}
           </Badge>
         </div>
         <p className="text-xs text-muted-foreground">
@@ -251,10 +256,16 @@ function FactorRow({
       </div>
       {canEdit && (
         <div className="flex items-center gap-3">
-          <label className="flex items-center gap-2 text-xs">
-            <Checkbox checked={validated} onCheckedChange={(c) => setValidated(c === true)} />
-            Validé
-          </label>
+          <select
+            aria-label="Statut du facteur"
+            className="h-9 rounded-md border bg-background px-2 text-xs"
+            value={status}
+            onChange={(e) => setStatus(e.target.value as CarbonFactor["status"])}
+          >
+            <option value="a_sourcer">À sourcer</option>
+            <option value="estimation">Estimation (non sourcée)</option>
+            <option value="valide">Validé</option>
+          </select>
           <Button size="sm" onClick={save} disabled={saving}>
             Enregistrer
           </Button>
@@ -398,6 +409,11 @@ function WorksiteCard({
           <div>
             <p className="text-xs text-muted-foreground">Carbone</p>
             <p className="font-medium">{formatValue(impact.carbon, "kg CO2e")}</p>
+            {impact.carbonEstimated && (
+              <p className="text-xs text-amber-700">
+                Inclut une estimation non sourcée (voir « Facteurs d'émission »).
+              </p>
+            )}
           </div>
           <div>
             <p className="text-xs text-muted-foreground">Eau (1re année, majoration incluse)</p>
