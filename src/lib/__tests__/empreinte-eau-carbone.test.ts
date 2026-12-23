@@ -22,6 +22,7 @@ const validFactors: FactorMap = {
   transport_utilitaire: factor("transport_utilitaire", 0.5),
   materiau_terre_vegetale: factor("materiau_terre_vegetale", 100),
   eau_arrosage: factor("eau_arrosage", 10),
+  eau_reseau_carbone: factor("eau_reseau_carbone", 0.5),
 };
 
 const complete: WorksiteImpactInputs = {
@@ -48,7 +49,8 @@ describe("Empreinte eau + carbone — calcul", () => {
   it("calcule carbone et eau quand toutes les données et facteurs sont présents", () => {
     const r = computeWorksiteImpact(complete, validFactors);
     // carburant 10 × 2 = 20 ; transport 20 × 2 (A/R) × 0,5 = 20 ; terre 3 × 100 = 300 → 340
-    expect(r.carbonKgCo2e).toBe(340);
+    // + eau 500 L × 0,5 €/m³ fictif = 0,25 kg (facteur de test eau_reseau_carbone)
+    expect(r.carbonKgCo2e).toBeCloseTo(340.25, 10);
     // arrosage 50 m² × 10 = 500 L
     expect(r.waterLitres).toBe(500);
     expect(r.complete).toBe(true);
@@ -108,6 +110,23 @@ describe("Empreinte eau + carbone — calcul", () => {
     );
     expect(r.carbonKgCo2e).toBeNull();
     expect(r.missing).toContain("Matériaux : Bigbag : non classée");
+  });
+
+  it("calcule le carbone de l'eau d'arrosage : volume × facteur eau de réseau", () => {
+    const r = computeWorksiteImpact(complete, validFactors);
+    // 500 L = 0,5 m³ × 0,5 kg CO2e/m³ = 0,25 kg, ajouté au total carbone
+    const line = r.carbonLines.find((l) => l.label.startsWith("Arrosage (carbone"));
+    expect(line?.value).toBeCloseTo(0.25, 10);
+    expect(r.carbonKgCo2e).toBeCloseTo(340.25, 10);
+  });
+
+  it("sans facteur eau de réseau, le carbone reste indisponible", () => {
+    const { eau_reseau_carbone: _omit, ...rest } = validFactors;
+    const r = computeWorksiteImpact(complete, rest);
+    expect(r.carbonKgCo2e).toBeNull();
+    expect(
+      r.missing.some((m) => m.includes("eau de réseau") || m.includes("eau_reseau_carbone")),
+    ).toBe(true);
   });
 
   it("sans aucun facteur validé, rien n'est inventé", () => {
