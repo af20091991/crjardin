@@ -14,6 +14,8 @@ export interface SupplyOverride {
 export interface SupplyForImpact {
   id?: string;
   item: string;
+  /** Adresse de départ du fournisseur (dépôt), si renseignée. */
+  supplierAddress?: string | null;
   quantityValue: number | null;
   quantityUnit: string | null;
   override?: SupplyOverride | null;

@@ -9,8 +9,8 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 import { useRole } from "@/hooks/use-role";
-import { listMappingClients } from "@/lib/mapping";
-import { oneWayDistanceKm } from "@/lib/empreinte-distance";
+import { oneWayDistanceKm, routeDistanceKm } from "@/lib/empreinte-distance";
+import { listMappingClients, type MappingClient } from "@/lib/mapping";
 import { matchClientByName } from "@/lib/empreinte-client-match";
 
 import {
@@ -125,22 +125,29 @@ export function EmpreintePage() {
   const { data, isLoading, error } = useQuery({
     queryKey: ["pilot-empreinte"],
     queryFn: async () => {
-      const [w, f, i, sup, ov] = await Promise.all([
+      const [w, f, i, sup, ov, sp, clients] = await Promise.all([
         supabase
           .from("ap_worksites")
           .select("id, client_label, scheduled_date, date_label")
           .order("scheduled_date", { ascending: false, nullsFirst: false }),
         apFrom("pilot_carbon_factors").select("*").order("code"),
         apFrom("pilot_worksite_impact_inputs").select("*"),
-        apFrom("ap_supplies").select("id, worksite_id, item, quantity_value, quantity_unit"),
+        apFrom("ap_supplies").select(
+          "id, worksite_id, supplier, item, quantity_value, quantity_unit",
+        ),
         apFrom("pilot_supply_impact_overrides").select("*"),
+        apFrom("ap_suppliers").select("name, address"),
+        listMappingClients(),
       ]);
       if (ov.error) throw ov.error;
       if (sup.error) throw sup.error;
       if (w.error) throw w.error;
       if (f.error) throw f.error;
       if (i.error) throw i.error;
+      if (sp.error) throw sp.error;
       return {
+        clients: clients as MappingClient[],
+        supplierAddresses: (sp.data ?? []) as { name: string; address: string | null }[],
         worksites: (w.data ?? []) as WorksiteRow[],
         factors: ((f.data ?? []) as (CarbonFactor & { value_max?: number | null })[]).map(
           (row) => ({ ...row, valueMax: row.value_max ?? null }),
@@ -166,6 +173,9 @@ export function EmpreintePage() {
   const inputsByWorksite = new Map(data.inputs.map((r) => [r.worksite_id, r]));
   const suppliesByWorksite = new Map<string, SupplyForImpact[]>();
   const overrideBySupply = new Map(data.overrides.map((o) => [o.supply_id, o]));
+  const supplierAddressByName = new Map(
+    data.supplierAddresses.map((x) => [normalizeSupplier(x.name), x.address ?? null]),
+  );
   for (const r of data.supplies) {
     const list = suppliesByWorksite.get(r.worksite_id) ?? [];
     const o = overrideBySupply.get(r.id);
@@ -174,6 +184,7 @@ export function EmpreintePage() {
       item: r.item,
       quantityValue: r.quantity_value,
       quantityUnit: r.quantity_unit,
+      supplierAddress: supplierAddressByName.get(normalizeSupplier(r.supplier)) ?? null,
       override: o
         ? {
             distanceKmOneWay: o.distance_km_one_way,
@@ -226,6 +237,7 @@ export function EmpreintePage() {
             worksite={w}
             input={inputsByWorksite.get(w.id)}
             supplies={suppliesByWorksite.get(w.id) ?? []}
+            clients={data.clients}
             factors={factors}
             canEdit={canEdit}
             onSaved={() => qc.invalidateQueries({ queryKey: ["pilot-empreinte"] })}
@@ -321,6 +333,7 @@ function WorksiteCard({
   worksite,
   input,
   supplies,
+  clients,
   factors,
   canEdit,
   onSaved,
@@ -328,6 +341,7 @@ function WorksiteCard({
   worksite: WorksiteRow;
   input: InputRow | undefined;
   supplies: SupplyForImpact[];
+  clients: MappingClient[];
   factors: FactorMap;
   canEdit: boolean;
   onSaved: () => void;
@@ -539,7 +553,12 @@ function WorksiteCard({
           </div>
         </div>
 
-        <SupplyOverrides supplies={supplies} canEdit={canEdit} onSaved={onSaved} />
+        <SupplyOverrides
+          supplies={supplies}
+          siteAddress={siteAddressFor(worksite.client_label, clients)}
+          canEdit={canEdit}
+          onSaved={onSaved}
+        />
 
         {impact.missing.length > 0 && (
           <div className="rounded-md bg-muted/50 p-3 text-xs">
@@ -565,12 +584,23 @@ function WorksiteCard({
   );
 }
 
+function normalizeSupplier(value: string | null | undefined): string {
+  return (value ?? "").trim().toLowerCase();
+}
+
+function siteAddressFor(label: string, clients: MappingClient[]): string | null {
+  const m = matchClientByName(label, clients);
+  return m.status === "unique" ? (m.client.address ?? null) : null;
+}
+
 function SupplyOverrides({
   supplies,
+  siteAddress,
   canEdit,
   onSaved,
 }: {
   supplies: SupplyForImpact[];
+  siteAddress: string | null;
   canEdit: boolean;
   onSaved: () => void;
 }) {
@@ -582,7 +612,13 @@ function SupplyOverrides({
         Fournitures à compléter (distance et nombre de livraisons, ou exclusion)
       </p>
       {rows.map((s) => (
-        <SupplyOverrideRow key={s.id ?? s.item} supply={s} canEdit={canEdit} onSaved={onSaved} />
+        <SupplyOverrideRow
+          key={s.id ?? s.item}
+          supply={s}
+          siteAddress={siteAddress}
+          canEdit={canEdit}
+          onSaved={onSaved}
+        />
       ))}
     </div>
   );
@@ -590,10 +626,12 @@ function SupplyOverrides({
 
 function SupplyOverrideRow({
   supply,
+  siteAddress,
   canEdit,
   onSaved,
 }: {
   supply: SupplyForImpact;
+  siteAddress: string | null;
   canEdit: boolean;
   onSaved: () => void;
 }) {
@@ -603,6 +641,20 @@ function SupplyOverrideRow({
   const [excluded, setExcluded] = useState(supply.override?.excluded ?? false);
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
+
+  async function computeFromSupplier() {
+    if (!supply.supplierAddress || !siteAddress) return;
+    setMessage("Calcul en cours…");
+    const res = await routeDistanceKm(supply.supplierAddress, siteAddress);
+    if (!res) {
+      setMessage("Adresse introuvable : saisie manuelle.");
+      return;
+    }
+    setDistance(String(res.km));
+    setMessage(
+      `${res.km} km (${res.kind === "route" ? "itinéraire routier" : "estimation"}). Enregistrez.`,
+    );
+  }
 
   async function save() {
     if (!supply.id) return;
@@ -632,12 +684,19 @@ function SupplyOverrideRow({
           </span>
         )}
       </p>
-      <Field
-        label="Aller simple (km)"
-        value={distance}
-        disabled={!canEdit}
-        onChange={setDistance}
-      />
+      <div className="space-y-1">
+        <Field
+          label="Aller simple (km)"
+          value={distance}
+          disabled={!canEdit}
+          onChange={setDistance}
+        />
+        {canEdit && supply.supplierAddress && siteAddress && (
+          <Button type="button" variant="outline" size="sm" onClick={computeFromSupplier}>
+            Depuis le fournisseur
+          </Button>
+        )}
+      </div>
       <Field label="Livraisons" value={trips} disabled={!canEdit} onChange={setTrips} />
       <div className="flex items-center gap-2">
         <label className="flex items-center gap-1 text-xs">
