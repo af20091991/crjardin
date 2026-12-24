@@ -235,6 +235,14 @@ describe("Empreinte eau + carbone — motobineuse, jours et majoration (valeurs 
     expect(r.reliabilityScore).not.toBeNull();
   });
 
+  it("distance moyenne par défaut : fiabilité estimation et carbone marqué estimé", () => {
+    const r = computeWorksiteImpact({ ...complete, distanceEstimated: true }, validFactors);
+    const transport = r.carbonLines.find((l) => l.label.startsWith("Transport"));
+    expect(transport?.reliability).toBe("estimation");
+    expect(transport?.estimated).toBe(true);
+    expect(r.carbonEstimated).toBe(true);
+  });
+
   it("le score de fiabilité ne descend jamais à zéro avec une estimation", () => {
     const factors = {
       ...validFactors,

@@ -98,6 +98,8 @@ export interface WorksiteImpactInputs {
   surfaceM2: number | null;
   /** Distance domicile → chantier (km, aller simple), issue d'un itinéraire externe. */
   distanceKm: number | null;
+  /** Vrai si la distance est une valeur moyenne par défaut (non calculée) : fiabilité « estimation ». */
+  distanceEstimated?: boolean;
   /** Nombre de jours de chantier : chaque jour, aller-retour du véhicule personnel. */
   workDays: number | null;
   /** Heures de fonctionnement de la motobineuse ; null = non renseignées. */
@@ -281,13 +283,15 @@ export function computeWorksiteImpact(
     );
   } else {
     const v = inputs.distanceKm * ROUND_TRIP_FACTOR * inputs.workDays * utilitaire;
+    const distanceEstimated = inputs.distanceEstimated === true;
     carbonLines.push(
       line(
         "Transport (véhicule personnel)",
         "kg CO2e",
         { min: v, max: v },
         null,
-        reliabilityOfFactor(factors, FACTOR_CODES.utilitaire),
+        distanceEstimated ? "estimation" : reliabilityOfFactor(factors, FACTOR_CODES.utilitaire),
+        distanceEstimated,
       ),
     );
   }

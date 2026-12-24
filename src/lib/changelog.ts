@@ -1,10 +1,5 @@
 export type ChangeTheme =
-  | "Marque"
-  | "Clients"
-  | "Compte-rendus"
-  | "PDF & Partage"
-  | "Jardinier"
-  | "Général";
+  "Marque" | "Clients" | "Compte-rendus" | "PDF & Partage" | "Jardinier" | "Général";
 export interface ChangeEntry {
   date: string; // ISO yyyy-mm-dd
   version: string;
@@ -33,6 +28,7 @@ export const CHANGELOG: ChangeEntry[] = [
       "Distance domicile → chantier proposée depuis la fiche client (itinéraire routier), si le nom du chantier correspond à une seule fiche.",
       "Majoration de plantation : +50 % en 1re année, +25 % en 2e année, aucune en entretien.",
       "Indicateur de fiabilité du calcul (0 à 100 %), déduit de la source de chaque facteur.",
+      "Distance moyenne de 15 km proposée par défaut, signalée comme estimation. Livraisons : camion 7,5–12 t chargé à 10 t (ADEME V23.6).",
     ],
   },
   {

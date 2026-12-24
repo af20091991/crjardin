@@ -40,6 +40,7 @@ interface InputRow {
   worksite_id: string;
   surface_m2: number | null;
   distance_km: number | null;
+  distance_estimated: boolean | null;
   engine_fuel_litres: number | null;
   motor_hours: number | null;
   work_days: number | null;
@@ -69,6 +70,7 @@ interface SupplyOverrideRow {
 interface DraftInputs {
   surface: string;
   distance: string;
+  distanceEstimated: boolean;
   motorHours: string;
   workDays: string;
   plantingYear: string;
@@ -333,7 +335,9 @@ function WorksiteCard({
   const toText = (v: number | null | undefined) => (v == null ? "" : String(v));
   const [draft, setDraft] = useState<DraftInputs>({
     surface: toText(input?.surface_m2),
-    distance: toText(input?.distance_km),
+    // Sans distance enregistrée : moyenne par défaut de 15 km, signalée comme estimation.
+    distance: input?.distance_km == null ? "15" : toText(input.distance_km),
+    distanceEstimated: input?.distance_km == null ? true : input.distance_estimated === true,
     motorHours: toText(input?.motor_hours),
     workDays: toText(input?.work_days),
     plantingYear: toText(input?.planting_year ?? 1),
@@ -354,6 +358,7 @@ function WorksiteCard({
     {
       surfaceM2: parseNumber(draft.surface),
       distanceKm: parseNumber(draft.distance),
+      distanceEstimated: draft.distanceEstimated,
       workDays: parseNumber(draft.workDays),
       motorHours: parseNumber(draft.motorHours),
       plantingYear: planting,
@@ -389,7 +394,7 @@ function WorksiteCard({
         setDistanceNote("Adresse introuvable : saisie manuelle.");
         return;
       }
-      setDraft({ ...draft, distance: String(res.km) });
+      setDraft({ ...draft, distance: String(res.km), distanceEstimated: false });
       setDistanceNote(
         `${res.km} km aller (${res.kind === "route" ? "itinéraire routier" : "estimation à vol d'oiseau"}). Enregistrez pour conserver.`,
       );
@@ -405,6 +410,7 @@ function WorksiteCard({
         worksite_id: worksite.id,
         surface_m2: parseNumber(draft.surface),
         distance_km: parseNumber(draft.distance),
+        distance_estimated: draft.distanceEstimated,
         motor_hours: parseNumber(draft.motorHours),
         work_days: parseNumber(draft.workDays),
         planting_year: planting,
@@ -442,7 +448,7 @@ function WorksiteCard({
             label="Distance domicile → chantier (km, aller simple)"
             value={draft.distance}
             disabled={!canEdit}
-            onChange={(v) => setDraft({ ...draft, distance: v })}
+            onChange={(v) => setDraft({ ...draft, distance: v, distanceEstimated: false })}
           />
           <Field
             label="Jours de chantier"
