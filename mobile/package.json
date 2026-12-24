@@ -1,7 +1,7 @@
 {
   "name": "pp-mobile",
   "private": true,
-  "version": "3.2.0",
+  "version": "3.3.0",
   "description": "Coque native Android/iOS (Capacitor) de Pilot Pro — charge l'app PP publiée.",
   "scripts": {
     "sync": "cap sync",
