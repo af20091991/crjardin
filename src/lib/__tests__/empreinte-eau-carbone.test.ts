@@ -196,7 +196,9 @@ describe("Empreinte eau + carbone — motobineuse, jours et majoration (valeurs 
   it("ne calcule pas la motobineuse sans heures et ne compte pas zéro", () => {
     const r = computeWorksiteImpact({ ...complete, motorHours: null }, validFactors);
     expect(r.carbon).toBeNull();
-    expect(r.missing.some((m) => m.includes("heures de fonctionnement non renseignées"))).toBe(true);
+    expect(r.missing.some((m) => m.includes("heures de fonctionnement non renseignées"))).toBe(
+      true,
+    );
   });
 
   it("transport : distance aller × aller-retour × jours de chantier", () => {
@@ -211,13 +213,15 @@ describe("Empreinte eau + carbone — motobineuse, jours et majoration (valeurs 
   it("ne calcule pas le transport sans nombre de jours", () => {
     const r = computeWorksiteImpact({ ...complete, workDays: null }, validFactors);
     expect(r.carbon).toBeNull();
-    expect(r.missing.some((m) => m.includes("nombre de jours de chantier non renseigné"))).toBe(true);
+    expect(r.missing.some((m) => m.includes("nombre de jours de chantier non renseigné"))).toBe(
+      true,
+    );
   });
 
   it("majoration : +50 % an 1, +25 % an 2, aucune en entretien", () => {
     const y2 = computeWorksiteImpact({ ...complete, plantingYear: 2 }, validFactors);
     const y3 = computeWorksiteImpact({ ...complete, plantingYear: 3 }, validFactors);
-    const base = (50 * 5 + 30 * 15 + 20 * 30);
+    const base = 50 * 5 + 30 * 15 + 20 * 30;
     expect(y2.water?.min).toBeCloseTo(base * 1.25, 10);
     expect(y3.water?.min).toBeCloseTo(base * 1, 10);
   });
@@ -225,7 +229,9 @@ describe("Empreinte eau + carbone — motobineuse, jours et majoration (valeurs 
   it("fiabilité : eau moyenne, facteur validé élevé, estimation basse", () => {
     const r = computeWorksiteImpact(complete, validFactors);
     expect(r.waterLines.every((l) => l.reliability === "moyenne")).toBe(true);
-    expect(r.carbonLines.find((l) => l.label.startsWith("Motobineuse"))?.reliability).toBe("elevee");
+    expect(r.carbonLines.find((l) => l.label.startsWith("Motobineuse"))?.reliability).toBe(
+      "elevee",
+    );
     expect(r.reliabilityScore).not.toBeNull();
   });
 

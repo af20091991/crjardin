@@ -234,7 +234,9 @@ export function computeWorksiteImpact(
   // Motobineuse : heures × 2 L/h × SP98 (kg CO2e / L).
   const sp98 = usableFactor(factors, FACTOR_CODES.sp98);
   if (inputs.motorHours === null) {
-    carbonLines.push(line("Motobineuse (SP98)", "kg CO2e", null, "heures de fonctionnement non renseignées"));
+    carbonLines.push(
+      line("Motobineuse (SP98)", "kg CO2e", null, "heures de fonctionnement non renseignées"),
+    );
   } else if (sp98 === null) {
     carbonLines.push(
       line("Motobineuse (SP98)", "kg CO2e", null, missingFactorMessage(factors, FACTOR_CODES.sp98)),
@@ -256,10 +258,17 @@ export function computeWorksiteImpact(
   // Véhicule personnel : distance aller × aller-retour × jours de chantier × facteur utilitaire.
   const utilitaire = usableFactor(factors, FACTOR_CODES.utilitaire);
   if (inputs.distanceKm === null) {
-    carbonLines.push(line("Transport (véhicule personnel)", "kg CO2e", null, "distance non renseignée"));
+    carbonLines.push(
+      line("Transport (véhicule personnel)", "kg CO2e", null, "distance non renseignée"),
+    );
   } else if (inputs.workDays === null) {
     carbonLines.push(
-      line("Transport (véhicule personnel)", "kg CO2e", null, "nombre de jours de chantier non renseigné"),
+      line(
+        "Transport (véhicule personnel)",
+        "kg CO2e",
+        null,
+        "nombre de jours de chantier non renseigné",
+      ),
     );
   } else if (utilitaire === null) {
     carbonLines.push(
