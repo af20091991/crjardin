@@ -55,6 +55,7 @@ interface InputRow {
 interface SupplyRow {
   id: string;
   worksite_id: string;
+  supplier: string | null;
   item: string;
   quantity_value: number | null;
   quantity_unit: string | null;
