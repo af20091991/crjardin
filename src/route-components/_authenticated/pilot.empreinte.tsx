@@ -9,6 +9,9 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 import { useRole } from "@/hooks/use-role";
+import { listMappingClients } from "@/lib/mapping";
+import { oneWayDistanceKm } from "@/lib/empreinte-distance";
+import { matchClientByName } from "@/lib/empreinte-client-match";
 
 import {
   computeWorksiteImpact,
@@ -37,7 +40,11 @@ interface InputRow {
   worksite_id: string;
   surface_m2: number | null;
   distance_km: number | null;
+  distance_estimated: boolean | null;
   engine_fuel_litres: number | null;
+  motor_hours: number | null;
+  work_days: number | null;
+  planting_year: number | null;
   pct_couvre_sol: number | null;
   pct_vivaces: number | null;
   pct_arbustes: number | null;
@@ -63,7 +70,10 @@ interface SupplyOverrideRow {
 interface DraftInputs {
   surface: string;
   distance: string;
-  fuel: string;
+  distanceEstimated: boolean;
+  motorHours: string;
+  workDays: string;
+  plantingYear: string;
   pctCouvre: string;
   pctVivaces: string;
   pctArbustes: string;
@@ -325,8 +335,12 @@ function WorksiteCard({
   const toText = (v: number | null | undefined) => (v == null ? "" : String(v));
   const [draft, setDraft] = useState<DraftInputs>({
     surface: toText(input?.surface_m2),
-    distance: toText(input?.distance_km),
-    fuel: toText(input?.engine_fuel_litres),
+    // Sans distance enregistrée : moyenne par défaut de 15 km, signalée comme estimation.
+    distance: input?.distance_km == null ? "15" : toText(input.distance_km),
+    distanceEstimated: input?.distance_km == null ? true : input.distance_estimated === true,
+    motorHours: toText(input?.motor_hours),
+    workDays: toText(input?.work_days),
+    plantingYear: toText(input?.planting_year ?? 1),
     pctCouvre: toText(input?.pct_couvre_sol),
     pctVivaces: toText(input?.pct_vivaces),
     pctArbustes: toText(input?.pct_arbustes),
@@ -337,11 +351,17 @@ function WorksiteCard({
 
   const classification = classifySupplies(supplies);
   const mix = wateringMixFrom(draft);
+  const planting = (([1, 2, 3].includes(parseNumber(draft.plantingYear) ?? 1)
+    ? parseNumber(draft.plantingYear)
+    : 1) ?? 1) as 1 | 2 | 3;
   const impact = computeWorksiteImpact(
     {
       surfaceM2: parseNumber(draft.surface),
       distanceKm: parseNumber(draft.distance),
-      engineFuelLitres: parseNumber(draft.fuel),
+      distanceEstimated: draft.distanceEstimated,
+      workDays: parseNumber(draft.workDays),
+      motorHours: parseNumber(draft.motorHours),
+      plantingYear: planting,
       wateringMix: mix,
       materials: classification.materials,
       materialsMissing: classification.unclassified,
@@ -352,6 +372,37 @@ function WorksiteCard({
     .map((v) => parseNumber(v) ?? 0)
     .reduce((a, b) => a + b, 0);
 
+  const [distanceNote, setDistanceNote] = useState<string | null>(null);
+
+  async function computeDistance() {
+    setDistanceNote("Calcul en cours…");
+    try {
+      const clients = await listMappingClients();
+      const match = matchClientByName(worksite.client_label, clients);
+      if (match.status === "none") {
+        setDistanceNote(
+          "Aucune fiche client avec adresse ne correspond à ce chantier : saisie manuelle.",
+        );
+        return;
+      }
+      if (match.status === "ambiguous") {
+        setDistanceNote(`${match.count} fiches portent ce nom : saisie manuelle.`);
+        return;
+      }
+      const res = await oneWayDistanceKm(match.client.address ?? "");
+      if (!res) {
+        setDistanceNote("Adresse introuvable : saisie manuelle.");
+        return;
+      }
+      setDraft({ ...draft, distance: String(res.km), distanceEstimated: false });
+      setDistanceNote(
+        `${res.km} km aller (${res.kind === "route" ? "itinéraire routier" : "estimation à vol d'oiseau"}). Enregistrez pour conserver.`,
+      );
+    } catch {
+      setDistanceNote("Calcul impossible : saisie manuelle.");
+    }
+  }
+
   async function save() {
     setSaving(true);
     const { error } = await apFrom("pilot_worksite_impact_inputs").upsert(
@@ -359,7 +410,10 @@ function WorksiteCard({
         worksite_id: worksite.id,
         surface_m2: parseNumber(draft.surface),
         distance_km: parseNumber(draft.distance),
-        engine_fuel_litres: parseNumber(draft.fuel),
+        distance_estimated: draft.distanceEstimated,
+        motor_hours: parseNumber(draft.motorHours),
+        work_days: parseNumber(draft.workDays),
+        planting_year: planting,
         pct_couvre_sol: parseNumber(draft.pctCouvre),
         pct_vivaces: parseNumber(draft.pctVivaces),
         pct_arbustes: parseNumber(draft.pctArbustes),
@@ -391,17 +445,42 @@ function WorksiteCard({
             onChange={(v) => setDraft({ ...draft, surface: v })}
           />
           <Field
-            label="Distance fournisseur / chantier (km, aller simple)"
+            label="Distance domicile → chantier (km, aller simple)"
             value={draft.distance}
             disabled={!canEdit}
-            onChange={(v) => setDraft({ ...draft, distance: v })}
+            onChange={(v) => setDraft({ ...draft, distance: v, distanceEstimated: false })}
           />
           <Field
-            label="Carburant des engins (L)"
-            value={draft.fuel}
+            label="Jours de chantier"
+            value={draft.workDays}
             disabled={!canEdit}
-            onChange={(v) => setDraft({ ...draft, fuel: v })}
+            onChange={(v) => setDraft({ ...draft, workDays: v })}
           />
+          <Field
+            label="Heures de motobineuse (h)"
+            value={draft.motorHours}
+            disabled={!canEdit}
+            onChange={(v) => setDraft({ ...draft, motorHours: v })}
+          />
+          <Field
+            label="Année après plantation (1, 2 ou 3 = entretien)"
+            value={draft.plantingYear}
+            disabled={!canEdit}
+            onChange={(v) => setDraft({ ...draft, plantingYear: v })}
+          />
+        </div>
+
+        <div className="flex flex-wrap items-center gap-3">
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            disabled={!canEdit}
+            onClick={computeDistance}
+          >
+            Distance depuis la fiche client
+          </Button>
+          {distanceNote && <p className="text-xs text-muted-foreground">{distanceNote}</p>}
         </div>
 
         <div className="space-y-2">
@@ -447,8 +526,16 @@ function WorksiteCard({
             )}
           </div>
           <div>
-            <p className="text-xs text-muted-foreground">Eau (1re année, majoration incluse)</p>
+            <p className="text-xs text-muted-foreground">
+              Eau (majoration {planting === 3 ? "entretien, aucune" : `année ${planting}`} incluse)
+            </p>
             <p className="font-medium">{formatValue(impact.water, "L")}</p>
+          </div>
+          <div>
+            <p className="text-xs text-muted-foreground">Fiabilité du calcul</p>
+            <p className="font-medium">
+              {impact.reliabilityScore === null ? "—" : `${impact.reliabilityScore} %`}
+            </p>
           </div>
         </div>
 
