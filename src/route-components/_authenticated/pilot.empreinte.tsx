@@ -38,6 +38,9 @@ interface InputRow {
   surface_m2: number | null;
   distance_km: number | null;
   engine_fuel_litres: number | null;
+  motor_hours: number | null;
+  work_days: number | null;
+  planting_year: number | null;
   pct_couvre_sol: number | null;
   pct_vivaces: number | null;
   pct_arbustes: number | null;
@@ -63,7 +66,9 @@ interface SupplyOverrideRow {
 interface DraftInputs {
   surface: string;
   distance: string;
-  fuel: string;
+  motorHours: string;
+  workDays: string;
+  plantingYear: string;
   pctCouvre: string;
   pctVivaces: string;
   pctArbustes: string;
@@ -326,7 +331,9 @@ function WorksiteCard({
   const [draft, setDraft] = useState<DraftInputs>({
     surface: toText(input?.surface_m2),
     distance: toText(input?.distance_km),
-    fuel: toText(input?.engine_fuel_litres),
+    motorHours: toText(input?.motor_hours),
+    workDays: toText(input?.work_days),
+    plantingYear: toText(input?.planting_year ?? 1),
     pctCouvre: toText(input?.pct_couvre_sol),
     pctVivaces: toText(input?.pct_vivaces),
     pctArbustes: toText(input?.pct_arbustes),
@@ -337,11 +344,16 @@ function WorksiteCard({
 
   const classification = classifySupplies(supplies);
   const mix = wateringMixFrom(draft);
+  const planting = (([1, 2, 3].includes(parseNumber(draft.plantingYear) ?? 1)
+    ? parseNumber(draft.plantingYear)
+    : 1) ?? 1) as 1 | 2 | 3;
   const impact = computeWorksiteImpact(
     {
       surfaceM2: parseNumber(draft.surface),
       distanceKm: parseNumber(draft.distance),
-      engineFuelLitres: parseNumber(draft.fuel),
+      workDays: parseNumber(draft.workDays),
+      motorHours: parseNumber(draft.motorHours),
+      plantingYear: planting,
       wateringMix: mix,
       materials: classification.materials,
       materialsMissing: classification.unclassified,
@@ -359,7 +371,9 @@ function WorksiteCard({
         worksite_id: worksite.id,
         surface_m2: parseNumber(draft.surface),
         distance_km: parseNumber(draft.distance),
-        engine_fuel_litres: parseNumber(draft.fuel),
+        motor_hours: parseNumber(draft.motorHours),
+        work_days: parseNumber(draft.workDays),
+        planting_year: planting,
         pct_couvre_sol: parseNumber(draft.pctCouvre),
         pct_vivaces: parseNumber(draft.pctVivaces),
         pct_arbustes: parseNumber(draft.pctArbustes),
@@ -391,16 +405,28 @@ function WorksiteCard({
             onChange={(v) => setDraft({ ...draft, surface: v })}
           />
           <Field
-            label="Distance fournisseur / chantier (km, aller simple)"
+            label="Distance domicile → chantier (km, aller simple)"
             value={draft.distance}
             disabled={!canEdit}
             onChange={(v) => setDraft({ ...draft, distance: v })}
           />
           <Field
-            label="Carburant des engins (L)"
-            value={draft.fuel}
+            label="Jours de chantier"
+            value={draft.workDays}
             disabled={!canEdit}
-            onChange={(v) => setDraft({ ...draft, fuel: v })}
+            onChange={(v) => setDraft({ ...draft, workDays: v })}
+          />
+          <Field
+            label="Heures de motobineuse (h)"
+            value={draft.motorHours}
+            disabled={!canEdit}
+            onChange={(v) => setDraft({ ...draft, motorHours: v })}
+          />
+          <Field
+            label="Année après plantation (1, 2 ou 3 = entretien)"
+            value={draft.plantingYear}
+            disabled={!canEdit}
+            onChange={(v) => setDraft({ ...draft, plantingYear: v })}
           />
         </div>
 
@@ -447,8 +473,16 @@ function WorksiteCard({
             )}
           </div>
           <div>
-            <p className="text-xs text-muted-foreground">Eau (1re année, majoration incluse)</p>
+            <p className="text-xs text-muted-foreground">
+              Eau (majoration {planting === 3 ? "entretien, aucune" : `année ${planting}`} incluse)
+            </p>
             <p className="font-medium">{formatValue(impact.water, "L")}</p>
+          </div>
+          <div>
+            <p className="text-xs text-muted-foreground">Fiabilité du calcul</p>
+            <p className="font-medium">
+              {impact.reliabilityScore === null ? "—" : `${impact.reliabilityScore} %`}
+            </p>
           </div>
         </div>
 

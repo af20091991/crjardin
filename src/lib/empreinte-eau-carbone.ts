@@ -1,12 +1,15 @@
 // Empreinte eau + carbone des chantiers — logique métier pure (aucune requête, aucun rendu).
 // Règles :
-// - aucun facteur n'est inventé : un facteur est utilisable uniquement s'il est « valide » et chiffré ;
+// - aucun facteur n'est inventé : un facteur est utilisable uniquement s'il est « valide » ou « estimation » et chiffré ;
 // - une donnée ou un facteur manquant rend le total indisponible (null), jamais zéro ;
 // - les hypothèses sont explicites et exposées dans les lignes de détail ;
-// - l'eau d'arrosage est une fourchette (minimum – maximum) calculée par catégorie de végétaux.
+// - l'eau d'arrosage est une fourchette (minimum – maximum) calculée par catégorie de végétaux ;
+// - la fiabilité de chaque ligne est déduite du statut de son facteur (validé = élevée, estimation = estimation).
 
 export const FACTOR_CODES = {
   gazole: "carburant_gazole",
+  /** Essence SP98 (motobineuse), kgCO2e / L, total amont + combustion (Base Carbone V23). */
+  sp98: "carburant_sp98",
   utilitaire: "transport_utilitaire",
   /** Camion 18 t, livraisons (kgCO2e / km, estimatif dérivé). */
   camion: "transport_camion_18t",
@@ -41,11 +44,35 @@ export interface CarbonFactor {
 
 export type FactorMap = Record<string, CarbonFactor>;
 
-/** Hypothèse explicite : trajet fournisseur/chantier compté en aller-retour. */
+/** Hypothèse explicite : trajet compté en aller-retour. */
 export const ROUND_TRIP_FACTOR = 2;
 
-/** Hypothèse explicite : majoration du besoin en eau pendant les deux premières années après plantation. */
-export const PLANTING_MAJORATION = 1.5;
+/** Hypothèse explicite : motobineuse Honda légère, 2 L de SP98 par heure de fonctionnement (valeur utilisateur, à mesurer). */
+export const MOTOBINEUSE_L_PER_HOUR = 2;
+
+/** Hypothèse explicite : temps de fonctionnement de la motobineuse, 1,5 h pour 100 m² (valeur utilisateur). */
+export const MOTOBINEUSE_HOURS_PER_100_M2 = 1.5;
+
+/**
+ * Majoration du besoin en eau selon l'année après plantation (valeur utilisateur).
+ * 1 = +50 %, 2 = +25 %, 3 = entretien (aucune majoration).
+ */
+export const PLANTING_MAJORATION_BY_YEAR: Record<1 | 2 | 3, number> = {
+  1: 1.5,
+  2: 1.25,
+  3: 1,
+};
+
+/** Pondération de chaque niveau de fiabilité (jamais zéro : une estimation compte, à faible poids). */
+export const RELIABILITY_WEIGHT = {
+  elevee: 1,
+  bonne: 0.75,
+  moyenne: 0.5,
+  faible: 0.25,
+  estimation: 0.1,
+} as const;
+
+export type ReliabilityLevel = keyof typeof RELIABILITY_WEIGHT;
 
 /** Répartition de la surface d'un chantier entre catégories de végétaux, en %. Doit totaliser 100. */
 export interface WateringMix {
@@ -69,8 +96,14 @@ export interface MaterialLine {
 
 export interface WorksiteImpactInputs {
   surfaceM2: number | null;
+  /** Distance domicile → chantier (km, aller simple), issue d'un itinéraire externe. */
   distanceKm: number | null;
-  engineFuelLitres: number | null;
+  /** Nombre de jours de chantier : chaque jour, aller-retour du véhicule personnel. */
+  workDays: number | null;
+  /** Heures de fonctionnement de la motobineuse ; null = non renseignées. */
+  motorHours: number | null;
+  /** Année après plantation : 1, 2, ou 3 pour l'entretien (sans majoration). */
+  plantingYear: 1 | 2 | 3;
   wateringMix: WateringMix | null;
   materials: MaterialLine[];
   /** Fournitures non rattachables : chaque motif rend le carbone « données insuffisantes ». */
@@ -87,6 +120,8 @@ export interface ImpactLine {
   missing: string | null;
   /** Vrai si la ligne repose sur une estimation non sourcée. */
   estimated?: boolean;
+  /** Niveau de fiabilité déduit de la source du facteur ; null si la ligne n'est pas calculée. */
+  reliability: ReliabilityLevel | null;
 }
 
 export interface WorksiteImpact {
@@ -98,9 +133,11 @@ export interface WorksiteImpact {
   waterLines: ImpactLine[];
   missing: string[];
   complete: boolean;
+  /** Fiabilité globale 0–100 ; null si aucune ligne n'est calculée. */
+  reliabilityScore: number | null;
 }
 
-/** Un facteur n'est utilisable que s'il est validé et chiffré. */
+/** Un facteur n'est utilisable que s'il est validé (ou estimation explicite) et chiffré. */
 export function usableFactor(factors: FactorMap, code: string): number | null {
   const f = factors[code];
   const usable = f?.status === "valide" || f?.status === "estimation";
@@ -113,6 +150,14 @@ export function isEstimatedFactor(factors: FactorMap, code: string): boolean {
   return factors[code]?.status === "estimation";
 }
 
+/** Fiabilité déduite du statut d'un facteur : validé = élevée, estimation = estimation, sinon non calculable. */
+export function reliabilityOfFactor(factors: FactorMap, code: string): ReliabilityLevel | null {
+  const status = factors[code]?.status;
+  if (status === "valide") return "elevee";
+  if (status === "estimation") return "estimation";
+  return null;
+}
+
 /** Fourchette d'un facteur validé ; une valeur unique donne min = max. */
 export function usableRange(factors: FactorMap, code: string): Range | null {
   const min = usableFactor(factors, code);
@@ -121,6 +166,20 @@ export function usableRange(factors: FactorMap, code: string): Range | null {
   const max = f.valueMax ?? min;
   if (!Number.isFinite(max) || max < min) return null;
   return { min, max };
+}
+
+/** Score de fiabilité 0–100 : moyenne pondérée par la contribution maximale de chaque ligne calculée. */
+export function reliabilityScore(lines: ImpactLine[]): number | null {
+  let weighted = 0;
+  let total = 0;
+  for (const l of lines) {
+    if (l.value === null || l.reliability === null) continue;
+    const weight = Math.max(l.value.max, 0);
+    weighted += weight * RELIABILITY_WEIGHT[l.reliability];
+    total += weight;
+  }
+  if (total === 0) return null;
+  return Math.round((weighted / total) * 100);
 }
 
 function missingFactorMessage(factors: FactorMap, code: string): string {
@@ -134,8 +193,18 @@ function line(
   unit: string,
   value: Range | null,
   missing: string | null,
+  reliability: ReliabilityLevel | null = null,
+  estimated = false,
 ): ImpactLine {
-  return { label, unit, value, missing: value === null ? missing : null };
+  const calculated = value !== null;
+  return {
+    label,
+    unit,
+    value,
+    missing: calculated ? null : missing,
+    reliability: calculated ? reliability : null,
+    ...(estimated ? { estimated: true } : {}),
+  };
 }
 
 function scale(r: Range, k: number): Range {
@@ -162,41 +231,56 @@ export function computeWorksiteImpact(
   const carbonLines: ImpactLine[] = [];
   const waterLines: ImpactLine[] = [];
 
-  // Carburant des engins.
-  const gazole = usableFactor(factors, FACTOR_CODES.gazole);
-  if (inputs.engineFuelLitres === null) {
-    carbonLines.push(line("Engins (carburant)", "kg CO2e", null, "litres d'engins non renseignés"));
-  } else if (gazole === null) {
+  // Motobineuse : heures × 2 L/h × SP98 (kg CO2e / L).
+  const sp98 = usableFactor(factors, FACTOR_CODES.sp98);
+  if (inputs.motorHours === null) {
+    carbonLines.push(line("Motobineuse (SP98)", "kg CO2e", null, "heures de fonctionnement non renseignées"));
+  } else if (sp98 === null) {
     carbonLines.push(
-      line(
-        "Engins (carburant)",
-        "kg CO2e",
-        null,
-        missingFactorMessage(factors, FACTOR_CODES.gazole),
-      ),
+      line("Motobineuse (SP98)", "kg CO2e", null, missingFactorMessage(factors, FACTOR_CODES.sp98)),
     );
   } else {
+    const v = inputs.motorHours * MOTOBINEUSE_L_PER_HOUR * sp98;
     carbonLines.push(
       line(
-        "Engins (carburant)",
+        "Motobineuse (SP98)",
         "kg CO2e",
-        { min: inputs.engineFuelLitres * gazole, max: inputs.engineFuelLitres * gazole },
+        { min: v, max: v },
         null,
+        reliabilityOfFactor(factors, FACTOR_CODES.sp98),
+        isEstimatedFactor(factors, FACTOR_CODES.sp98),
       ),
     );
   }
 
-  // Transport aller-retour depuis l'adresse de référence.
+  // Véhicule personnel : distance aller × aller-retour × jours de chantier × facteur utilitaire.
   const utilitaire = usableFactor(factors, FACTOR_CODES.utilitaire);
   if (inputs.distanceKm === null) {
-    carbonLines.push(line("Transport", "kg CO2e", null, "distance non renseignée"));
+    carbonLines.push(line("Transport (véhicule personnel)", "kg CO2e", null, "distance non renseignée"));
+  } else if (inputs.workDays === null) {
+    carbonLines.push(
+      line("Transport (véhicule personnel)", "kg CO2e", null, "nombre de jours de chantier non renseigné"),
+    );
   } else if (utilitaire === null) {
     carbonLines.push(
-      line("Transport", "kg CO2e", null, missingFactorMessage(factors, FACTOR_CODES.utilitaire)),
+      line(
+        "Transport (véhicule personnel)",
+        "kg CO2e",
+        null,
+        missingFactorMessage(factors, FACTOR_CODES.utilitaire),
+      ),
     );
   } else {
-    const v = inputs.distanceKm * ROUND_TRIP_FACTOR * utilitaire;
-    carbonLines.push(line("Transport (aller-retour)", "kg CO2e", { min: v, max: v }, null));
+    const v = inputs.distanceKm * ROUND_TRIP_FACTOR * inputs.workDays * utilitaire;
+    carbonLines.push(
+      line(
+        "Transport (véhicule personnel)",
+        "kg CO2e",
+        { min: v, max: v },
+        null,
+        reliabilityOfFactor(factors, FACTOR_CODES.utilitaire),
+      ),
+    );
   }
 
   // Matériaux : chaque ligne utilise son propre facteur.
@@ -210,14 +294,25 @@ export function computeWorksiteImpact(
     } else if (range === null) {
       carbonLines.push(line(m.label, "kg CO2e", null, missingFactorMessage(factors, m.factorCode)));
     } else {
-      carbonLines.push({
-        ...line(m.label, "kg CO2e", scale(range, m.quantity), null),
-        estimated: isEstimatedFactor(factors, m.factorCode),
-      });
+      carbonLines.push(
+        line(
+          m.label,
+          "kg CO2e",
+          scale(range, m.quantity),
+          null,
+          reliabilityOfFactor(factors, m.factorCode),
+          isEstimatedFactor(factors, m.factorCode),
+        ),
+      );
     }
   }
 
-  // Eau d'arrosage, première année : fourchette par catégorie × majoration de plantation.
+  // Eau d'arrosage : fourchette par catégorie × majoration de l'année après plantation.
+  const majoration = PLANTING_MAJORATION_BY_YEAR[inputs.plantingYear];
+  const majorationLabel =
+    inputs.plantingYear === 3
+      ? "entretien, sans majoration"
+      : `${inputs.plantingYear === 1 ? "1re" : "2e"} année, +${Math.round((majoration - 1) * 100)} %`;
   const mix = inputs.wateringMix;
   const mixTotal = mix ? mix.couvreSolVivaces + mix.arbustes + mix.arbres : null;
   const categories: { label: string; pct: number | undefined; code: string }[] = [
@@ -238,7 +333,7 @@ export function computeWorksiteImpact(
           ? `répartition des surfaces : ${mixTotal} % (doit faire 100 %)`
           : null;
   for (const c of categories) {
-    const label = `Arrosage ${c.label} (1re année, +${Math.round((PLANTING_MAJORATION - 1) * 100)} %)`;
+    const label = `Arrosage ${c.label} (${majorationLabel})`;
     if (mixReason !== null) {
       waterLines.push(line(label, "L", null, mixReason));
       continue;
@@ -249,7 +344,8 @@ export function computeWorksiteImpact(
       continue;
     }
     const area = categoryArea(inputs.surfaceM2 as number, c.pct ?? 0);
-    waterLines.push(line(label, "L", scale(range, area * PLANTING_MAJORATION), null));
+    // Besoin en eau : référence utilisateur (plage de besoins moyens), fiabilité moyenne.
+    waterLines.push(line(label, "L", scale(range, area * majoration), null, "moyenne"));
   }
 
   // Carbone de l'eau d'arrosage : volume (L) × facteur eau de réseau (kg CO2e/m³).
@@ -278,6 +374,7 @@ export function computeWorksiteImpact(
           max: (waterTotal.max / 1000) * eauReseau.max,
         },
         null,
+        reliabilityOfFactor(factors, FACTOR_CODES.eauReseau),
       ),
     );
   }
@@ -297,5 +394,6 @@ export function computeWorksiteImpact(
     waterLines,
     missing,
     complete: carbon !== null && water !== null,
+    reliabilityScore: reliabilityScore([...carbonLines, ...waterLines]),
   };
 }

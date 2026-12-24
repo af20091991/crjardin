@@ -23,6 +23,18 @@ export const THEME_LABELS: ChangeTheme[] = [
 // Historique des évolutions de l'application — du plus récent au plus ancien.
 export const CHANGELOG: ChangeEntry[] = [
   {
+    date: "2026-12-24",
+    version: "3.3",
+    theme: "Général",
+    title: "Empreinte eau + carbone : motobineuse, jours de chantier et fiabilité",
+    details: [
+      "Motobineuse calculée en heures de fonctionnement × 2 L/h de SP98, facteur ADEME (V23.0).",
+      "Transport du véhicule personnel : distance domicile → chantier × 2 × jours de chantier.",
+      "Majoration de plantation : +50 % en 1re année, +25 % en 2e année, aucune en entretien.",
+      "Indicateur de fiabilité du calcul (0 à 100 %), déduit de la source de chaque facteur.",
+    ],
+  },
+  {
     date: "2026-12-23",
     version: "3.2",
     theme: "Clients",

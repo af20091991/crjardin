@@ -4,7 +4,10 @@ import {
   usableFactor,
   usableRange,
   ROUND_TRIP_FACTOR,
-  PLANTING_MAJORATION,
+  PLANTING_MAJORATION_BY_YEAR,
+  MOTOBINEUSE_L_PER_HOUR,
+  MOTOBINEUSE_HOURS_PER_100_M2,
+  reliabilityScore,
   type FactorMap,
   type WorksiteImpactInputs,
 } from "@/lib/empreinte-eau-carbone";
@@ -19,6 +22,7 @@ const factor = (
 
 const validFactors: FactorMap = {
   carburant_gazole: factor("carburant_gazole", 2),
+  carburant_sp98: factor("carburant_sp98", 2),
   transport_utilitaire: factor("transport_utilitaire", 0.5),
   materiau_terre_vegetale: factor("materiau_terre_vegetale", 100),
   eau_reseau_carbone: factor("eau_reseau_carbone", 0.5),
@@ -32,7 +36,9 @@ const mix = { couvreSolVivaces: 50, arbustes: 30, arbres: 20 };
 const complete: WorksiteImpactInputs = {
   surfaceM2: 100,
   distanceKm: 20,
-  engineFuelLitres: 10,
+  workDays: 1,
+  motorHours: 5,
+  plantingYear: 1,
   wateringMix: mix,
   materialsMissing: [],
   materials: [{ factorCode: "materiau_terre_vegetale", label: "Terre", quantity: 3 }],
@@ -59,9 +65,10 @@ describe("Empreinte eau + carbone — eau d'arrosage par catégorie", () => {
   it("applique les plages par catégorie et la majoration de plantation", () => {
     // 50 m² couvre-sol × 5–10 ; 30 m² arbustes × 15–25 ; 20 m² arbres × 30–50 ; × 1,5
     const r = computeWorksiteImpact(complete, validFactors);
-    const min = (50 * 5 + 30 * 15 + 20 * 30) * PLANTING_MAJORATION;
-    const max = (50 * 10 + 30 * 25 + 20 * 50) * PLANTING_MAJORATION;
-    expect(PLANTING_MAJORATION).toBe(1.5);
+    const majoration = PLANTING_MAJORATION_BY_YEAR[1];
+    const min = (50 * 5 + 30 * 15 + 20 * 30) * majoration;
+    const max = (50 * 10 + 30 * 25 + 20 * 50) * majoration;
+    expect(majoration).toBe(1.5);
     expect(r.water?.min).toBeCloseTo(min, 10);
     expect(r.water?.max).toBeCloseTo(max, 10);
     expect(r.waterLines).toHaveLength(3);
@@ -110,7 +117,7 @@ describe("Empreinte eau + carbone — calcul carbone", () => {
   it("applique l'hypothèse explicite d'aller-retour", () => {
     expect(ROUND_TRIP_FACTOR).toBe(2);
     const r = computeWorksiteImpact(
-      { ...complete, surfaceM2: null, engineFuelLitres: null, materials: [], wateringMix: null },
+      { ...complete, surfaceM2: null, motorHours: null, materials: [], wateringMix: null },
       validFactors,
     );
     expect(r.carbonLines.find((l) => l.label.startsWith("Transport"))?.value).toEqual({
@@ -129,7 +136,7 @@ describe("Empreinte eau + carbone — calcul carbone", () => {
   it("signale un facteur non validé et ne calcule pas la ligne concernée", () => {
     const factors = {
       ...validFactors,
-      carburant_gazole: factor("carburant_gazole", 2, "a_sourcer"),
+      carburant_sp98: factor("carburant_sp98", 2, "a_sourcer"),
     };
     const r = computeWorksiteImpact(complete, factors);
     expect(r.carbon).toBeNull();
@@ -171,6 +178,65 @@ describe("Empreinte eau + carbone — calcul carbone", () => {
     expect(r.carbon).toBeNull();
     expect(r.water).toBeNull();
     expect(r.complete).toBe(false);
+  });
+});
+
+describe("Empreinte eau + carbone — motobineuse, jours et majoration (valeurs utilisateur)", () => {
+  it("motobineuse : heures × 2 L/h × SP98", () => {
+    expect(MOTOBINEUSE_L_PER_HOUR).toBe(2);
+    expect(MOTOBINEUSE_HOURS_PER_100_M2).toBe(1.5);
+    const r = computeWorksiteImpact({ ...complete, motorHours: 1.5 }, validFactors);
+    // 1,5 h × 2 L/h × 2 kg/L (fixture) = 6
+    expect(r.carbonLines.find((l) => l.label.startsWith("Motobineuse"))?.value).toEqual({
+      min: 6,
+      max: 6,
+    });
+  });
+
+  it("ne calcule pas la motobineuse sans heures et ne compte pas zéro", () => {
+    const r = computeWorksiteImpact({ ...complete, motorHours: null }, validFactors);
+    expect(r.carbon).toBeNull();
+    expect(r.missing.some((m) => m.includes("heures de fonctionnement non renseignées"))).toBe(true);
+  });
+
+  it("transport : distance aller × aller-retour × jours de chantier", () => {
+    const r = computeWorksiteImpact({ ...complete, workDays: 4 }, validFactors);
+    // 20 km × 2 × 4 jours × 0,5 = 80
+    expect(r.carbonLines.find((l) => l.label.startsWith("Transport"))?.value).toEqual({
+      min: 80,
+      max: 80,
+    });
+  });
+
+  it("ne calcule pas le transport sans nombre de jours", () => {
+    const r = computeWorksiteImpact({ ...complete, workDays: null }, validFactors);
+    expect(r.carbon).toBeNull();
+    expect(r.missing.some((m) => m.includes("nombre de jours de chantier non renseigné"))).toBe(true);
+  });
+
+  it("majoration : +50 % an 1, +25 % an 2, aucune en entretien", () => {
+    const y2 = computeWorksiteImpact({ ...complete, plantingYear: 2 }, validFactors);
+    const y3 = computeWorksiteImpact({ ...complete, plantingYear: 3 }, validFactors);
+    const base = (50 * 5 + 30 * 15 + 20 * 30);
+    expect(y2.water?.min).toBeCloseTo(base * 1.25, 10);
+    expect(y3.water?.min).toBeCloseTo(base * 1, 10);
+  });
+
+  it("fiabilité : eau moyenne, facteur validé élevé, estimation basse", () => {
+    const r = computeWorksiteImpact(complete, validFactors);
+    expect(r.waterLines.every((l) => l.reliability === "moyenne")).toBe(true);
+    expect(r.carbonLines.find((l) => l.label.startsWith("Motobineuse"))?.reliability).toBe("elevee");
+    expect(r.reliabilityScore).not.toBeNull();
+  });
+
+  it("le score de fiabilité ne descend jamais à zéro avec une estimation", () => {
+    const factors = {
+      ...validFactors,
+      materiau_terre_vegetale: factor("materiau_terre_vegetale", 10, "estimation", 35),
+    };
+    const r = computeWorksiteImpact(complete, factors);
+    expect(r.reliabilityScore).toBeGreaterThan(0);
+    expect(reliabilityScore([])).toBeNull();
   });
 });
 
