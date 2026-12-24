@@ -9,6 +9,9 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 import { useRole } from "@/hooks/use-role";
+import { listMappingClients } from "@/lib/mapping";
+import { oneWayDistanceKm } from "@/lib/empreinte-distance";
+import { matchClientByName } from "@/lib/empreinte-client-match";
 
 import {
   computeWorksiteImpact,
@@ -364,6 +367,37 @@ function WorksiteCard({
     .map((v) => parseNumber(v) ?? 0)
     .reduce((a, b) => a + b, 0);
 
+  const [distanceNote, setDistanceNote] = useState<string | null>(null);
+
+  async function computeDistance() {
+    setDistanceNote("Calcul en cours…");
+    try {
+      const clients = await listMappingClients();
+      const match = matchClientByName(worksite.client_label, clients);
+      if (match.status === "none") {
+        setDistanceNote(
+          "Aucune fiche client avec adresse ne correspond à ce chantier : saisie manuelle.",
+        );
+        return;
+      }
+      if (match.status === "ambiguous") {
+        setDistanceNote(`${match.count} fiches portent ce nom : saisie manuelle.`);
+        return;
+      }
+      const res = await oneWayDistanceKm(match.client.address ?? "");
+      if (!res) {
+        setDistanceNote("Adresse introuvable : saisie manuelle.");
+        return;
+      }
+      setDraft({ ...draft, distance: String(res.km) });
+      setDistanceNote(
+        `${res.km} km aller (${res.kind === "route" ? "itinéraire routier" : "estimation à vol d'oiseau"}). Enregistrez pour conserver.`,
+      );
+    } catch {
+      setDistanceNote("Calcul impossible : saisie manuelle.");
+    }
+  }
+
   async function save() {
     setSaving(true);
     const { error } = await apFrom("pilot_worksite_impact_inputs").upsert(
@@ -428,6 +462,19 @@ function WorksiteCard({
             disabled={!canEdit}
             onChange={(v) => setDraft({ ...draft, plantingYear: v })}
           />
+        </div>
+
+        <div className="flex flex-wrap items-center gap-3">
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            disabled={!canEdit}
+            onClick={computeDistance}
+          >
+            Distance depuis la fiche client
+          </Button>
+          {distanceNote && <p className="text-xs text-muted-foreground">{distanceNote}</p>}
         </div>
 
         <div className="space-y-2">
