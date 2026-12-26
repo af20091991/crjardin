@@ -375,6 +375,8 @@ function CaPage() {
     [entries, month],
   );
   const totalChargesMois = mtCharges.chargesHt + mtCharges.remuneration;
+  // Charges + rémunération de chaque mois (exercice complet), pour les onglets mois.
+  const ytCharges = useMemo(() => yearTotals(entries, { period: "exercice_complet" }), [entries]);
   // Prévisionnel total HT du mois affiché : cumul de TOUTES les lignes de vente
   // saisies sur ce mois, tous statuts confondus, dans le périmètre du mode global.
   const previsionnelHt = useMemo(
@@ -782,6 +784,9 @@ function CaPage() {
             {MONTH_NAMES.slice(0, monthsVisible).map((name, i) => {
               const m = i + 1;
               const t = yt.months[i];
+              const tc = ytCharges.months[i];
+              const coutMois = tc.chargesHt + tc.remuneration;
+              const beneficeOnglet = t.ventesHt - coutMois;
               const activeM = m === month;
               return (
                 <button
@@ -795,6 +800,14 @@ function CaPage() {
                   >
                     {t.ventesHt ? formatEuro(t.ventesHt) : "—"}
                   </span>
+                  {t.ventesHt || coutMois ? (
+                    <span
+                      className={`text-[10px] font-semibold ${activeM ? "text-primary-foreground" : beneficeOnglet >= 0 ? "text-emerald-600" : "text-rose-600"}`}
+                    >
+                      {beneficeOnglet >= 0 ? "Bén. " : "Déf. "}
+                      {formatEuro(Math.abs(beneficeOnglet))}
+                    </span>
+                  ) : null}
                 </button>
               );
             })}
