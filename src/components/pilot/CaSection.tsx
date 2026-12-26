@@ -15,6 +15,7 @@ export function CaSection({
   action,
   children,
   accent,
+  summary,
 }: {
   id: CaSectionId;
   label: string;
@@ -26,6 +27,8 @@ export function CaSection({
   children: ReactNode;
   /** Teinte de fond de l'encart (token sémantique). */
   accent?: string;
+  /** Sous-total affiché dans l'en-tête quand l'encart est replié. */
+  summary?: ReactNode;
 }) {
   const [everOpened, setEverOpened] = useState(open);
   const shown = open || everOpened;
@@ -61,6 +64,14 @@ export function CaSection({
             {label}
           </button>
         </CardTitle>
+        {!open && summary != null && (
+          <span
+            data-testid={`ca-section-summary-${id}`}
+            className="ml-auto text-sm font-semibold tabular-nums"
+          >
+            {summary}
+          </span>
+        )}
         <div onClick={(e) => e.stopPropagation()}>{action}</div>
       </CardHeader>
       {shown && open && (

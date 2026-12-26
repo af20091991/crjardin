@@ -910,6 +910,7 @@ function CaPage() {
             label="Détails des ventes"
             open={sections.ventes}
             onToggle={toggleSection}
+            summary={`CA HT ${formatEuro(mt.ventesHt)}`}
             icon={<TrendingUp className="h-4 w-4 text-emerald-600" />}
             accent="color-mix(in oklab, var(--pp-sales) 7%, transparent)"
             action={
@@ -1351,6 +1352,7 @@ function CaPage() {
             label="Détails des charges"
             open={sections.charges}
             onToggle={toggleSection}
+            summary={`Charges ${formatEuro(totalChargesMois)}`}
             icon={<Wallet className="h-4 w-4 text-rose-600" />}
             accent="color-mix(in oklab, var(--pp-charges) 7%, transparent)"
             action={
