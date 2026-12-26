@@ -292,6 +292,10 @@ function CaPage() {
 
   const entriesQ = useQuery({ queryKey: ["pilot-ca", year], queryFn: () => listCaEntries(year) });
   const entries = entriesQ.data ?? [];
+  const entriesPrevQ = useQuery({
+    queryKey: ["pilot-ca", year - 1],
+    queryFn: () => listCaEntries(year - 1),
+  });
   const invalidate = () => qc.invalidateQueries({ queryKey: ["pilot-ca", year] });
 
   // Référentiel client : le client d'une ligne de vente est TOUJOURS choisi ici.
@@ -771,7 +775,13 @@ function CaPage() {
 
       {/* Mode « année complète » : les 12 mois de l'exercice, saisies telles quelles */}
       {period === "exercice_complet" && (
-        <AnnualMonthsTable entries={entries} year={year} period={period} now={now} />
+        <AnnualMonthsTable
+          entries={entries}
+          previousEntries={entriesPrevQ.data ?? []}
+          year={year}
+          period={period}
+          now={now}
+        />
       )}
 
       {/* Onglets mois */}
