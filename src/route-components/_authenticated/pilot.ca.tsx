@@ -366,6 +366,10 @@ function CaPage() {
 
   const yt = useMemo(() => yearTotals(entries, { period }), [entries, period]);
   const mt = useMemo(() => monthTotals(entries, month, { period }), [entries, month, period]);
+  // Total charges du mois = rémunération dirigeant + charges fixes + charges sociales
+  // (les charges sociales de 2027+ sont déjà une ligne de charges ; en 2026 elles sont
+  // incluses dans la rémunération majorée). Sert aux encarts du haut et au total du tableau.
+  const totalChargesMois = mt.chargesHt + mt.remuneration;
   // Prévisionnel total HT du mois affiché : cumul de TOUTES les lignes de vente
   // saisies sur ce mois, tous statuts confondus, dans le périmètre du mode global.
   const previsionnelHt = useMemo(
@@ -382,7 +386,9 @@ function CaPage() {
   const currentMonth = now.getMonth() + 1;
   const isFutureMonth = year > now.getFullYear() || (isCurrentYear && month > currentMonth);
   const beneficePrevisionnel = period === "exercice_complet" && isFutureMonth;
-  const beneficeMois = beneficePrevisionnel ? previsionnelHt - mt.chargesHt : mt.benefice;
+  const beneficeMois = beneficePrevisionnel
+    ? previsionnelHt - totalChargesMois
+    : mt.ventesHt - totalChargesMois;
 
   // Taux horaire : gestion déclarée toujours incluse.
   // Prévisionnel = toutes les prestations du mois ; En cours = prestations déjà réglées.
@@ -808,8 +814,8 @@ function CaPage() {
           />
 
           <StatBox
-            label="Charges HT"
-            value={formatEuro(mt.chargesHt)}
+            label="Charges mensuelles HT"
+            value={formatEuro(totalChargesMois)}
             icon={Wallet}
             tone="text-rose-600"
           />
@@ -1752,7 +1758,7 @@ function CaPage() {
             </div>
             <div className="flex items-center justify-between border-t px-4 py-2.5 text-sm">
               <span className="font-medium">Total charges {MONTH_NAMES[month - 1]}</span>
-              <span className="font-semibold text-rose-600">{formatEuro(mt.chargesHt)}</span>
+              <span className="font-semibold text-rose-600">{formatEuro(totalChargesMois)}</span>
             </div>
           </CaSection>
 
