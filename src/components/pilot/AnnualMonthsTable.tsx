@@ -13,32 +13,24 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { formatEuro } from "@/lib/pilot";
-import type { CaEntry } from "@/lib/pilot-ca";
-import {
-  MONTH_NATURE_LABELS,
-  monthlyCaRows,
-  monthlyCaTotals,
-  type MonthNature,
-} from "@/lib/pilot-ca-months";
+import { monthTotals, type CaEntry } from "@/lib/pilot-ca";
+import { monthlyCaRows, monthlyCaTotals } from "@/lib/pilot-ca-months";
 import { periodScopeLabel, type PeriodMode } from "@/lib/pilot-realized";
 import { monthResultTone } from "@/lib/pilot-ca-month-status";
-
-const NATURE_TONE: Record<MonthNature, string> = {
-  realise_a_date: "border-emerald-300 text-emerald-700",
-  saisi_futur: "border-amber-300 text-amber-700",
-  aucun: "text-muted-foreground",
-};
 
 const INVESTMENTS_VISIBILITY_KEY = "pilot-ca-annual-investments-visible-v1";
 
 export function AnnualMonthsTable({
   entries,
+  previousEntries = [],
   year,
   period,
   now = new Date(),
   activeMonth,
 }: {
   entries: CaEntry[];
+  /** Saisies de l'exercice N-1, pour la colonne « Évolution N-1 ». */
+  previousEntries?: CaEntry[];
   year: number;
   period: PeriodMode;
   now?: Date;
@@ -221,7 +213,7 @@ export function AnnualMonthsTable({
                 <TableHead className="text-right">Charges saisies</TableHead>
                 {showInvestments && <TableHead className="text-right">Investissements</TableHead>}
                 <TableHead className="text-right">Résultat des saisies</TableHead>
-                <TableHead>Nature</TableHead>
+                <TableHead className="text-right">Évolution N-1</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -253,10 +245,25 @@ export function AnnualMonthsTable({
                   >
                     {r.nature === "aucun" ? "—" : formatEuro(r.resultat)}
                   </TableCell>
-                  <TableCell>
-                    <span className={`text-xs ${NATURE_TONE[r.nature]}`}>
-                      {MONTH_NATURE_LABELS[r.nature]}
-                    </span>
+                  <TableCell className="text-right tabular-nums">
+                    {(() => {
+                      if (r.nature === "aucun") return "—";
+                      const prev = monthTotals(previousEntries, r.month, { period, now }).ventesHt;
+                      if (!prev)
+                        return <span className="text-xs text-muted-foreground">N-1 : —</span>;
+                      const evo = ((r.ventesHt - prev) / prev) * 100;
+                      return (
+                        <span className="flex flex-col items-end leading-tight">
+                          <span className={evo >= 0 ? "text-emerald-600" : "text-rose-600"}>
+                            {evo >= 0 ? "+" : ""}
+                            {evo.toLocaleString("fr-FR", { maximumFractionDigits: 1 })} %
+                          </span>
+                          <span className="text-[10px] text-muted-foreground">
+                            N-1 : {formatEuro(prev)}
+                          </span>
+                        </span>
+                      );
+                    })()}
                   </TableCell>
                 </TableRow>
               ))}
