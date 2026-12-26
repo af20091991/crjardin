@@ -375,8 +375,6 @@ function CaPage() {
     [entries, month],
   );
   const totalChargesMois = mtCharges.chargesHt + mtCharges.remuneration;
-  // Charges + rémunération de chaque mois (exercice complet), pour les onglets mois.
-  const ytCharges = useMemo(() => yearTotals(entries, { period: "exercice_complet" }), [entries]);
   // Prévisionnel total HT du mois affiché : cumul de TOUTES les lignes de vente
   // saisies sur ce mois, tous statuts confondus, dans le périmètre du mode global.
   const previsionnelHt = useMemo(
@@ -393,9 +391,8 @@ function CaPage() {
   const currentMonth = now.getMonth() + 1;
   const isFutureMonth = year > now.getFullYear() || (isCurrentYear && month > currentMonth);
   const beneficePrevisionnel = period === "exercice_complet" && isFutureMonth;
-  const beneficeMois = beneficePrevisionnel
-    ? previsionnelHt - totalChargesMois
-    : mt.ventesHt - totalChargesMois;
+  // Bénéfice = CA − charges d'exploitation (rémunération exclue), tel que suivi avant.
+  const beneficeMois = beneficePrevisionnel ? previsionnelHt - mt.chargesHt : mt.benefice;
 
   // Taux horaire : gestion déclarée toujours incluse.
   // Prévisionnel = toutes les prestations du mois ; En cours = prestations déjà réglées.
@@ -784,9 +781,8 @@ function CaPage() {
             {MONTH_NAMES.slice(0, monthsVisible).map((name, i) => {
               const m = i + 1;
               const t = yt.months[i];
-              const tc = ytCharges.months[i];
-              const coutMois = tc.chargesHt + tc.remuneration;
-              const beneficeOnglet = t.ventesHt - coutMois;
+              // Bénéfice = CA HT − charges d'exploitation (rémunération exclue), comme le tableau de bord.
+              const beneficeOnglet = t.benefice;
               const activeM = m === month;
               return (
                 <button
@@ -800,7 +796,7 @@ function CaPage() {
                   >
                     {t.ventesHt ? formatEuro(t.ventesHt) : "—"}
                   </span>
-                  {t.ventesHt || coutMois ? (
+                  {t.ventesHt || t.chargesHt ? (
                     <span
                       className={`text-[10px] font-semibold ${activeM ? "text-primary-foreground" : beneficeOnglet >= 0 ? "text-emerald-600" : "text-rose-600"}`}
                     >
