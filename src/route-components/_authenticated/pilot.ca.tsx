@@ -825,11 +825,15 @@ function CaPage() {
       {personalization.showMonthlySummary && (
         <div className="grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-6">
           <StatBox label="CA HT mois" value={formatEuro(mt.ventesHt)} icon={TrendingUp} />
-          <StatBox
-            label="Prévisionnel total HT — ventes du mois"
-            value={formatEuro(previsionnelHt)}
-            icon={Wallet}
-          />
+          {period === "exercice_complet" ? (
+            <StatBox label="Rémunération nette" value={formatEuro(remuNet)} icon={Landmark} />
+          ) : (
+            <StatBox
+              label="Prévisionnel total HT — ventes du mois"
+              value={formatEuro(previsionnelHt)}
+              icon={Wallet}
+            />
+          )}
 
           <StatBox
             label="Charges mensuelles HT"
