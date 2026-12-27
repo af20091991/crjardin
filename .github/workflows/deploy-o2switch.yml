@@ -64,32 +64,47 @@ jobs:
       - name: Installer lftp
         run: sudo apt-get update -qq && sudo apt-get install -y -qq lftp
 
-      - name: Envoyer le build vers O2switch en FTPS explicite
+      - name: Envoyer uniquement les fichiers modifiés vers O2switch (FTPS explicite)
         env:
           FTP_HOST: ${{ secrets.FTP_HOST }}
           FTP_USER: ${{ secrets.FTP_USER }}
           FTP_PASSWORD: ${{ secrets.FTP_PASSWORD }}
           FTP_DIR: ${{ secrets.FTP_DIR }}
         run: |
+          set -euo pipefail
           test -f .output/server/index.mjs || { echo "Build introuvable : .output/server/index.mjs"; exit 1; }
           date -u +%Y-%m-%dT%H:%M:%SZ > restart.txt
-          lftp -e "
-            set ftp:ssl-force true;
-            set ftp:ssl-protect-data true;
-            set ssl:verify-certificate no;
-            set ftp:passive-mode true;
-            set net:timeout 30;
-            set net:max-retries 3;
-            set cmd:fail-exit true;
-            open -u '$FTP_USER','$FTP_PASSWORD' ftp://$FTP_HOST:21;
-            mkdir -p tmp;
-            put restart.txt -o tmp/restart.txt;
-            cd pp;
-            mkdir -p .output;
-            mirror -R --verbose --parallel=2 .output/ .;
-            mkdir -p tmp;
-            put restart.txt -o tmp/restart.txt;
-            bye"
+
+          # Empreinte SHA-256 de chaque fichier du build (format : hash  ./chemin)
+          (cd .output && find . -type f -print0 | sort -z | xargs -0 sha256sum) > new-manifest.txt
+          echo "Fichiers dans le build : $(wc -l < new-manifest.txt)"
+
+          LFTP_OPTS="set ftp:ssl-force true; set ftp:ssl-protect-data true; set ssl:verify-certificate no; set ftp:passive-mode true; set net:timeout 30; set net:max-retries 3;"
+          OPEN="open -u '$FTP_USER','$FTP_PASSWORD' ftp://$FTP_HOST:21;"
+
+          # Manifeste du dernier déploiement réussi (absent au tout premier passage)
+          rm -f old-manifest.txt
+          lftp -e "$LFTP_OPTS set cmd:fail-exit false; $OPEN cd pp; get .deploy-manifest.txt -o old-manifest.txt; bye" || true
+          if [ ! -s old-manifest.txt ]; then
+            rm -f old-manifest.txt
+            echo "Pas de manifeste sur le serveur : envoi complet de tous les fichiers"
+            cp new-manifest.txt changed.txt
+          else
+            # Lignes présentes dans le nouveau build mais absentes ou différentes dans l'ancien
+            comm -13 <(sort old-manifest.txt) <(sort new-manifest.txt) > changed.txt
+          fi
+          echo "Fichiers modifiés ou nouveaux : $(wc -l < changed.txt)"
+
+          # Préparation de l'envoi : uniquement les fichiers modifiés, chemins conservés
+          rm -rf changed-build && mkdir changed-build
+          sed -E 's/^[0-9a-f]{64}  //' changed.txt | while IFS= read -r f; do
+            [ -n "$f" ] || continue
+            mkdir -p "changed-build/$(dirname "$f")"
+            cp ".output/$f" "changed-build/$f"
+          done
+
+          lftp -e "$LFTP_OPTS set cmd:fail-exit true; $OPEN mkdir -p tmp; put restart.txt -o tmp/restart.txt; cd pp; mirror -R --verbose --parallel=2 ../changed-build/ .; put new-manifest.txt -o .deploy-manifest.txt; bye"
+          echo "Envoi terminé."
       - name: Vérifier que le site sert le build qui vient d'être envoyé
         env:
           PP_URL: https://pp.delagraineaujardin.com
