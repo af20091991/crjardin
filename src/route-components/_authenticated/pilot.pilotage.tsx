@@ -6,6 +6,8 @@ import { SantePanel } from "@/components/pilot/panels/SantePanel";
 import { ObjectifsPanel } from "@/components/pilot/panels/ObjectifsPanel";
 import { PositionnementPanel } from "@/components/pilot/panels/PositionnementPanel";
 import { BenchmarkPanel } from "@/components/pilot/panels/BenchmarkPanel";
+import { CumulAnnualPanel } from "@/components/pilot/CumulAnnualPanel";
+import { usePilotYearScope } from "@/lib/pilot-mode";
 import { Route } from "@/routes/_authenticated/pilot.pilotage";
 import { Vue, VUES } from "@/routes/_authenticated/pilot.pilotage";
 
@@ -21,6 +23,14 @@ const VUE_LABELS: Record<Vue, string> = {
 function PilotagePage() {
   const { vue = "direction", filter } = Route.useSearch();
   const navigate = Route.useNavigate();
+  const { all: allYears } = usePilotYearScope();
+  if (allYears) {
+    return (
+      <div className="space-y-5">
+        <CumulAnnualPanel note="Vue cumulée : les autres onglets se consultent par exercice." />
+      </div>
+    );
+  }
   return (
     <div className="space-y-5">
       <Tabs

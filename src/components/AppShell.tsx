@@ -267,7 +267,13 @@ const PERIOD_TAB_EXACT = new Set<string>([
 const PERIOD_TAB_PREFIXES = ["/pilot/ceev-contrats/", "/pilot/focus/"];
 
 /** Pages Pilot Pro où « Toutes les années » (cumul depuis la création) a un sens. */
-const ALL_YEARS_PAGES = new Set<string>(["/pilot/charges", "/pilot/temps", "/pilot/ceev"]);
+const ALL_YEARS_PAGES = new Set<string>([
+  "/pilot/ca",
+  "/pilot/pilotage",
+  "/pilot/charges",
+  "/pilot/temps",
+  "/pilot/ceev",
+]);
 
 export function AppShell({ children, title }: { children: ReactNode; title?: string }) {
   const appVersion = useAppVersion();

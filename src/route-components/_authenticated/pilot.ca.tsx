@@ -1,6 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { LoadingState } from "@/components/pilot/LoadingState";
-import { usePilotPeriod, usePilotYear } from "@/lib/pilot-mode";
+import { usePilotPeriod, usePilotYear, usePilotYearScope } from "@/lib/pilot-mode";
+import { CumulAnnualPanel } from "@/components/pilot/CumulAnnualPanel";
 import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import { useRole } from "@/hooks/use-role";
 import {
@@ -172,6 +173,7 @@ function StatBox({
 function CaPage() {
   const qc = useQueryClient();
   const { year } = usePilotYear();
+  const { all: allYears } = usePilotYearScope();
   const { period } = usePilotPeriod();
   const [month, setMonth] = useState(() => new Date().getMonth() + 1);
   const [pending, setPending] = useState<number | null>(null);
@@ -630,6 +632,15 @@ function CaPage() {
     if (net === Number(row.net_amount_ht ?? NaN) && amount === row.amount_ht) return;
     save(row.id, { net_amount_ht: net, amount_ht: amount });
   };
+
+  // « Toutes les années » : cumul en lecture seule (la saisie se fait par exercice).
+  if (allYears) {
+    return (
+      <div className="space-y-5">
+        <CumulAnnualPanel note="Lecture seule : choisissez un exercice dans l'en-tête pour saisir ou modifier les lignes." />
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-5">
