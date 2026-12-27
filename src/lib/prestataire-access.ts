@@ -6,6 +6,7 @@ export const PRESTATAIRE_ALLOWED_PATHS = [
   "/sst", // Mes missions (Mission SST) et Fiches SST
   "/fiches", // Détail d'une fiche SST (ouvert depuis l'onglet Fiches SST de /sst)
   "/pilot/calendrier", // Calendrier SST
+  "/pilot/empreinte", // Empreinte eau + carbone (visible par les SST)
   "/interventions", // CR Chantier
   "/personnalisation", // Personnalisation
 ] as const;
