@@ -395,8 +395,12 @@ function CaPage() {
   const currentMonth = now.getMonth() + 1;
   const isFutureMonth = year > now.getFullYear() || (isCurrentYear && month > currentMonth);
   const beneficePrevisionnel = period === "exercice_complet" && isFutureMonth;
-  // Bénéfice = CA − charges d'exploitation (rémunération exclue), tel que suivi avant.
-  const beneficeMois = beneficePrevisionnel ? previsionnelHt - mt.chargesHt : mt.benefice;
+  // Bénéfice = CA HT − total charges mensuelles (charges + rémunération + charges sociales),
+  // avec le même périmètre de période pour le CA et pour les charges.
+  const coutMoisPeriode = mt.chargesHt + mt.remuneration;
+  const beneficeMois = beneficePrevisionnel
+    ? previsionnelHt - totalChargesMois
+    : mt.ventesHt - coutMoisPeriode;
 
   // Taux horaire : gestion déclarée toujours incluse.
   // Prévisionnel = toutes les prestations du mois ; En cours = prestations déjà réglées.
@@ -791,8 +795,8 @@ function CaPage() {
             {MONTH_NAMES.slice(0, monthsVisible).map((name, i) => {
               const m = i + 1;
               const t = yt.months[i];
-              // Bénéfice = CA HT − charges d'exploitation (rémunération exclue), comme le tableau de bord.
-              const beneficeOnglet = t.benefice;
+              // Bénéfice = CA HT − total charges du mois (rémunération incluse), même période que le CA.
+              const beneficeOnglet = t.ventesHt - (t.chargesHt + t.remuneration);
               const activeM = m === month;
               return (
                 <button
