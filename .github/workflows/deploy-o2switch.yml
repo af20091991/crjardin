@@ -79,7 +79,8 @@ jobs:
           (cd .output && find . -type f -print0 | sort -z | xargs -0 sha256sum) > new-manifest.txt
           echo "Fichiers dans le build : $(wc -l < new-manifest.txt)"
 
-          LFTP_OPTS="set ftp:ssl-force true; set ftp:ssl-protect-data true; set ssl:verify-certificate no; set ftp:passive-mode true; set net:timeout 30; set net:max-retries 3;"
+          # Connexion FTP plus tolérante : délai et nouvelles tentatives augmentés, une seule transfert à la fois
+          LFTP_OPTS="set ftp:ssl-force true; set ftp:ssl-protect-data true; set ssl:verify-certificate no; set ftp:passive-mode true; set net:timeout 60; set net:max-retries 10; set net:reconnect-interval-base 5; set net:reconnect-interval-multiplier 1;"
           OPEN="open -u '$FTP_USER','$FTP_PASSWORD' ftp://$FTP_HOST:21;"
 
           # Manifeste du dernier déploiement réussi (absent au tout premier passage)
@@ -103,7 +104,9 @@ jobs:
             cp ".output/$f" "changed-build/$f"
           done
 
-          lftp -e "$LFTP_OPTS set cmd:fail-exit true; $OPEN mkdir -p tmp; put restart.txt -o tmp/restart.txt; cd pp; mirror -R --verbose --parallel=2 changed-build/ .; mkdir -p tmp; put restart.txt -o tmp/restart.txt; put new-manifest.txt -o .deploy-manifest.txt; bye"
+          # Un seul transfert à la fois (le serveur FTP coupe les connexions parallèles).
+          # Le fichier de redémarrage est supprimé puis renvoyé : évite le conflit de taille sur un fichier existant.
+          lftp -e "$LFTP_OPTS set mirror:parallel-transfer-count 1; set cmd:fail-exit true; $OPEN mkdir -p tmp; rm -f tmp/restart.txt; cd pp; mirror -R --verbose changed-build/ .; mkdir -p tmp; rm -f tmp/restart.txt; put restart.txt -o tmp/restart.txt; put new-manifest.txt -o .deploy-manifest.txt; bye"
           echo "Envoi terminé."
       - name: Vérifier que le site sert le build qui vient d'être envoyé
         env:
