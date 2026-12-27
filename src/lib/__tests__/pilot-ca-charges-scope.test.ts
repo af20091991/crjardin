@@ -11,8 +11,8 @@ describe("caChargesTotal (source : page Chiffre d'affaires)", () => {
     { year: 2025, month: 3, amount_ht: 500, kind: "charge" },
   ];
 
-  test("charges + rémunération de l'exercice, investissements exclus", () => {
-    expect(caChargesTotal(rows, 2026, false, NOW)).toBe(3000);
+  test("charges du tableau Charges de l'exercice, rémunération et investissements exclus", () => {
+    expect(caChargesTotal(rows, 2026, false, NOW)).toBe(1000);
   });
 
   test("autre exercice non agrégé", () => {

@@ -378,7 +378,7 @@ function CaPage() {
     () => monthTotals(entries, month, { period: "exercice_complet" }),
     [entries, month],
   );
-  const totalChargesMois = mtCharges.chargesHt + mtCharges.remuneration;
+  const totalChargesMois = mtCharges.chargesHt;
   // Prévisionnel total HT du mois affiché : cumul de TOUTES les lignes de vente
   // saisies sur ce mois, tous statuts confondus, dans le périmètre du mode global.
   const previsionnelHt = useMemo(
@@ -395,9 +395,8 @@ function CaPage() {
   const currentMonth = now.getMonth() + 1;
   const isFutureMonth = year > now.getFullYear() || (isCurrentYear && month > currentMonth);
   const beneficePrevisionnel = period === "exercice_complet" && isFutureMonth;
-  // Bénéfice = CA HT − total charges mensuelles (charges + rémunération + charges sociales),
-  // avec le même périmètre de période pour le CA et pour les charges.
-  const coutMoisPeriode = mt.chargesHt + mt.remuneration;
+  // Bénéfice = CA HT − charges du tableau Charges (seules), même périmètre de période.
+  const coutMoisPeriode = mt.chargesHt;
   const beneficeMois = beneficePrevisionnel
     ? previsionnelHt - totalChargesMois
     : mt.ventesHt - coutMoisPeriode;

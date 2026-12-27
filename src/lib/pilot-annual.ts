@@ -51,8 +51,8 @@ export function annualSummary(
   );
   const scopedCharges = operatingCharges(allScopedCharges);
   const chargeRows = scopedCharges.filter((c) => !c.is_investment);
-  // Rémunération dirigeant : déduite du bénéfice au même titre que les charges
-  // (bénéfice = CA HT − (charges + rémunération)), comme la page Chiffre d'affaires.
+  // Rémunération dirigeant : affichée à part, mais non déduite du bénéfice.
+  // Seules les charges du tableau Charges entrent dans CA HT − Charges.
   const remuRows = allScopedCharges.filter((c) => c.kind === "remuneration" && !c.is_investment);
   const remuByYear = new Map<number, number>();
   for (const c of remuRows) {
@@ -96,7 +96,7 @@ export function annualSummary(
       const h = hours.get(year) ?? 0;
       const caR = caRated.get(year) ?? 0;
       const remuneration = remuByYear.get(year) ?? 0;
-      const benefice = caHt - (ch + remuneration);
+      const benefice = caHt - ch;
       const inv = invest.get(year) ?? 0;
       const chargesComplete = ch > 0;
       return {

@@ -1,5 +1,6 @@
-// Garde-fou de régression : le bénéfice = CA HT − total charges mensuelles, rémunération
-// incluse. Le bénéfice ne doit jamais ignorer la rémunération (ni les charges sociales).
+// Garde-fou de régression : le bénéfice = CA HT − charges du tableau Charges uniquement.
+// La rémunération (tableau Rémunération) est affichée à part et n'entre jamais dans le
+// bénéfice, sinon elle serait comptée en double avec les lignes « Rémunération » du tableau Charges.
 import { describe, expect, it } from "bun:test";
 import { monthTotals, type CaEntry } from "@/lib/pilot-ca";
 import { readRouteSource } from "./route-source";
@@ -18,25 +19,28 @@ const base = {
 const entry = (kind: string, amount_ht: number, extra: Partial<CaEntry> = {}) =>
   ({ ...base, kind, amount_ht, ...extra }) as unknown as CaEntry;
 
-describe("bénéfice mensuel — rémunération exclue", () => {
+describe("bénéfice mensuel — seules les charges du tableau Charges", () => {
   const entries = [entry("vente", 10000), entry("charge", 4000), entry("remuneration", 4000)];
 
-  it("le bénéfice du mois soustrait la rémunération (CA − charges − rémunération)", () => {
+  it("le bénéfice du mois = CA − charges (la rémunération n'est pas soustraite)", () => {
     const t = monthTotals(entries, 4);
     expect(t.ventesHt).toBe(10000);
     expect(t.chargesHt).toBe(4000);
     expect(t.remuneration).toBe(4000);
-    expect(t.ventesHt - (t.chargesHt + t.remuneration)).toBe(2000);
+    expect(t.benefice).toBe(6000);
   });
 
-  it("le champ benefice de monthTotals soustrait aussi la rémunération", () => {
-    const t = monthTotals(entries, 4);
-    expect(t.benefice).toBe(2000);
-  });
-
-  it("une rémunération sans CA donne un bénéfice négatif", () => {
+  it("une rémunération seule ne fait pas baisser le bénéfice", () => {
     const t = monthTotals([entry("vente", 1000), entry("remuneration", 4000)], 4);
-    expect(t.ventesHt - (t.chargesHt + t.remuneration)).toBe(-3000);
+    expect(t.benefice).toBe(1000);
+  });
+
+  it("une ligne « Rémunération » du tableau Charges est comptée une seule fois", () => {
+    const t = monthTotals(
+      [entry("vente", 10000), entry("charge", 2900, { charge_category: "Rémunération" } as never)],
+      4,
+    );
+    expect(t.benefice).toBe(7100);
   });
 
   it("les investissements restent hors bénéfice", () => {
