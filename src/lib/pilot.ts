@@ -123,9 +123,12 @@ export async function listEntries(options?: AsOfOptions): Promise<PilotEntry[]> 
 
 function categoryToFamily(cat: string | null): PilotFamily {
   switch ((cat ?? "").toLowerCase()) {
-    case "sap": return "sap";
-    case "conseil": return "conseil";
-    default: return "amenagement"; // AP, CEEV, Autre, null
+    case "sap":
+      return "sap";
+    case "conseil":
+      return "conseil";
+    default:
+      return "amenagement"; // AP, CEEV, Autre, null
   }
 }
 
@@ -138,16 +141,32 @@ async function fetchCaRows<T>(columns: string, kind: "vente" | "charge"): Promis
 }
 
 type CaVenteRow = {
-  id: string; user_id: string; year: number; month: number; designation: string | null;
-  category: string | null; amount_ht: number | null; hours: number | null;
-  client_id: string | null; sale_status?: string | null; intervention_type?: string | null;
-  created_at: string; updated_at: string;
+  id: string;
+  user_id: string;
+  year: number;
+  month: number;
+  designation: string | null;
+  category: string | null;
+  amount_ht: number | null;
+  hours: number | null;
+  client_id: string | null;
+  sale_status?: string | null;
+  intervention_type?: string | null;
+  created_at: string;
+  updated_at: string;
 };
 
 type CaChargeRow = {
-  id: string; user_id: string; year: number; month: number; designation: string | null;
-  category: string | null; amount_ht: number | null; is_investment?: boolean | null;
-  created_at: string; updated_at: string;
+  id: string;
+  user_id: string;
+  year: number;
+  month: number;
+  designation: string | null;
+  category: string | null;
+  amount_ht: number | null;
+  is_investment?: boolean | null;
+  created_at: string;
+  updated_at: string;
 };
 
 async function bridgeCaEntries(options?: AsOfOptions): Promise<PilotEntry[]> {
@@ -254,9 +273,11 @@ export async function saveSettings(input: Omit<PilotSettings, "user_id">): Promi
 
 // ---------- Formatting ----------
 export function formatEuro(n: number): string {
-  return new Intl.NumberFormat("fr-FR", { style: "currency", currency: "EUR", maximumFractionDigits: 0 }).format(
-    Number.isFinite(n) ? n : 0,
-  );
+  return new Intl.NumberFormat("fr-FR", {
+    style: "currency",
+    currency: "EUR",
+    maximumFractionDigits: 0,
+  }).format(Number.isFinite(n) ? n : 0);
 }
 
 export function formatPct(n: number): string {
@@ -265,7 +286,20 @@ export function formatPct(n: number): string {
   return `${sign}${n.toFixed(0)} %`;
 }
 
-export const MONTHS = ["Jan", "Fév", "Mar", "Avr", "Mai", "Juin", "Juil", "Aoû", "Sep", "Oct", "Nov", "Déc"];
+export const MONTHS = [
+  "Jan",
+  "Fév",
+  "Mar",
+  "Avr",
+  "Mai",
+  "Juin",
+  "Juil",
+  "Aoû",
+  "Sep",
+  "Oct",
+  "Nov",
+  "Déc",
+];
 
 // ---------- Analytics ----------
 const y = (d: string) => new Date(d).getFullYear();
@@ -276,37 +310,86 @@ export function sum(list: number[]): number {
 }
 
 /** Charges annuelles pour une année donnée (fixe/variable récurrentes + ponctuelles de l'année). */
-export function annualCharges(charges: PilotCharge[], year: number, options?: { realizedOnly?: boolean; now?: Date }): number {
+export function annualCharges(
+  charges: PilotCharge[],
+  year: number,
+  options?: { realizedOnly?: boolean; now?: Date },
+): number {
   return sum(
-    charges.filter((c) => !c.is_investment).map((c) => {
-      if (c.period === "mensuel") {
-        const months = Array.from({ length: 12 }, (_, i) => i + 1).filter(
-          (month) => !options?.realizedOnly || isRealizedMonth(year, month, options.now),
-        ).length;
-        return c.amount * months;
-      }
-      if (c.period === "annuel") return c.amount;
-      // ponctuel
-      if (c.charge_date && y(c.charge_date) === year) {
-        if (options?.realizedOnly && c.charge_date.slice(0, 10) > (options.now ?? new Date()).toISOString().slice(0, 10)) return 0;
-        return c.amount;
-      }
-      return 0;
-    }),
+    charges
+      .filter((c) => !c.is_investment)
+      .map((c) => {
+        if (c.period === "mensuel") {
+          const months = Array.from({ length: 12 }, (_, i) => i + 1).filter(
+            (month) => !options?.realizedOnly || isRealizedMonth(year, month, options.now),
+          ).length;
+          return c.amount * months;
+        }
+        if (c.period === "annuel") return c.amount;
+        // ponctuel
+        if (c.charge_date && y(c.charge_date) === year) {
+          if (
+            options?.realizedOnly &&
+            c.charge_date.slice(0, 10) > (options.now ?? new Date()).toISOString().slice(0, 10)
+          )
+            return 0;
+          return c.amount;
+        }
+        return 0;
+      }),
   );
 }
 
 export function monthlyRecurringCharges(charges: PilotCharge[]): number {
   return sum(
-    charges.map((c) => (c.period === "mensuel" ? c.amount : c.period === "annuel" ? c.amount / 12 : 0)),
+    charges.map((c) =>
+      c.period === "mensuel" ? c.amount : c.period === "annuel" ? c.amount / 12 : 0,
+    ),
   );
 }
 
 export type Kpis = ReturnType<typeof computeKpis>;
 
+/**
+ * Ligne de charge issue de la page Chiffre d'affaires (pilot_ca_entries) :
+ * source de vérité des charges et de la rémunération dirigeant.
+ */
+export interface CaChargeScope {
+  year: number;
+  month: number;
+  amount_ht: number;
+  kind: string;
+  is_investment?: boolean | null;
+}
+
+/**
+ * Charges totales d'un exercice selon la page Chiffre d'affaires :
+ * charges d'exploitation + rémunération dirigeant, hors investissements.
+ * Bénéfice = CA HT − ce total.
+ */
+export function caChargesTotal(
+  rows: CaChargeScope[],
+  year: number,
+  realizedOnly: boolean,
+  now: Date,
+): number {
+  return sum(
+    rows
+      .filter(
+        (r) =>
+          r.year === year &&
+          !r.is_investment &&
+          (!realizedOnly || isRealizedMonth(year, r.month, now)),
+      )
+      .map((r) => r.amount_ht || 0),
+  );
+}
+
 export function computeKpis(params: {
   entries: PilotEntry[];
   charges: PilotCharge[];
+  /** Charges + rémunération de la page Chiffre d'affaires (source de vérité). */
+  caCharges?: CaChargeScope[];
   settings: PilotSettings;
   year: number;
   month: number; // 0-11 current month reference
@@ -333,11 +416,15 @@ export function computeKpis(params: {
   const caMonth = sum(monthEntries.map((e) => e.amount_ht));
   const caPrevYear = sum(prevYearEntries.map((e) => e.amount_ht));
   // YTD comparaison à date équivalente
-  const caPrevYTD = sum(prevYearEntries.filter((e) => m(e.entry_date) <= month).map((e) => e.amount_ht));
+  const caPrevYTD = sum(
+    prevYearEntries.filter((e) => m(e.entry_date) <= month).map((e) => e.amount_ht),
+  );
   const caYTD = sum(yearEntries.filter((e) => m(e.entry_date) <= month).map((e) => e.amount_ht));
   const progression = caPrevYTD > 0 ? ((caYTD - caPrevYTD) / caPrevYTD) * 100 : caYTD > 0 ? 100 : 0;
 
-  const chargesYear = annualCharges(charges, year, { realizedOnly: realMode, now });
+  const chargesYear = params.caCharges
+    ? caChargesTotal(params.caCharges, year, realMode, now)
+    : annualCharges(charges, year, { realizedOnly: realMode, now });
   const benefice = caYear - chargesYear;
   const marge = caYear > 0 ? (benefice / caYear) * 100 : 0;
 
@@ -417,9 +504,15 @@ export function monthlySeries(entries: PilotEntry[], year: number, options?: AsO
   const scoped = entriesForMode(entries, options?.mode ?? "reel", options?.now, options?.period);
   return MONTHS.map((label, i) => ({
     month: label,
-    current: sum(scoped.filter((e) => y(e.entry_date) === year && m(e.entry_date) === i).map((e) => e.amount_ht)),
+    current: sum(
+      scoped
+        .filter((e) => y(e.entry_date) === year && m(e.entry_date) === i)
+        .map((e) => e.amount_ht),
+    ),
     previous: sum(
-      scoped.filter((e) => y(e.entry_date) === year - 1 && m(e.entry_date) === i).map((e) => e.amount_ht),
+      scoped
+        .filter((e) => y(e.entry_date) === year - 1 && m(e.entry_date) === i)
+        .map((e) => e.amount_ht),
     ),
   }));
 }
@@ -436,9 +529,9 @@ export type ClientStat = {
   cumShare: number;
   abc: "A" | "B" | "C";
   lastDate: string | null;
-  avgTime: number;   // heures moyennes par intervention
-  avgCa: number;     // CA HT moyen par intervention
-  nature: string;    // nature dominante du client (AP, SAP, CEEV, Conseil, Autre)
+  avgTime: number; // heures moyennes par intervention
+  avgCa: number; // CA HT moyen par intervention
+  nature: string; // nature dominante du client (AP, SAP, CEEV, Conseil, Autre)
   natureBreakdown: Record<string, number>; // CA HT par nature
   clientId: string | null;
   /**
@@ -450,7 +543,6 @@ export type ClientStat = {
 /** Libellé unique des ventes non rattachées (aucun client deviné). */
 export const UNASSIGNED_CLIENT_KEY = "unassigned";
 export const UNASSIGNED_CLIENT_LABEL = "Ventes non rattachées (à valider)";
-
 
 export function clientStats(entries: PilotEntry[], year?: number): ClientStat[] {
   return clientStatsWithHours(entries, year);
@@ -485,18 +577,16 @@ export function clientStatsWithHours(
     // regroupée par intitulé (cela fabriquerait un client fictif) : elle rejoint
     // un unique bucket « non rattaché », exclu du classement ABC.
     const key = e.client_id ?? UNASSIGNED_CLIENT_KEY;
-    const cur =
-      map.get(key) ??
-      {
-        name: e.client_id ? (e.client_name ?? "Client") : UNASSIGNED_CLIENT_LABEL,
-        ca: 0,
-        hours: 0,
-        caRated: 0,
-        count: 0,
-        last: e.entry_date,
-        natures: {} as Record<string, number>,
-        clientId: e.client_id ?? null,
-      };
+    const cur = map.get(key) ?? {
+      name: e.client_id ? (e.client_name ?? "Client") : UNASSIGNED_CLIENT_LABEL,
+      ca: 0,
+      hours: 0,
+      caRated: 0,
+      count: 0,
+      last: e.entry_date,
+      natures: {} as Record<string, number>,
+      clientId: e.client_id ?? null,
+    };
     cur.ca += e.amount_ht;
     // Périmètre unique du taux horaire : CA et Temps de la MÊME ligne retenue.
     if (saleRateEligible(saleRateRowOf(e))) {
@@ -514,8 +604,7 @@ export function clientStatsWithHours(
   const total = sum([...map.values()].map((v) => v.ca)) || 1;
   const rows = [...map.entries()]
     .map(([key, v]) => {
-      const nature =
-        Object.entries(v.natures).sort((a, b) => b[1] - a[1])[0]?.[0] ?? "Autre";
+      const nature = Object.entries(v.natures).sort((a, b) => b[1] - a[1])[0]?.[0] ?? "Autre";
       const hours = v.hours;
       return {
         key,
@@ -581,8 +670,7 @@ export function healthScore(k: Kpis, settings: PilotSettings) {
   const objectif = Math.max(0, Math.min(100, k.objectifPct));
   // Rentabilité : taux horaire calculé sur Vente → Temps (source unique).
   // Sans heures saisies, le sous-score est "données insuffisantes" et exclu.
-  const rentabiliteAvailable =
-    settings.target_hourly_rate > 0 && k.tauxHoraireReel > 0;
+  const rentabiliteAvailable = settings.target_hourly_rate > 0 && k.tauxHoraireReel > 0;
   const rentabilite = rentabiliteAvailable
     ? Math.max(0, Math.min(100, (k.tauxHoraireReel / settings.target_hourly_rate) * 100))
     : null;
@@ -627,7 +715,20 @@ export function healthScore(k: Kpis, settings: PilotSettings) {
 // ---------- Analyses automatiques (insights) ----------
 export type Insight = { theme: string; text: string };
 
-const MONTH_FR = ["janvier","février","mars","avril","mai","juin","juillet","août","septembre","octobre","novembre","décembre"];
+const MONTH_FR = [
+  "janvier",
+  "février",
+  "mars",
+  "avril",
+  "mai",
+  "juin",
+  "juillet",
+  "août",
+  "septembre",
+  "octobre",
+  "novembre",
+  "décembre",
+];
 
 export function generateThematicInsights(
   k: Kpis,
@@ -641,48 +742,68 @@ export function generateThematicInsights(
   // === CROISSANCE ===
   if (k.caPrevYTD > 0) {
     const p = k.progression;
-    push("Croissance",
+    push(
+      "Croissance",
       p >= 0
         ? `Le CA est supérieur de ${p.toFixed(0)} % à la même période de l'année précédente.`
-        : `Le CA est inférieur de ${Math.abs(p).toFixed(0)} % à la même période de l'année précédente.`);
+        : `Le CA est inférieur de ${Math.abs(p).toFixed(0)} % à la même période de l'année précédente.`,
+    );
   }
   if (k.caPrevYear > 0) {
     const evo = ((k.caYear - k.caPrevYear) / k.caPrevYear) * 100;
-    push("Croissance", `Sur l'année complète, l'évolution du CA vs N-1 est de ${evo >= 0 ? "+" : ""}${evo.toFixed(0)} %.`);
+    push(
+      "Croissance",
+      `Sur l'année complète, l'évolution du CA vs N-1 est de ${evo >= 0 ? "+" : ""}${evo.toFixed(0)} %.`,
+    );
   }
   if (k.projection > 0 && k.caYear > 0) {
-    push("Croissance", `À rythme constant, la projection de CA en fin d'année atteint ${formatEuro(k.projection)}.`);
+    push(
+      "Croissance",
+      `À rythme constant, la projection de CA en fin d'année atteint ${formatEuro(k.projection)}.`,
+    );
   }
 
   // === RENTABILITÉ ===
   if (k.caYear > 0) {
-    push("Rentabilité",
+    push(
+      "Rentabilité",
       k.marge >= 25
         ? `Marge nette de ${k.marge.toFixed(0)} % : très bonne rentabilité (référence secteur : 20-25 %).`
         : k.marge >= 15
           ? `Marge nette de ${k.marge.toFixed(0)} % : rentabilité correcte, un léger effort sur les charges permettrait d'améliorer le résultat.`
-          : `Marge nette de ${k.marge.toFixed(0)} % : rentabilité faible, revoyez le mix charges / prix.`);
+          : `Marge nette de ${k.marge.toFixed(0)} % : rentabilité faible, revoyez le mix charges / prix.`,
+    );
   }
   if (settings.target_hourly_rate > 0 && k.tauxHoraireReel > 0) {
     const ecart = k.tauxHoraireReel - settings.target_hourly_rate;
-    push("Rentabilité",
+    push(
+      "Rentabilité",
       ecart >= 0
         ? `Le taux horaire réel (${formatEuro(k.tauxHoraireReel)}/h, basé sur les heures confirmées) dépasse la cible de ${formatEuro(ecart)}/h.`
-        : `Le taux horaire réel (${formatEuro(k.tauxHoraireReel)}/h, basé sur les heures confirmées) est inférieur de ${formatEuro(-ecart)}/h à la cible.`);
+        : `Le taux horaire réel (${formatEuro(k.tauxHoraireReel)}/h, basé sur les heures confirmées) est inférieur de ${formatEuro(-ecart)}/h à la cible.`,
+    );
   }
   if (settings.target_tjm > 0 && k.tjm > 0) {
-    push("Rentabilité",
+    push(
+      "Rentabilité",
       k.tjm >= settings.target_tjm
         ? `TJM réel de ${formatEuro(k.tjm)} : cible atteinte.`
-        : `TJM réel de ${formatEuro(k.tjm)}, en dessous de la cible ${formatEuro(settings.target_tjm)}.`);
+        : `TJM réel de ${formatEuro(k.tjm)}, en dessous de la cible ${formatEuro(settings.target_tjm)}.`,
+    );
   }
 
   // === ACTIVITÉ / TEMPS ===
   if (k.totalHours > 0) {
-    push("Activité", `Vous avez facturé ${k.totalHours.toFixed(0)} heures sur ${k.workedDays} jours travaillés cette année.`);
+    push(
+      "Activité",
+      `Vous avez facturé ${k.totalHours.toFixed(0)} heures sur ${k.workedDays} jours travaillés cette année.`,
+    );
   }
   if (k.nbEntries > 0 && k.caYear > 0) {
-    push("Activité", `Panier moyen par intervention : ${formatEuro(k.panierMoyen)} pour ${k.nbEntries} interventions.`);
+    push(
+      "Activité",
+      `Panier moyen par intervention : ${formatEuro(k.panierMoyen)} pour ${k.nbEntries} interventions.`,
+    );
   }
   if (k.workedDays > 0 && k.totalHours > 0) {
     const hParJour = k.totalHours / k.workedDays;
@@ -692,37 +813,59 @@ export function generateThematicInsights(
   // === MIX D'ACTIVITÉ ===
   const dominant = [...k.byFamily].sort((a, b) => b.value - a.value)[0];
   if (dominant && k.caYear > 0) {
-    push("Mix", `${dominant.label} représente ${((dominant.value / k.caYear) * 100).toFixed(0)} % de l'activité.`);
+    push(
+      "Mix",
+      `${dominant.label} représente ${((dominant.value / k.caYear) * 100).toFixed(0)} % de l'activité.`,
+    );
   }
   const sap = k.byFamily.find((f) => f.family === "sap")?.value ?? 0;
   if (sap > 0 && k.caYear > 0) {
-    push("Mix", `La part SAP (services à la personne) est de ${((sap / k.caYear) * 100).toFixed(0)} %, source de récurrence et d'avantage fiscal client.`);
+    push(
+      "Mix",
+      `La part SAP (services à la personne) est de ${((sap / k.caYear) * 100).toFixed(0)} %, source de récurrence et d'avantage fiscal client.`,
+    );
   }
   const conseil = k.byFamily.find((f) => f.family === "conseil")?.value ?? 0;
   if (conseil > 0 && k.caYear > 0) {
-    push("Mix", `Le conseil pèse ${((conseil / k.caYear) * 100).toFixed(0)} % du CA — une activité à forte valeur ajoutée horaire.`);
+    push(
+      "Mix",
+      `Le conseil pèse ${((conseil / k.caYear) * 100).toFixed(0)} % du CA — une activité à forte valeur ajoutée horaire.`,
+    );
   }
 
   // === CLIENTS ===
   const top = clients[0];
   if (top && k.caYear > 0) {
-    push("Clients", `Meilleur client : ${top.name} (${top.share.toFixed(0)} % du CA, ${formatEuro(top.ca)}).`);
+    push(
+      "Clients",
+      `Meilleur client : ${top.name} (${top.share.toFixed(0)} % du CA, ${formatEuro(top.ca)}).`,
+    );
   }
   if (top && top.share > 30) {
-    push("Clients", `Dépendance élevée : ${top.name} dépasse 30 % du CA. Diversifiez votre portefeuille pour réduire le risque.`);
+    push(
+      "Clients",
+      `Dépendance élevée : ${top.name} dépasse 30 % du CA. Diversifiez votre portefeuille pour réduire le risque.`,
+    );
   }
   const aClients = clients.filter((c) => c.abc === "A");
   if (aClients.length > 0) {
-    push("Clients", `${aClients.length} client(s) « A » génèrent 80 % de votre CA — concentrez-y votre effort commercial et relationnel.`);
+    push(
+      "Clients",
+      `${aClients.length} client(s) « A » génèrent 80 % de votre CA — concentrez-y votre effort commercial et relationnel.`,
+    );
   }
   const cClients = clients.filter((c) => c.abc === "C");
   if (cClients.length >= 5) {
-    push("Clients", `${cClients.length} clients « C » ne contribuent qu'à 5 % du CA — évaluez ceux qui coûtent plus qu'ils ne rapportent.`);
+    push(
+      "Clients",
+      `${cClients.length} clients « C » ne contribuent qu'à 5 % du CA — évaluez ceux qui coûtent plus qu'ils ne rapportent.`,
+    );
   }
   const now = Date.now();
   const DAY = 86400000;
   const dormants = clients.filter(
-    (c) => c.lastDate && now - new Date(c.lastDate).getTime() > CLIENT_ACTIVITY_RULES.WARNING_DAYS * DAY,
+    (c) =>
+      c.lastDate && now - new Date(c.lastDate).getTime() > CLIENT_ACTIVITY_RULES.WARNING_DAYS * DAY,
   );
   if (dormants.length > 0) {
     push(
@@ -734,36 +877,57 @@ export function generateThematicInsights(
   // === SAISONNALITÉ ===
   const monthTotals = MONTHS.map((_, i) => ({
     i,
-    total: sum(k.yearEntries.concat(k.prevYearEntries).filter((e) => m(e.entry_date) === i).map((e) => e.amount_ht)),
+    total: sum(
+      k.yearEntries
+        .concat(k.prevYearEntries)
+        .filter((e) => m(e.entry_date) === i)
+        .map((e) => e.amount_ht),
+    ),
   })).filter((x) => x.total > 0);
   if (monthTotals.length >= 4) {
     const sorted = [...monthTotals].sort((a, b) => a.total - b.total);
-    push("Saisonnalité", `Le mois de ${MONTH_FR[sorted[0].i]} est historiquement le plus faible — anticipez cette période creuse.`);
-    push("Saisonnalité", `Le mois de ${MONTH_FR[sorted[sorted.length - 1].i]} est votre mois le plus fort en moyenne.`);
+    push(
+      "Saisonnalité",
+      `Le mois de ${MONTH_FR[sorted[0].i]} est historiquement le plus faible — anticipez cette période creuse.`,
+    );
+    push(
+      "Saisonnalité",
+      `Le mois de ${MONTH_FR[sorted[sorted.length - 1].i]} est votre mois le plus fort en moyenne.`,
+    );
   }
 
   // === CHARGES ===
   if (k.chargesYear > 0 && k.caYear > 0) {
     const ratio = (k.chargesYear / k.caYear) * 100;
-    push("Charges",
+    push(
+      "Charges",
       ratio <= 60
         ? `Ratio charges / CA de ${ratio.toFixed(0)} % : structure de coûts maîtrisée.`
-        : `Ratio charges / CA de ${ratio.toFixed(0)} % : les charges pèsent lourd, examinez les postes à optimiser.`);
+        : `Ratio charges / CA de ${ratio.toFixed(0)} % : les charges pèsent lourd, examinez les postes à optimiser.`,
+    );
   }
   const mensualisees = monthlyRecurringCharges(charges);
   if (mensualisees > 0) {
-    push("Charges", `Vos charges récurrentes s'élèvent à ${formatEuro(mensualisees)}/mois, soit ${formatEuro(mensualisees * 12)}/an.`);
+    push(
+      "Charges",
+      `Vos charges récurrentes s'élèvent à ${formatEuro(mensualisees)}/mois, soit ${formatEuro(mensualisees * 12)}/an.`,
+    );
   }
 
   // === OBJECTIF ===
   if (k.target > 0) {
-    push("Objectif",
+    push(
+      "Objectif",
       k.projection >= k.target
         ? `Projection favorable : l'objectif annuel devrait être atteint (${k.objectifPct.toFixed(0)} % réalisé).`
-        : `Objectif à date : ${k.objectifPct.toFixed(0)} % atteint. Projection ${formatEuro(k.projection)} vs cible ${formatEuro(k.target)}.`);
+        : `Objectif à date : ${k.objectifPct.toFixed(0)} % atteint. Projection ${formatEuro(k.projection)} vs cible ${formatEuro(k.target)}.`,
+    );
     if (k.caYear < k.target && k.caYear > 0) {
       const reste = k.target - k.caYear;
-      push("Objectif", `Il reste ${formatEuro(reste)} à facturer pour atteindre l'objectif annuel.`);
+      push(
+        "Objectif",
+        `Il reste ${formatEuro(reste)} à facturer pour atteindre l'objectif annuel.`,
+      );
     }
   }
 
@@ -771,7 +935,11 @@ export function generateThematicInsights(
 }
 
 /** Compatibilité : ancienne signature renvoyant uniquement le texte. */
-export function generateInsights(k: Kpis, settings: PilotSettings, clients: ClientStat[]): string[] {
+export function generateInsights(
+  k: Kpis,
+  settings: PilotSettings,
+  clients: ClientStat[],
+): string[] {
   return generateThematicInsights(k, settings, clients).map((i) => i.text);
 }
 

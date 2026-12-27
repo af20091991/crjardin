@@ -231,6 +231,7 @@ function DashboardPage() {
       computeKpis({
         entries: entries.data ?? [],
         charges: charges.data ?? [],
+        caCharges: chargeRows.data ?? [],
         settings: set,
         year,
         month,
@@ -239,7 +240,17 @@ function DashboardPage() {
         now,
         period,
       }),
-    [entries.data, charges.data, set, year, month, confirmedHoursByClient, now, period],
+    [
+      entries.data,
+      charges.data,
+      chargeRows.data,
+      set,
+      year,
+      month,
+      confirmedHoursByClient,
+      now,
+      period,
+    ],
   );
 
   const chargeTotals = useMemo(
