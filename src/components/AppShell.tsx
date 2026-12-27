@@ -378,14 +378,6 @@ export function AppShell({ children, title }: { children: ReactNode; title?: str
                 exact: false,
                 primary: false,
               },
-              {
-                to: "/pilot/empreinte",
-                label: "Empreinte",
-                short: "Empreinte",
-                icon: Leaf,
-                exact: false,
-                primary: false,
-              },
             ]
           : []),
         {
@@ -503,6 +495,18 @@ export function AppShell({ children, title }: { children: ReactNode; title?: str
           exact: false,
           primary: false,
         },
+        ...(isAdmin || role === "prestataire"
+          ? [
+              {
+                to: "/pilot/empreinte",
+                label: "Empreinte",
+                short: "Empreinte",
+                icon: Leaf,
+                exact: false,
+                primary: false,
+              },
+            ]
+          : []),
         ...(isAdmin
           ? [
               {
