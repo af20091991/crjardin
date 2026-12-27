@@ -31,13 +31,12 @@ describe("Exercice complet : tous les statuts de vente comptent (option b)", () 
     for (const s of ["planifie", "realise", "regle", "particulier"]) {
       expect(revenueCounted(s, { period: "exercice_complet" })).toBe(true);
     }
-    // Non-régression « à date » : seul regle compte.
+    // Non-régression « à date » : seuls regle/particulier.
     expect(revenueCounted("planifie")).toBe(false);
     expect(revenueCounted("realise")).toBe(false);
     expect(revenueCounted("planifie", { period: "a_date" })).toBe(false);
     expect(revenueCounted("realise", { period: "a_date" })).toBe(false);
     expect(revenueCounted("regle", { period: "a_date" })).toBe(true);
-    expect(revenueCounted("particulier", { period: "a_date" })).toBe(false);
   });
 
   test("vente planifiée en septembre : comptée en exercice complet, nulle à date", () => {

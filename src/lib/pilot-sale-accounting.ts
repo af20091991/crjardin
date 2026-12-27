@@ -11,14 +11,10 @@ export type SaleAccountingStatus = "planifie" | "realise" | "regle" | "particuli
 /** Statut effectif d'une ligne (défaut historique : `realise` = facturé). */
 export function saleStatusOf(value: string | null | undefined): SaleAccountingStatus {
   switch (value) {
-    case "planifie":
-      return "planifie";
-    case "regle":
-      return "regle";
-    case "particulier":
-      return "particulier";
-    default:
-      return "realise";
+    case "planifie": return "planifie";
+    case "regle": return "regle";
+    case "particulier": return "particulier";
+    default: return "realise";
   }
 }
 
@@ -49,8 +45,7 @@ export function revenueCounted(
 ): boolean {
   const s = saleStatusOf(status);
   if (_scope?.period === "exercice_complet") return true;
-  // À date : seules les ventes au statut « Réglé » sont comptées.
-  return s === "regle";
+  return s === "regle" || s === "particulier";
 }
 
 export interface RawSaleRow {

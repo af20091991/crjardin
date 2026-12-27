@@ -19,7 +19,7 @@ describe("règle Facturé / Réglé", () => {
     expect(hoursCounted("realise")).toBe(true);
     expect(revenueCounted("realise")).toBe(false);
     expect(revenueCounted("regle")).toBe(true);
-    expect(revenueCounted("particulier")).toBe(false);
+    expect(revenueCounted("particulier")).toBe(true);
   });
 
   test("ligne facturée : heures conservées, CA neutralisé", () => {
