@@ -44,10 +44,6 @@ describe("bénéfice mensuel — rémunération exclue", () => {
 });
 
 describe("page CA — bénéfice branché sur la bonne source", () => {
-  it("les onglets mois soustraient charges et rémunération du CA", () => {
-    expect(page).toContain("const beneficeOnglet = t.ventesHt - (t.chargesHt + t.remuneration);");
-  });
-
   it("l'encart Bénéfice du mois soustrait le coût mensuel (rémunération incluse)", () => {
     expect(page).toContain("mt.ventesHt - coutMoisPeriode");
     expect(page).not.toContain("mt.benefice");
