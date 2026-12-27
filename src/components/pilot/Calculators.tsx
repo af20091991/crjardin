@@ -106,8 +106,8 @@ function CalculatorBlock({
 }
 
 /**
- * All calculation tools share one compact panel, listed as collapsible blocks
- * (closed by default, opened by a click). Formulas and « Utiliser » are unchanged.
+ * All calculation tools share one compact panel: one row of four columns, each column a
+ * collapsible block that opens downward (closed by default). Formulas and « Utiliser » are unchanged.
  */
 export function Calculators({ onUse }: { onUse: (v: number) => void }) {
   const [htv, setHtv] = useState("");
@@ -135,7 +135,7 @@ export function Calculators({ onUse }: { onUse: (v: number) => void }) {
         </CardTitle>
       </CardHeader>
       <CardContent className="pt-0">
-        <div className="grid gap-2">
+        <div className="grid grid-cols-4 items-start gap-2">
           <CalculatorBlock title="HT ⇆ TTC (20 %)" icon={ArrowLeftRight}>
             <NumField label="Montant HT" value={htv} onChange={setHtv} />
             <ResultLine label="TVA" value={htToTtc.tva} />
