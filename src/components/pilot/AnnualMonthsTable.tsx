@@ -1,8 +1,9 @@
 // Tableau « Année complète » : 12 mois de l'exercice, saisies telles quelles.
 // Aucun calcul ici : tout vient de `pilot-ca-months.ts`.
 import { useEffect, useState, type ReactNode } from "react";
+import { ChevronDown } from "lucide-react";
 import { createPortal } from "react-dom";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import {
   Table,
@@ -40,6 +41,8 @@ export function AnnualMonthsTable({
   const rows = monthlyCaRows(entries, year, { now, period });
   const totals = monthlyCaTotals(rows);
   const [showInvestments, setShowInvestments] = useState(true);
+  // Tableau replié par défaut : le titre sert de bouton pour l'afficher.
+  const [open, setOpen] = useState(false);
   const [personalizationMount, setPersonalizationMount] = useState<HTMLElement | null>(null);
   const [selectedMonth, setSelectedMonth] = useState<number | undefined>(
     () => activeMonth ?? (now.getFullYear() === year ? now.getMonth() + 1 : undefined),
@@ -199,12 +202,23 @@ export function AnnualMonthsTable({
       {investmentSetting}
       <Card className="pp-annual-ca-fresque">
         <CardHeader className="pb-2">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <CardTitle className="text-base">Exercice {year} — les 12 mois</CardTitle>
+          <button
+            type="button"
+            aria-expanded={open}
+            onClick={() => setOpen((v) => !v)}
+            className="flex w-full flex-wrap items-center justify-between gap-2 text-left"
+          >
+            <span className="flex items-center gap-2 text-base font-semibold leading-none">
+              <ChevronDown
+                aria-hidden
+                className={`h-4 w-4 transition-transform ${open ? "rotate-180" : ""}`}
+              />
+              Exercice {year} — les 12 mois
+            </span>
             <Badge variant="outline">{periodScopeLabel(year, period, now)}</Badge>
-          </div>
+          </button>
         </CardHeader>
-        <CardContent className="overflow-x-auto">
+        <CardContent className="overflow-x-auto" hidden={!open}>
           <Table>
             <TableHeader>
               <TableRow>

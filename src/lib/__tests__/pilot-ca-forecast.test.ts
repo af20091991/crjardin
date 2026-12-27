@@ -1,4 +1,4 @@
-// Carte « Prévisionnel total HT — ventes du mois » : tous statuts, périmètre du mode.
+// Calcul du prévisionnel du mois (tous statuts, périmètre du mode). Hors exercice complet, la carte n'est plus affichée.
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { monthForecastHt } from "@/lib/pilot-ca-forecast";
@@ -56,6 +56,7 @@ describe("prévisionnel total HT des ventes du mois", () => {
   test("la carte CA TTC n'existe plus sur la page CA", () => {
     const src = readRouteSource("src/routes/_authenticated/pilot.ca.tsx");
     expect(src).not.toContain('label="CA TTC"');
-    expect(src).toContain("Prévisionnel total HT — ventes du mois");
+    // À date, le prévisionnel n'est plus affiché sur la page CA.
+    expect(src).not.toContain("Prévisionnel total HT — ventes du mois");
   });
 });
