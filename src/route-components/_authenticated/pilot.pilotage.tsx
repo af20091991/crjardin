@@ -24,15 +24,11 @@ function PilotagePage() {
   const { vue = "direction", filter } = Route.useSearch();
   const navigate = Route.useNavigate();
   const { all: allYears } = usePilotYearScope();
-  if (allYears) {
-    return (
-      <div className="space-y-5">
-        <CumulAnnualPanel note="Vue cumulée : les autres onglets se consultent par exercice." />
-      </div>
-    );
-  }
   return (
     <div className="space-y-5">
+      {allYears && (
+        <CumulAnnualPanel note="Vue cumulée depuis la création. Les onglets ci-dessous restent sur l'exercice affiché." />
+      )}
       <Tabs
         value={vue}
         onValueChange={(v) => navigate({ search: { vue: v as Vue }, replace: true })}

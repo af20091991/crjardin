@@ -633,17 +633,12 @@ function CaPage() {
     save(row.id, { net_amount_ht: net, amount_ht: amount });
   };
 
-  // « Toutes les années » : cumul en lecture seule (la saisie se fait par exercice).
-  if (allYears) {
-    return (
-      <div className="space-y-5">
-        <CumulAnnualPanel note="Lecture seule : choisissez un exercice dans l'en-tête pour saisir ou modifier les lignes." />
-      </div>
-    );
-  }
-
   return (
     <div className="space-y-5">
+      {/* « Toutes les années » : cumul en lecture seule au-dessus de l'exercice affiché */}
+      {allYears && (
+        <CumulAnnualPanel note="Vue cumulée depuis la création, en lecture seule. La saisie se fait par exercice ci-dessous." />
+      )}
       {/* Exercice piloté par le sélecteur global (en-tête Pilot Pro) */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <span className="font-serif text-xl font-semibold">CA {year}</span>
