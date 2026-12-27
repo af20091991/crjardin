@@ -582,6 +582,24 @@ export function monthlyChargeTotals(
   return arr;
 }
 
+/**
+ * Rémunération dirigeant par mois d'un exercice (même périmètre que les charges).
+ * Déduite du bénéfice : bénéfice = CA HT − (charges + rémunération).
+ */
+export function monthlyRemunerationTotals(
+  rows: ChargeRow[],
+  year: number,
+  options?: AsOfOptions,
+): number[] {
+  const arr = Array(12).fill(0) as number[];
+  for (const r of rows) {
+    if (r.kind !== "remuneration" || r.is_investment || r.year !== year) continue;
+    if (!keepRealizedCharge(r, options)) continue;
+    if (r.month >= 1 && r.month <= 12) arr[r.month - 1] += r.amount_ht;
+  }
+  return arr;
+}
+
 /** Investissements qualifiés d'un exercice, selon le mode d'analyse. */
 export function investmentsForYear(rows: ChargeRow[], year: number, options?: AsOfOptions): number {
   const scoped = rows.filter((r) => keepRealizedCharge(r, options));

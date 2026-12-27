@@ -40,6 +40,7 @@ import {
   listChargeRows,
   listSalesByYear,
   monthlyChargeTotals,
+  monthlyRemunerationTotals,
   operatingCharges,
   priorityCategories,
   priorityTrend,
@@ -414,7 +415,8 @@ export function buildAnalytics(inputs: EngineInputs, now = new Date()): Analytic
   const investissements = analysis.investments.get(year) ?? 0;
   const remu = analysis.remuneration.byYear.get(year) ?? { net: 0, employerCost: 0 };
 
-  const beneficeBrut = yearHt - chargesTotal;
+  // Bénéfice = CA HT − (charges d'exploitation + rémunération dirigeant).
+  const beneficeBrut = yearHt - (chargesTotal + remu.net);
   const chargesComplete = chargesTotal > 0;
   const margePct = yearHt > 0 && chargesComplete ? (beneficeBrut / yearHt) * 100 : null;
 
@@ -475,6 +477,7 @@ export function buildAnalytics(inputs: EngineInputs, now = new Date()): Analytic
 
   // --- séries financières mensuelles ---
   const chargesByMonth = monthlyChargeTotals(inputs.chargeRows, year, { mode, now, period });
+  const remuByMonth = monthlyRemunerationTotals(inputs.chargeRows, year, { mode, now, period });
   const financeMonths = monthRows.map((m, i) => {
     const ca = Math.round(isProjection ? projection.monthly[i].ca : m.ca);
     const ch = Math.round(isProjection ? projection.monthly[i].charges : chargesByMonth[i]);
@@ -482,7 +485,7 @@ export function buildAnalytics(inputs: EngineInputs, now = new Date()): Analytic
       mois: MONTHS[m.month - 1],
       CA: ca,
       Charges: ch,
-      Bénéfice: ca - ch,
+      Bénéfice: ca - (ch + Math.round(remuByMonth[m.month - 1] ?? 0)),
       projete: isProjection ? projection.monthly[i].projected : false,
       tauxNet: m.net,
     };
@@ -495,7 +498,7 @@ export function buildAnalytics(inputs: EngineInputs, now = new Date()): Analytic
     ? projection.chargesProjetees
     : (currentAnnualRow?.charges ?? chargesTotal);
   const outlookBenefice = isProjection
-    ? outlookCa - outlookCharges
+    ? outlookCa - (outlookCharges + remu.net)
     : (currentAnnualRow?.beneficeBrut ?? beneficeBrut);
   const chargesMensuelles = monthsObserved > 0 ? chargesTotal / monthsObserved : 0;
   const coutHoraireStructure =

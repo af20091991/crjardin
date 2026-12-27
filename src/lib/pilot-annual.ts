@@ -12,6 +12,8 @@ export interface AnnualRow {
   charges: number;
   /** Bénéfice brut = CA HT − charges enregistrées sur l'exercice. */
   beneficeBrut: number;
+  /** Rémunération dirigeant de l'exercice (déduite du bénéfice). */
+  remuneration: number;
   margePct: number | null;
   heuresVendues: number;
   tauxHoraireVendu: number | null;
@@ -41,10 +43,21 @@ export function annualSummary(
     options?.now,
     options?.period,
   );
-  const scopedCharges = operatingCharges(
-    chargeRowsForMode(allChargeRows, options?.mode ?? "reel", options?.now, options?.period),
+  const allScopedCharges = chargeRowsForMode(
+    allChargeRows,
+    options?.mode ?? "reel",
+    options?.now,
+    options?.period,
   );
+  const scopedCharges = operatingCharges(allScopedCharges);
   const chargeRows = scopedCharges.filter((c) => !c.is_investment);
+  // Rémunération dirigeant : déduite du bénéfice au même titre que les charges
+  // (bénéfice = CA HT − (charges + rémunération)), comme la page Chiffre d'affaires.
+  const remuRows = allScopedCharges.filter((c) => c.kind === "remuneration" && !c.is_investment);
+  const remuByYear = new Map<number, number>();
+  for (const c of remuRows) {
+    remuByYear.set(c.year, (remuByYear.get(c.year) ?? 0) + c.amount_ht);
+  }
   const years = new Set<number>();
   const ca = new Map<number, number>();
   const hours = new Map<number, number>();
@@ -67,6 +80,7 @@ export function annualSummary(
     years.add(c.year);
     charges.set(c.year, (charges.get(c.year) ?? 0) + c.amount_ht);
   }
+  for (const y of remuByYear.keys()) years.add(y);
   const invest = new Map<number, number>();
   for (const c of scopedCharges) {
     if (!c.is_investment) continue;
@@ -81,13 +95,15 @@ export function annualSummary(
       const ch = charges.get(year) ?? 0;
       const h = hours.get(year) ?? 0;
       const caR = caRated.get(year) ?? 0;
-      const benefice = caHt - ch;
+      const remuneration = remuByYear.get(year) ?? 0;
+      const benefice = caHt - (ch + remuneration);
       const inv = invest.get(year) ?? 0;
       const chargesComplete = ch > 0;
       return {
         year,
         caHt,
         charges: ch,
+        remuneration,
         beneficeBrut: benefice,
         // Sans charge enregistrée, la marge n'est pas calculable : ne jamais
         // afficher 100 % sur un exercice incomplet.
