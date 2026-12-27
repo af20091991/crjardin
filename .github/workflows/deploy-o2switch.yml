@@ -103,7 +103,7 @@ jobs:
             cp ".output/$f" "changed-build/$f"
           done
 
-          lftp -e "$LFTP_OPTS set cmd:fail-exit true; $OPEN mkdir -p tmp; put restart.txt -o tmp/restart.txt; cd pp; mirror -R --verbose --parallel=2 changed-build/ .; put new-manifest.txt -o .deploy-manifest.txt; bye"
+          lftp -e "$LFTP_OPTS set cmd:fail-exit true; $OPEN mkdir -p tmp; put restart.txt -o tmp/restart.txt; cd pp; mirror -R --verbose --parallel=2 changed-build/ .; mkdir -p tmp; put restart.txt -o tmp/restart.txt; put new-manifest.txt -o .deploy-manifest.txt; bye"
           echo "Envoi terminé."
       - name: Vérifier que le site sert le build qui vient d'être envoyé
         env:
