@@ -810,12 +810,11 @@ function CaPage() {
                   >
                     {t.ventesHt ? formatEuro(t.ventesHt) : "—"}
                   </span>
-                  {t.ventesHt || t.chargesHt ? (
+                  {(t.ventesHt || t.chargesHt) && beneficeOnglet >= 0 ? (
                     <span
-                      className={`text-[10px] font-semibold ${activeM ? "text-primary-foreground" : beneficeOnglet >= 0 ? "text-emerald-600" : "text-rose-600"}`}
+                      className={`text-[10px] font-semibold ${activeM ? "text-primary-foreground" : "text-emerald-600"}`}
                     >
-                      {beneficeOnglet >= 0 ? "Bén. " : "Déf. "}
-                      {formatEuro(Math.abs(beneficeOnglet))}
+                      Bén. {formatEuro(beneficeOnglet)}
                     </span>
                   ) : null}
                 </button>
