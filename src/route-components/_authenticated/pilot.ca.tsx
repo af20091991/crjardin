@@ -795,14 +795,12 @@ function CaPage() {
             {MONTH_NAMES.slice(0, monthsVisible).map((name, i) => {
               const m = i + 1;
               const t = yt.months[i];
-              // Bénéfice = CA HT − total charges du mois (rémunération incluse), même période que le CA.
-              const beneficeOnglet = t.ventesHt - (t.chargesHt + t.remuneration);
               const activeM = m === month;
               return (
                 <button
                   key={m}
                   onClick={() => setMonth(m)}
-                  className={`flex min-w-[104px] flex-col items-center gap-0.5 rounded-lg px-3 py-2 text-xs font-medium transition-colors ${activeM ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:bg-accent/40 hover:text-foreground"}`}
+                  className={`flex min-w-[96px] flex-col items-center gap-0.5 rounded-lg px-3 py-2 text-xs font-medium transition-colors ${activeM ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:bg-accent/40 hover:text-foreground"}`}
                 >
                   <span>{name.slice(0, 4)}</span>
                   <span
@@ -810,14 +808,6 @@ function CaPage() {
                   >
                     CA {t.ventesHt ? formatEuro(t.ventesHt) : "—"}
                   </span>
-                  {t.ventesHt || t.chargesHt || t.remuneration ? (
-                    <span
-                      className={`text-xs font-semibold tabular-nums ${activeM ? "text-primary-foreground" : beneficeOnglet >= 0 ? "text-emerald-600" : "text-rose-600"}`}
-                    >
-                      {beneficeOnglet >= 0 ? "Bén. " : "Déf. "}
-                      {formatEuro(Math.abs(beneficeOnglet))}
-                    </span>
-                  ) : null}
                 </button>
               );
             })}
