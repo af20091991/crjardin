@@ -1,6 +1,6 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -38,7 +38,7 @@ import {
 import { isRealizedMonth } from "@/lib/pilot-realized";
 import { isRemunerationLabel } from "@/lib/pilot-remuneration";
 import { AddInvestmentDialog } from "@/components/pilot/AddInvestmentDialog";
-import { usePilotMode, usePilotYear, usePilotPeriod } from "@/lib/pilot-mode";
+import { usePilotMode, usePilotYear, usePilotYearScope, usePilotPeriod } from "@/lib/pilot-mode";
 import { useAnalytics } from "@/lib/pilot-analytics";
 import { ANALYTICS_QUERY_ROOT } from "@/lib/pilot-engine";
 import { PP_COLORS, PP_SERIES } from "@/lib/pilot-colors";
@@ -56,7 +56,10 @@ function ChargesPage() {
   const { period } = usePilotPeriod();
   const { year: detailYear, setYear: setDetailYear } = usePilotYear();
   const [search, setSearch] = useState("");
+  const { all: allYears } = usePilotYearScope();
   const [showAllHistory, setShowAllHistory] = useState(false);
+  // « Toutes les années » du sélecteur global pilote l'historique complet.
+  useEffect(() => setShowAllHistory(allYears), [allYears]);
   if (isLoading || !snapshot) return <Skeleton className="h-96 w-full" />;
   // Exercice unique de la page : celui sélectionné dans le sélecteur partagé
   // (jamais un mélange d'exercices dans un indicateur présenté comme annuel).
