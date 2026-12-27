@@ -195,7 +195,6 @@ export function buildYearModel(
   }));
   const caTotal = months.reduce((s, m) => s + m.caHt, 0);
   const chargesTotal = months.reduce((s, m) => s + m.chargesTotal, 0);
-  const remuTotal = months.reduce((s, m) => s + (m.remuNet ?? 0), 0);
   return {
     year,
     elapsed: elapsedMonths(year, today),
@@ -204,8 +203,8 @@ export function buildYearModel(
     investmentsTotal: investments.reduce((s, i) => s + i.amount, 0),
     caTotal,
     chargesTotal,
-    // Bénéfice = CA HT − (charges + rémunération), comme la page Chiffre d'affaires.
-    benefice: caTotal - chargesTotal - remuTotal,
+    // Bénéfice = CA HT − charges du tableau Charges (rémunération affichée à part).
+    benefice: caTotal - chargesTotal,
   };
 }
 
@@ -500,11 +499,7 @@ function writeYearSheet(
     set(`D${B}`, null, S.spacer);
     set(`E${B}`, null, S.orangeBig);
     set(`F${B}`, "Bénéfices", S.orangeCenter);
-    set(
-      `G${B}`,
-      f(`G${T}-C${T}-C${R}`, m.caHt - m.chargesTotal - (m.remuNet ?? 0)),
-      S.orangeAmount,
-    );
+    set(`G${B}`, f(`G${T}-C${T}`, m.caHt - m.chargesTotal), S.orangeAmount);
     set(`H${B}`, null, S.spacer);
 
     const sapRows = m.sales.flatMap((l, i) => (l.counted && l.sap ? [s + i] : []));
@@ -585,7 +580,7 @@ function writeYearSheet(
     set(`E${r}`, ref.sapFormula ? f(ref.sapFormula, m.sapHt) : 0, S.cell(base, EUR));
     set(
       `F${r}`,
-      f(`C${r}-B${r}-L${r}`, m.caHt - m.chargesTotal - (m.remuNet ?? 0)),
+      f(`C${r}-B${r}`, m.caHt - m.chargesTotal),
       S.cell(COLOR.PALE_GREEN, EUR, { b: 1 }),
     );
     // Rémunération dirigeant du mois (lien vers le bloc du mois).
@@ -617,7 +612,7 @@ function writeYearSheet(
       cols.C.push(m.caHt);
       cols.D.push(m.caHt * (1 + TVA_RATE));
       cols.E.push(m.sapHt);
-      cols.F.push(m.caHt - m.chargesTotal - (m.remuNet ?? 0));
+      cols.F.push(m.caHt - m.chargesTotal);
       cols.L.push(m.remuNet ?? 0);
       cols.G.push(cumul);
     }

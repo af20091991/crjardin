@@ -62,7 +62,7 @@ describe("classeur Backup PP CA", () => {
     for (const argb of ["FF0F9DE8", "FF92D050", "FFFFC000"])
       expect(styles.includes(argb)).toBe(true);
     const sheet1 = await zip.file("xl/worksheets/sheet1.xml")!.async("string");
-    expect(sheet1.includes("<f>C4-B4-L4</f>")).toBe(true); // bénéfice = CA − charges − rémunération
+    expect(sheet1.includes("<f>C4-B4</f>")).toBe(true); // bénéfice = CA − charges (rémunération à part)
     expect(/CA 2025[^!]{0,8}!C4/.test(sheet1)).toBe(true);
   });
 

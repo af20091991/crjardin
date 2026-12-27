@@ -69,7 +69,7 @@ describe("annualSummary", () => {
     );
     expect(rows.map((r) => r.year)).toEqual([YEAR, YEAR - 2]);
   });
-  test("bénéfice = CA HT − (charges + rémunération dirigeant), toutes années", () => {
+  test("bénéfice = CA HT − charges seules (rémunération affichée à part), toutes années", () => {
     const rows = annualSummary(
       [
         sale({ id: "s1", entry_date: `${YEAR}-04-15`, amount_ht: 10_000, hours: 100 }),
@@ -85,7 +85,7 @@ describe("annualSummary", () => {
     const cur = rows.find((r) => r.year === YEAR)!;
     const prev = rows.find((r) => r.year === YEAR - 1)!;
     expect(cur.remuneration).toBe(2_000);
-    expect(cur.beneficeBrut).toBe(4_000);
-    expect(prev.beneficeBrut).toBe(3_000);
+    expect(cur.beneficeBrut).toBe(6_000);
+    expect(prev.beneficeBrut).toBe(4_000);
   });
 });

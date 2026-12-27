@@ -364,7 +364,7 @@ export interface CaChargeScope {
 
 /**
  * Charges totales d'un exercice selon la page Chiffre d'affaires :
- * charges d'exploitation + rémunération dirigeant, hors investissements.
+ * uniquement le tableau Charges (kind = charge), hors investissements.
  * Bénéfice = CA HT − ce total.
  */
 export function caChargesTotal(
@@ -377,6 +377,7 @@ export function caChargesTotal(
     rows
       .filter(
         (r) =>
+          r.kind === "charge" &&
           r.year === year &&
           !r.is_investment &&
           (!realizedOnly || isRealizedMonth(year, r.month, now)),
