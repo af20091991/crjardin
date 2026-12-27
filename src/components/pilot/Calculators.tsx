@@ -135,7 +135,7 @@ export function Calculators({ onUse }: { onUse: (v: number) => void }) {
         </CardTitle>
       </CardHeader>
       <CardContent className="pt-0">
-        <div className="grid grid-cols-4 items-start gap-2">
+        <div className="grid grid-cols-1 items-start gap-2 md:grid-cols-2 lg:grid-cols-4">
           <CalculatorBlock title="HT ⇆ TTC (20 %)" icon={ArrowLeftRight}>
             <NumField label="Montant HT" value={htv} onChange={setHtv} />
             <ResultLine label="TVA" value={htToTtc.tva} />
