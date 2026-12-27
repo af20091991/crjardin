@@ -12,12 +12,16 @@ export type PilotMode = RealProjectionMode;
 const YEAR_KEY = "pp.year.v1";
 const STRICT_KEY = "pp.strict.v1";
 const PERIOD_KEY = "pp.period.v1";
+const YEAR_ALL_KEY = "pp.yearall.v1";
 
 interface PilotCtx {
   /** Toujours « reel » : Pilot Pro n'affiche que des données enregistrées. */
   mode: PilotMode;
   year: number;
   setYear: (y: number) => void;
+  /** « Toutes les années » : cumul depuis la création (pages qui le permettent). */
+  yearAll: boolean;
+  setYearAll: (v: boolean) => void;
   /** Certification stricte : aucun KPI stratégique sur données non certifiées. */
   strict: boolean;
   setStrict: (v: boolean) => void;
@@ -33,6 +37,8 @@ export const RealProjectionContext = createContext<PilotCtx>({
   mode: "reel",
   year: new Date().getFullYear(),
   setYear: () => {},
+  yearAll: false,
+  setYearAll: () => {},
   strict: false,
   setStrict: () => {},
   period: DEFAULT_PERIOD_MODE,
@@ -41,6 +47,7 @@ export const RealProjectionContext = createContext<PilotCtx>({
 
 export function PilotModeProvider({ children }: { children: ReactNode }) {
   const [year, setYearState] = useState<number>(() => new Date().getFullYear());
+  const [yearAll, setYearAllState] = useState(false);
   const [strict, setStrictState] = useState(false);
   const [period, setPeriodState] = useState<PeriodMode>(DEFAULT_PERIOD_MODE);
 
@@ -50,6 +57,7 @@ export function PilotModeProvider({ children }: { children: ReactNode }) {
       window.localStorage.removeItem("pp.mode.v1");
       const rawYear = Number(window.localStorage.getItem(YEAR_KEY));
       if (rawYear >= 2015 && rawYear <= 2100) setYearState(rawYear);
+      setYearAllState(window.localStorage.getItem(YEAR_ALL_KEY) === "1");
       setStrictState(window.localStorage.getItem(STRICT_KEY) === "1");
       // Le périmètre « exercice complet » n'est restauré que s'il a été choisi
       // explicitement : toute autre valeur retombe sur « à date ».
@@ -67,6 +75,15 @@ export function PilotModeProvider({ children }: { children: ReactNode }) {
     setYearState(y);
     try {
       window.localStorage.setItem(YEAR_KEY, String(y));
+    } catch {
+      /* stockage indisponible */
+    }
+  }, []);
+
+  const setYearAll = useCallback((v: boolean) => {
+    setYearAllState(v);
+    try {
+      window.localStorage.setItem(YEAR_ALL_KEY, v ? "1" : "0");
     } catch {
       /* stockage indisponible */
     }
@@ -91,8 +108,18 @@ export function PilotModeProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const value = useMemo(
-    () => ({ mode: "reel" as PilotMode, year, setYear, strict, setStrict, period, setPeriod }),
-    [year, setYear, strict, setStrict, period, setPeriod],
+    () => ({
+      mode: "reel" as PilotMode,
+      year,
+      setYear,
+      yearAll,
+      setYearAll,
+      strict,
+      setStrict,
+      period,
+      setPeriod,
+    }),
+    [year, setYear, yearAll, setYearAll, strict, setStrict, period, setPeriod],
   );
   return <RealProjectionContext.Provider value={value}>{children}</RealProjectionContext.Provider>;
 }
@@ -105,6 +132,12 @@ export function usePilotMode() {
 export function usePilotYear() {
   const { year, setYear } = useContext(RealProjectionContext);
   return { year, setYear };
+}
+
+/** Exercice ou cumul « toutes les années » (les pages qui le proposent le lisent ici). */
+export function usePilotYearScope() {
+  const { year, setYear, yearAll, setYearAll } = useContext(RealProjectionContext);
+  return { year, setYear, all: yearAll, setAll: setYearAll };
 }
 
 /** Mode « Certification stricte » partagé par tout Pilot Pro. */

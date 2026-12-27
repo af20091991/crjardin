@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { z } from "zod";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -41,7 +41,7 @@ import {
 import { AlertTriangle, Clock, Info, Timer, TrendingUp } from "lucide-react";
 import { usePilotData } from "@/components/pilot/usePilotData";
 import { PilotCard } from "@/components/pilot/PilotCard";
-import { usePilotMode, usePilotYear, usePilotPeriod } from "@/lib/pilot-mode";
+import { usePilotMode, usePilotYearScope, usePilotPeriod } from "@/lib/pilot-mode";
 import { DEFAULT_SETTINGS, formatEuro } from "@/lib/pilot";
 import { formatHours, formatPercent } from "@/lib/format-utils";
 import { fetchHoursLedger } from "@/lib/pilot-hours-ledger";
@@ -147,7 +147,7 @@ function euroPerHour(n: number | null | undefined): string {
 function TimeValueAnalysis() {
   const { mode } = usePilotMode();
   const { period } = usePilotPeriod();
-  const { year: pilotYear } = usePilotYear();
+  const { year: pilotYear, all: allYears } = usePilotYearScope();
   const { entries, settings, clients } = usePilotData();
 
   const ledger = useQuery({
@@ -160,6 +160,10 @@ function TimeValueAnalysis() {
   const [filters, setFilters] = useState<TimeValueFilters>(() =>
     defaultTimeValueFilters(pilotYear),
   );
+  // Le sélecteur global d'exercice (ou « Toutes les années ») pilote le filtre année.
+  useEffect(() => {
+    setFilters((f) => ({ ...f, year: allYears ? "all" : pilotYear }));
+  }, [allYears, pilotYear]);
   const [prestSort, setPrestSort] = useState<PrestationSort>("euro_h");
   const [clientSort, setClientSort] = useState<ClientSort>("best_euro_h");
   const [q, setQ] = useState("");

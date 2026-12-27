@@ -1,5 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   ResponsiveContainer,
@@ -51,8 +51,8 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { listClients } from "@/lib/clients";
-import { usePilotPeriod } from "@/lib/pilot-mode";
-import { PERIOD_LABELS, periodScopeLabel, type PeriodMode } from "@/lib/pilot-realized";
+import { usePilotPeriod, usePilotYearScope } from "@/lib/pilot-mode";
+import { periodScopeLabel } from "@/lib/pilot-realized";
 
 import { formatEuro } from "@/lib/pilot";
 import { PP_COLORS } from "@/lib/pilot-colors";
@@ -147,23 +147,11 @@ function CeevPage() {
   const all = contracts.data ?? [];
   const now = new Date();
   const thisYear = now.getFullYear();
-  const { period, setPeriod } = usePilotPeriod();
-  const years = useMemo(
-    () => Array.from(new Set([...all.map((c) => c.year), thisYear])).sort((a, b) => b - a),
-    [all, thisYear],
-  );
+  const { period } = usePilotPeriod();
+  // Exercice et « toutes les années » : pilotés par l'en-tête global Pilot Pro.
+  const { year: globalYear, all: allYears } = usePilotYearScope();
+  const yearFilter = allYears ? "all" : String(globalYear);
   const currentYear = thisYear;
-
-  // Année de référence : 2026 si des données existent, sinon le dernier exercice
-  // réellement présent. On évite ainsi un écran d'analyse vide lorsqu'aucun contrat
-  // n'a encore été enregistré pour l'année civile en cours.
-  const [yearFilter, setYearFilter] = useState<string>(String(thisYear));
-  useEffect(() => {
-    if (contracts.isLoading || all.length === 0) return;
-    if (all.some((c) => c.year === thisYear)) return;
-    const latestYear = Math.max(...all.map((c) => c.year));
-    if (Number.isFinite(latestYear)) setYearFilter(String(latestYear));
-  }, [all, contracts.isLoading, thisYear]);
 
   const [validationFilter, setValidationFilter] = useState<string>("all");
   const [search, setSearch] = useState("");
@@ -347,28 +335,6 @@ function CeevPage() {
         <span className="mr-auto text-xs text-muted-foreground">
           {periodScopeLabel(kpiYear, period, now)}
         </span>
-        <Select value={period} onValueChange={(v) => setPeriod(v as PeriodMode)}>
-          <SelectTrigger className="w-44">
-            <SelectValue placeholder="Périmètre" />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="a_date">{PERIOD_LABELS.a_date}</SelectItem>
-            <SelectItem value="exercice_complet">{PERIOD_LABELS.exercice_complet}</SelectItem>
-          </SelectContent>
-        </Select>
-        <Select value={yearFilter} onValueChange={setYearFilter}>
-          <SelectTrigger className="w-36">
-            <SelectValue placeholder="Année" />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="all">Toutes années</SelectItem>
-            {years.map((y) => (
-              <SelectItem key={y} value={String(y)}>
-                {y}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
         <input
           ref={fileInputRef}
           type="file"

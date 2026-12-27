@@ -65,7 +65,7 @@ import { nativePlugin } from "@/lib/native-app";
 import { APP_NAME, APP_VERSION } from "@/lib/app-meta";
 import { DevTimeCounter } from "@/components/DevTimeCounter";
 import { useAppearance } from "@/lib/appearance";
-import { usePilotPeriod, usePilotYear } from "@/lib/pilot-mode";
+import { usePilotPeriod, usePilotYear, usePilotYearScope } from "@/lib/pilot-mode";
 import { PERIOD_LABELS, type PeriodMode } from "@/lib/pilot-realized";
 import {
   Select,
@@ -248,6 +248,7 @@ function useAppVersion(): string {
 const PERIOD_TAB_EXACT = new Set<string>([
   "/pilot/dashboard",
   "/pilot/ca",
+  "/pilot/pilotage",
   "/pilot/ceev",
   "/pilot/ceev-live",
   "/pilot/charges",
@@ -265,6 +266,9 @@ const PERIOD_TAB_EXACT = new Set<string>([
 ]);
 const PERIOD_TAB_PREFIXES = ["/pilot/ceev-contrats/", "/pilot/focus/"];
 
+/** Pages Pilot Pro où « Toutes les années » (cumul depuis la création) a un sens. */
+const ALL_YEARS_PAGES = new Set<string>(["/pilot/charges", "/pilot/temps", "/pilot/ceev"]);
+
 export function AppShell({ children, title }: { children: ReactNode; title?: string }) {
   const appVersion = useAppVersion();
   const { pulling, refreshing } = usePullToRefresh(true);
@@ -279,11 +283,11 @@ export function AppShell({ children, title }: { children: ReactNode; title?: str
   // garde son propre libellé de mois.
   // Pages qui affichent déjà leur propre contrôle de période ou d'année : pas de doublon.
   const PERIOD_SELECTOR_OWN_PAGES = new Set<string>([
-    "/pilot/ceev",
     "/pilot/ceev-live",
     "/fiches",
     "/interventions",
   ]);
+  const allowAllYears = ALL_YEARS_PAGES.has(pathname);
   const showPilotPeriod =
     !PERIOD_SELECTOR_OWN_PAGES.has(pathname) &&
     (PERIOD_TAB_EXACT.has(pathname) || PERIOD_TAB_PREFIXES.some((p) => pathname.startsWith(p)));
@@ -929,7 +933,7 @@ export function AppShell({ children, title }: { children: ReactNode; title?: str
         {showPilotPeriod && (
           <div className="flex items-center gap-2 border-b border-border bg-card px-4 py-2 md:hidden">
             <PilotPeriodSwitcher compact />
-            <PilotYearSwitcher compact />
+            <PilotYearSwitcher compact allowAll={allowAllYears} />
           </div>
         )}
 
@@ -949,7 +953,7 @@ export function AppShell({ children, title }: { children: ReactNode; title?: str
             {showPilotPeriod && (
               <div className="flex items-center gap-2">
                 <PilotPeriodSwitcher />
-                <PilotYearSwitcher />
+                <PilotYearSwitcher allowAll={allowAllYears} />
               </div>
             )}
           </div>
@@ -1097,19 +1101,41 @@ export function NavCommandPalette({
   );
 }
 
-function PilotYearSwitcher({ compact = false }: { compact?: boolean }) {
-  const { year, setYear } = usePilotYear();
+function PilotYearSwitcher({
+  compact = false,
+  allowAll = false,
+}: {
+  compact?: boolean;
+  allowAll?: boolean;
+}) {
+  const { year, setYear, all, setAll } = usePilotYearScope();
   const now = new Date().getFullYear();
   const years = Array.from({ length: now - 2019 + 1 }, (_, i) => now + 1 - i);
+  const value = allowAll && all ? "all" : String(year);
+  const width = allowAll
+    ? compact
+      ? "h-8 w-[150px] text-xs"
+      : "h-9 w-[178px]"
+    : compact
+      ? "h-8 w-[76px] text-xs"
+      : "h-9 w-[104px]";
   return (
-    <Select value={String(year)} onValueChange={(v) => setYear(Number(v))}>
-      <SelectTrigger
-        className={compact ? "h-8 w-[76px] text-xs" : "h-9 w-[104px]"}
-        title="Exercice affiché dans tout Pilot Pro"
-      >
+    <Select
+      value={value}
+      onValueChange={(v) => {
+        if (v === "all") {
+          setAll(true);
+          return;
+        }
+        setAll(false);
+        setYear(Number(v));
+      }}
+    >
+      <SelectTrigger className={width} title="Exercice affiché dans tout Pilot Pro">
         <SelectValue />
       </SelectTrigger>
       <SelectContent>
+        {allowAll && <SelectItem value="all">Toutes les années</SelectItem>}
         {years.map((y) => (
           <SelectItem key={y} value={String(y)}>
             {y}
