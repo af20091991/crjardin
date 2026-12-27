@@ -54,8 +54,9 @@ export function CumulAnnualPanel({ note }: { note?: string }) {
     [rows],
   );
 
-  const pct = (benefice: number, ca: number) =>
-    ca > 0
+  // Marge non calculable sans charges enregistrées (sinon 100 % affiché à tort).
+  const pct = (benefice: number, ca: number, charges: number) =>
+    ca > 0 && charges > 0
       ? `${((benefice / ca) * 100).toLocaleString("fr-FR", { maximumFractionDigits: 1 })} %`
       : "—";
 
@@ -101,7 +102,7 @@ export function CumulAnnualPanel({ note }: { note?: string }) {
                     {formatEuro(r.beneficeBrut)}
                   </TableCell>
                   <TableCell className="text-right tabular-nums">
-                    {pct(r.beneficeBrut, r.caHt)}
+                    {pct(r.beneficeBrut, r.caHt, r.charges)}
                   </TableCell>
                   <TableCell className="text-right tabular-nums">
                     {formatEuro(r.investissements)}
@@ -127,7 +128,7 @@ export function CumulAnnualPanel({ note }: { note?: string }) {
                   {formatEuro(total.beneficeBrut)}
                 </TableCell>
                 <TableCell className="text-right tabular-nums">
-                  {pct(total.beneficeBrut, total.caHt)}
+                  {pct(total.beneficeBrut, total.caHt, total.charges)}
                 </TableCell>
                 <TableCell className="text-right tabular-nums">
                   {formatEuro(total.investissements)}
