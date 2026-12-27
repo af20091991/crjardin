@@ -304,9 +304,46 @@ export function monthlyRecurringCharges(charges: PilotCharge[]): number {
 
 export type Kpis = ReturnType<typeof computeKpis>;
 
+/**
+ * Ligne de charge issue de la page Chiffre d'affaires (pilot_ca_entries) :
+ * source de vérité des charges et de la rémunération dirigeant.
+ */
+export interface CaChargeScope {
+  year: number;
+  month: number;
+  amount_ht: number;
+  kind: string;
+  is_investment?: boolean | null;
+}
+
+/**
+ * Charges totales d'un exercice selon la page Chiffre d'affaires :
+ * charges d'exploitation + rémunération dirigeant, hors investissements.
+ * Bénéfice = CA HT − ce total.
+ */
+export function caChargesTotal(
+  rows: CaChargeScope[],
+  year: number,
+  realizedOnly: boolean,
+  now: Date,
+): number {
+  return sum(
+    rows
+      .filter(
+        (r) =>
+          r.year === year &&
+          !r.is_investment &&
+          (!realizedOnly || isRealizedMonth(year, r.month, now)),
+      )
+      .map((r) => r.amount_ht || 0),
+  );
+}
+
 export function computeKpis(params: {
   entries: PilotEntry[];
   charges: PilotCharge[];
+  /** Charges + rémunération de la page Chiffre d'affaires (source de vérité). */
+  caCharges?: CaChargeScope[];
   settings: PilotSettings;
   year: number;
   month: number; // 0-11 current month reference
@@ -337,7 +374,9 @@ export function computeKpis(params: {
   const caYTD = sum(yearEntries.filter((e) => m(e.entry_date) <= month).map((e) => e.amount_ht));
   const progression = caPrevYTD > 0 ? ((caYTD - caPrevYTD) / caPrevYTD) * 100 : caYTD > 0 ? 100 : 0;
 
-  const chargesYear = annualCharges(charges, year, { realizedOnly: realMode, now });
+  const chargesYear = params.caCharges
+    ? caChargesTotal(params.caCharges, year, realMode, now)
+    : annualCharges(charges, year, { realizedOnly: realMode, now });
   const benefice = caYear - chargesYear;
   const marge = caYear > 0 ? (benefice / caYear) * 100 : 0;
 

@@ -15,6 +15,7 @@ import { Button } from "@/components/ui/button";
 import { FileDown, FileSpreadsheet } from "lucide-react";
 import { toast } from "sonner";
 import { entriesForMode } from "@/lib/pilot-realized";
+import { listChargeRows } from "@/lib/pilot-charges";
 import { usePilotMode, usePilotPeriod } from "@/lib/pilot-mode";
 import { formatPercent } from "@/lib/format-utils";
 
@@ -33,11 +34,16 @@ export function ReportsCard() {
     queryKey: ["confirmed-hours-by-client", year],
     queryFn: () => fetchConfirmedHoursByClient(year),
   });
+  const caChargeRows = useQuery({
+    queryKey: ["pilot-charge-rows"],
+    queryFn: listChargeRows,
+  });
   const k = useMemo(
     () =>
       computeKpis({
         entries: entries.data ?? [],
         charges: charges.data ?? [],
+        caCharges: caChargeRows.data ?? [],
         settings: set,
         year,
         month: new Date().getMonth(),
@@ -45,7 +51,7 @@ export function ReportsCard() {
         mode,
         period,
       }),
-    [entries.data, charges.data, set, year, confirmed.data, mode, period],
+    [entries.data, charges.data, caChargeRows.data, set, year, confirmed.data, mode, period],
   );
   const series = useMemo(
     () => monthlySeries(entries.data ?? [], year, { mode, period }),

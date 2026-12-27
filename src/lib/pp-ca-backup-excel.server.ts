@@ -9,7 +9,7 @@
 //   catégories, investissements et rémunération passent par les mêmes modules que
 //   la page /pilot/ca. Les totaux du classeur sont de vraies formules Excel.
 import ExcelJS from "exceljs";
-import { MONTH_NAMES, TVA_RATE, isRemunerationGrossed, type CaEntry } from "@/lib/pilot-ca";
+import { MONTH_NAMES, TVA_RATE, type CaEntry } from "@/lib/pilot-ca";
 import { effectiveCategory } from "@/lib/pilot-ca-designation";
 import { investmentEntries } from "@/lib/pilot-ca-investments";
 import { keepRealizedYearMonth, type AsOfOptions } from "@/lib/pilot-realized";
@@ -173,15 +173,8 @@ export function buildYearModel(
         note: usefulNote(e.note),
       }));
     const remus = rows.filter((e) => e.kind === "remuneration");
-    const remuNet = remus.length
-      ? remus.reduce(
-          (s, r) =>
-            s +
-            (Number(r.net_amount_ht ?? (isRemunerationGrossed(year, month) ? 0 : r.amount_ht)) ||
-              0),
-          0,
-        )
-      : null;
+    // Rémunération : même montant que la page Chiffre d'affaires (amount_ht).
+    const remuNet = remus.length ? remus.reduce((s, r) => s + (Number(r.amount_ht) || 0), 0) : null;
     const caHt = sales.reduce((s, l) => s + (l.counted ? l.amount : 0), 0);
     return {
       month,
@@ -202,6 +195,7 @@ export function buildYearModel(
   }));
   const caTotal = months.reduce((s, m) => s + m.caHt, 0);
   const chargesTotal = months.reduce((s, m) => s + m.chargesTotal, 0);
+  const remuTotal = months.reduce((s, m) => s + (m.remuNet ?? 0), 0);
   return {
     year,
     elapsed: elapsedMonths(year, today),
@@ -210,7 +204,8 @@ export function buildYearModel(
     investmentsTotal: investments.reduce((s, i) => s + i.amount, 0),
     caTotal,
     chargesTotal,
-    benefice: caTotal - chargesTotal,
+    // Bénéfice = CA HT − (charges + rémunération), comme la page Chiffre d'affaires.
+    benefice: caTotal - chargesTotal - remuTotal,
   };
 }
 
@@ -418,6 +413,7 @@ function writeYearSheet(
   interface BlockRefs {
     chargesTotalRow: number;
     caTotalRow: number;
+    remuRow: number;
     sapFormula: string | null;
   }
   const refs: BlockRefs[] = [];
@@ -500,11 +496,15 @@ function writeYearSheet(
     set(`D${B}`, null, S.spacer);
     set(`E${B}`, null, S.orangeBig);
     set(`F${B}`, "Bénéfices", S.orangeCenter);
-    set(`G${B}`, f(`G${T}-C${T}`, m.caHt - m.chargesTotal), S.orangeAmount);
+    set(
+      `G${B}`,
+      f(`G${T}-C${T}-C${R}`, m.caHt - m.chargesTotal - (m.remuNet ?? 0)),
+      S.orangeAmount,
+    );
     set(`H${B}`, null, S.spacer);
 
     const sapRows = m.sales.flatMap((l, i) => (l.counted && l.sap ? [s + i] : []));
-    refs.push({ chargesTotalRow: T, caTotalRow: T, sapFormula: sumOf("G", sapRows) });
+    refs.push({ chargesTotalRow: T, caTotalRow: T, remuRow: R, sapFormula: sumOf("G", sapRows) });
     row = B + 1;
   }
 
@@ -572,7 +572,7 @@ function writeYearSheet(
     set(`E${r}`, ref.sapFormula ? f(ref.sapFormula, m.sapHt) : 0, S.cell(base, EUR));
     set(
       `F${r}`,
-      f(`C${r}-B${r}`, m.caHt - m.chargesTotal),
+      f(`C${r}-B${r}-C${ref.remuRow}`, m.caHt - m.chargesTotal - (m.remuNet ?? 0)),
       S.cell(COLOR.PALE_GREEN, EUR, { b: 1 }),
     );
     set(`G${r}`, f(`SUM(C4:C${r})`, cumul), S.cell(base, EUR));
@@ -602,7 +602,7 @@ function writeYearSheet(
       cols.C.push(m.caHt);
       cols.D.push(m.caHt * (1 + TVA_RATE));
       cols.E.push(m.sapHt);
-      cols.F.push(m.caHt - m.chargesTotal);
+      cols.F.push(m.caHt - m.chargesTotal - (m.remuNet ?? 0));
       cols.G.push(cumul);
     }
   }
