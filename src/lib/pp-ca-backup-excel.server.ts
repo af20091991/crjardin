@@ -397,6 +397,10 @@ function writeYearSheet(
     ws.getCell(`${COLS[i]}2`).value = h;
   });
   for (const col of "BCDEFGHIJ") ws.mergeCells(`${col}2:${col}3`);
+  ws.getCell("L2").value = "Rémunération";
+  ws.getCell("L2").style = { ...ws.getCell("J2").style };
+  ws.getCell("L3").style = { ...ws.getCell("J3").style };
+  ws.mergeCells("L2:L3");
   ws.getCell("A3").value = `Mois ${year}`;
 
   // ---- Détails (ligne 30 et suivantes) : calculés avant le résumé (références) ----
@@ -550,7 +554,16 @@ function writeYearSheet(
   const evolution: (number | "")[] = [];
   let cumul = 0;
   const avg = (vals: number[]) => (vals.length ? vals.reduce((a, b) => a + b, 0) / vals.length : 0);
-  const cols: Record<string, number[]> = { B: [], C: [], D: [], E: [], F: [], G: [], H: [] };
+  const cols: Record<string, number[]> = {
+    B: [],
+    C: [],
+    D: [],
+    E: [],
+    F: [],
+    G: [],
+    H: [],
+    L: [],
+  };
   for (const m of model.months) {
     const r = 3 + m.month;
     const ref = refs[m.month - 1];
@@ -572,9 +585,11 @@ function writeYearSheet(
     set(`E${r}`, ref.sapFormula ? f(ref.sapFormula, m.sapHt) : 0, S.cell(base, EUR));
     set(
       `F${r}`,
-      f(`C${r}-B${r}-C${ref.remuRow}`, m.caHt - m.chargesTotal - (m.remuNet ?? 0)),
+      f(`C${r}-B${r}-L${r}`, m.caHt - m.chargesTotal - (m.remuNet ?? 0)),
       S.cell(COLOR.PALE_GREEN, EUR, { b: 1 }),
     );
+    // Rémunération dirigeant du mois (lien vers le bloc du mois).
+    set(`L${r}`, f(`C${ref.remuRow}`, m.remuNet ?? 0), S.cell(base, EUR));
     set(`G${r}`, f(`SUM(C4:C${r})`, cumul), S.cell(base, EUR));
     if (prevName) {
       set(`H${r}`, f(`${prevName}!C${r}`, prevMonth?.caHt ?? 0), S.cell(COLOR.PALE_BLUE, EUR1));
@@ -603,6 +618,7 @@ function writeYearSheet(
       cols.D.push(m.caHt * (1 + TVA_RATE));
       cols.E.push(m.sapHt);
       cols.F.push(m.caHt - m.chargesTotal - (m.remuNet ?? 0));
+      cols.L.push(m.remuNet ?? 0);
       cols.G.push(cumul);
     }
   }
@@ -634,7 +650,7 @@ function writeYearSheet(
     if (!vals.length) return;
     ws.getCell(`${col}16`).value = f(`AVERAGE(${col}4:${col}${lastAvgRow})`, avg(vals));
   };
-  for (const c of ["B", "C", "D", "E", "F", "G"]) avgRow(c, cols[c]);
+  for (const c of ["B", "C", "D", "E", "F", "G", "L"]) avgRow(c, cols[c]);
   if (prevName) {
     ws.getCell("H16").value = f("AVERAGE(H4:H15)", avg(prev!.months.map((pm) => pm.caHt)));
     ws.getCell("I16").value = f(`${prevName}!G15`, prev!.caTotal);
