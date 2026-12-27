@@ -802,19 +802,20 @@ function CaPage() {
                 <button
                   key={m}
                   onClick={() => setMonth(m)}
-                  className={`flex min-w-[76px] flex-col items-center rounded-lg px-2.5 py-1.5 text-xs font-medium transition-colors ${activeM ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:bg-accent/40 hover:text-foreground"}`}
+                  className={`flex min-w-[104px] flex-col items-center gap-0.5 rounded-lg px-3 py-2 text-xs font-medium transition-colors ${activeM ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:bg-accent/40 hover:text-foreground"}`}
                 >
                   <span>{name.slice(0, 4)}</span>
                   <span
-                    className={`text-[10px] ${activeM ? "text-primary-foreground/80" : "text-muted-foreground/70"}`}
+                    className={`text-xs tabular-nums ${activeM ? "text-primary-foreground/90" : "text-foreground/80"}`}
                   >
-                    {t.ventesHt ? formatEuro(t.ventesHt) : "—"}
+                    CA {t.ventesHt ? formatEuro(t.ventesHt) : "—"}
                   </span>
-                  {(t.ventesHt || t.chargesHt) && beneficeOnglet >= 0 ? (
+                  {t.ventesHt || t.chargesHt || t.remuneration ? (
                     <span
-                      className={`text-[10px] font-semibold ${activeM ? "text-primary-foreground" : "text-emerald-600"}`}
+                      className={`text-xs font-semibold tabular-nums ${activeM ? "text-primary-foreground" : beneficeOnglet >= 0 ? "text-emerald-600" : "text-rose-600"}`}
                     >
-                      Bén. {formatEuro(beneficeOnglet)}
+                      {beneficeOnglet >= 0 ? "Bén. " : "Déf. "}
+                      {formatEuro(Math.abs(beneficeOnglet))}
                     </span>
                   ) : null}
                 </button>
