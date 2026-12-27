@@ -4,11 +4,7 @@
 // (feuille Ventes/Charges) et l'éligibilité d'une ligne du filtre central
 // `keepRealizedYearMonth` de `pilot-realized.ts` (source de vérité unique).
 import { monthTotals, MONTH_NAMES, type CaEntry } from "@/lib/pilot-ca";
-import {
-  isRealizedMonth,
-  keepRealizedYearMonth,
-  type AsOfOptions,
-} from "@/lib/pilot-realized";
+import { isRealizedMonth, keepRealizedYearMonth, type AsOfOptions } from "@/lib/pilot-realized";
 
 /** Nature d'un mois : jamais « réalisé » pour une donnée future. */
 export type MonthNature = "realise_a_date" | "saisi_futur" | "aucun";
