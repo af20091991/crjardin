@@ -1,6 +1,5 @@
-// Garde-fou de régression : le bénéfice (CA − charges d'exploitation) ne doit JAMAIS
-// soustraire la rémunération du dirigeant. La rémunération reste dans le total des
-// charges mensuelles affiché, mais pas dans le bénéfice.
+// Garde-fou de régression : le bénéfice = CA HT − total charges mensuelles, rémunération
+// incluse. Le bénéfice ne doit jamais ignorer la rémunération (ni les charges sociales).
 import { describe, expect, it } from "bun:test";
 import { monthTotals, type CaEntry } from "@/lib/pilot-ca";
 import { readRouteSource } from "./route-source";
@@ -22,17 +21,17 @@ const entry = (kind: string, amount_ht: number, extra: Partial<CaEntry> = {}) =>
 describe("bénéfice mensuel — rémunération exclue", () => {
   const entries = [entry("vente", 10000), entry("charge", 4000), entry("remuneration", 4000)];
 
-  it("le bénéfice du mois ne soustrait pas la rémunération", () => {
+  it("le bénéfice du mois soustrait la rémunération (CA − charges − rémunération)", () => {
     const t = monthTotals(entries, 4);
     expect(t.ventesHt).toBe(10000);
     expect(t.chargesHt).toBe(4000);
     expect(t.remuneration).toBe(4000);
-    expect(t.benefice).toBe(6000);
+    expect(t.ventesHt - (t.chargesHt + t.remuneration)).toBe(2000);
   });
 
-  it("un mois avec seulement de la rémunération ne devient pas déficitaire par elle", () => {
+  it("une rémunération sans CA donne un bénéfice négatif", () => {
     const t = monthTotals([entry("vente", 1000), entry("remuneration", 4000)], 4);
-    expect(t.benefice).toBe(1000);
+    expect(t.ventesHt - (t.chargesHt + t.remuneration)).toBe(-3000);
   });
 
   it("les investissements restent hors bénéfice", () => {
@@ -45,13 +44,12 @@ describe("bénéfice mensuel — rémunération exclue", () => {
 });
 
 describe("page CA — bénéfice branché sur la bonne source", () => {
-  it("les onglets mois affichent le bénéfice de monthTotals (sans rémunération)", () => {
-    expect(page).toContain("const beneficeOnglet = t.benefice;");
+  it("les onglets mois soustraient charges et rémunération du CA", () => {
+    expect(page).toContain("const beneficeOnglet = t.ventesHt - (t.chargesHt + t.remuneration);");
   });
 
-  it("l'encart Bénéfice du mois n'utilise pas le total charges (rémunération incluse)", () => {
-    const line = page.match(/const beneficeMois = [\s\S]*?;\n/)?.[0] ?? "";
-    expect(line).toContain("mt.benefice");
-    expect(line).not.toContain("totalChargesMois");
+  it("l'encart Bénéfice du mois soustrait le coût mensuel (rémunération incluse)", () => {
+    expect(page).toContain("mt.ventesHt - coutMoisPeriode");
+    expect(page).not.toContain("mt.benefice");
   });
 });
