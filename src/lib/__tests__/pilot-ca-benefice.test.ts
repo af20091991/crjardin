@@ -29,6 +29,11 @@ describe("bénéfice mensuel — rémunération exclue", () => {
     expect(t.ventesHt - (t.chargesHt + t.remuneration)).toBe(2000);
   });
 
+  it("le champ benefice de monthTotals soustrait aussi la rémunération", () => {
+    const t = monthTotals(entries, 4);
+    expect(t.benefice).toBe(2000);
+  });
+
   it("une rémunération sans CA donne un bénéfice négatif", () => {
     const t = monthTotals([entry("vente", 1000), entry("remuneration", 4000)], 4);
     expect(t.ventesHt - (t.chargesHt + t.remuneration)).toBe(-3000);

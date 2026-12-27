@@ -78,7 +78,7 @@ export function monthlyCaRows(
       monthLabel: MONTH_NAMES[month - 1],
       ventesHt: kept.length === 0 ? 0 : t.ventesHt,
       chargesHt,
-      resultat: kept.length === 0 ? 0 : t.ventesHt - chargesHt,
+      resultat: kept.length === 0 ? 0 : t.ventesHt - (chargesHt + t.remuneration),
       nature,
       rowCount: kept.length,
       investissements: kept.length === 0 && investments === 0 ? 0 : investments,
