@@ -197,7 +197,7 @@ export type MonthTotals = {
   ventesTtc: number;
   chargesHt: number;
   remuneration: number;
-  benefice: number; // CA HT - (charges HT + rémunération)
+  benefice: number; // CA HT - charges HT
   hours: number;
   tauxHoraire: number;
 };
@@ -235,7 +235,7 @@ export function monthTotals(entries: CaEntry[], month: number, options?: AsOfOpt
     ventesTtc: ventesHt * (1 + TVA_RATE),
     chargesHt,
     remuneration,
-    benefice: ventesHt - (chargesHt + remuneration),
+    benefice: ventesHt - chargesHt,
     hours,
     tauxHoraire: hours > 0 ? ventesHt / hours : 0,
   };
