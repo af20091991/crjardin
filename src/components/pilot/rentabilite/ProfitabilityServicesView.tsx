@@ -15,9 +15,8 @@ import {
   type ServiceClass,
 } from "@/lib/pilot-service-profitability";
 import { useThresholds } from "@/lib/pilot-thresholds";
-import { currentYear } from "@/lib/date-utils";
 import { entriesForMode, hoursLedgerForMode } from "@/lib/pilot-realized";
-import { usePilotMode, usePilotPeriod } from "@/lib/pilot-mode";
+import { usePilotMode, usePilotPeriod, usePilotYear } from "@/lib/pilot-mode";
 import { ProfitSignal } from "@/components/pilot/ProfitSignal";
 import { signalFromServiceClass } from "@/lib/pilot-profit-signal";
 import { formatPercent } from "@/lib/format-utils";
@@ -31,7 +30,7 @@ const FILTERS: { key: ServiceClass | "all"; label: string }[] = [
 ];
 
 export function ProfitabilityServicesView() {
-  const year = currentYear();
+  const { year } = usePilotYear();
   const { mode } = usePilotMode();
   const { period } = usePilotPeriod();
   const { entries, settings } = usePilotData();
