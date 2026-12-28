@@ -2,13 +2,12 @@ import { createFileRoute, Outlet, useRouterState } from "@tanstack/react-router"
 import { AppShell } from "@/components/AppShell";
 
 /**
- * Largeur du module : 6xl (72rem) partout ; page Chiffre d'affaires élargie
- * sur toute la largeur disponible.
+ * Largeur du module : toute la largeur disponible (modèle de la page
+ * Chiffre d'affaires), sur toutes les pages PP. Sur téléphone et tablette,
+ * la largeur est déjà pleine : aucun effet sur la vue responsive.
  */
-function pageWidthClass(pathname: string): string {
-  if (pathname === "/pilot/calendrier") return "w-full";
-  if (pathname === "/pilot/ca") return "w-full";
-  return "mx-auto max-w-6xl";
+function pageWidthClass(_pathname: string): string {
+  return "w-full";
 }
 
 function PilotLayout() {
