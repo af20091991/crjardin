@@ -19,7 +19,10 @@ for (const width of WIDTHS) {
   for (const path of PAGES) {
     const name = `${path === "/" ? "accueil" : path.replace(/\W+/g, "-")}-${width}.png`;
     try {
-      const response = await page.goto(baseUrl + path, { waitUntil: "networkidle", timeout: 30000 });
+      const response = await page.goto(baseUrl + path, {
+        waitUntil: "networkidle",
+        timeout: 30000,
+      });
       if (!response || response.status() >= 400) throw new Error(`HTTP ${response?.status()}`);
       await page.screenshot({ path: join(outDir, name), fullPage: true });
     } catch (error) {
