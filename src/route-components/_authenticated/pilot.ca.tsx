@@ -375,10 +375,10 @@ function CaPage() {
   // Total charges du mois = rémunération dirigeant + charges fixes + charges sociales
   // (les charges sociales de 2027+ sont déjà une ligne de charges ; en 2026 elles sont
   // incluses dans la rémunération majorée). Sert aux encarts du haut et au total du tableau.
-  // Le total ignore le mode « à date » : les lignes du mois affiché (y compris un mois futur) sont toujours comptées.
+  // Suit le périmètre choisi : « à date » rend un mois futur neutre (0 €), comme le CA.
   const mtCharges = useMemo(
-    () => monthTotals(entries, month, { period: "exercice_complet" }),
-    [entries, month],
+    () => monthTotals(entries, month, { period }),
+    [entries, month, period],
   );
   const totalChargesMois = mtCharges.chargesHt;
   // Prévisionnel total HT du mois affiché : cumul de TOUTES les lignes de vente
