@@ -11,10 +11,14 @@ export type SaleAccountingStatus = "planifie" | "realise" | "regle" | "particuli
 /** Statut effectif d'une ligne (défaut historique : `realise` = facturé). */
 export function saleStatusOf(value: string | null | undefined): SaleAccountingStatus {
   switch (value) {
-    case "planifie": return "planifie";
-    case "regle": return "regle";
-    case "particulier": return "particulier";
-    default: return "realise";
+    case "planifie":
+      return "planifie";
+    case "regle":
+      return "regle";
+    case "particulier":
+      return "particulier";
+    default:
+      return "realise";
   }
 }
 
@@ -34,10 +38,11 @@ export function countsAllSaleStatuses(_scope?: SaleAccountingScope): boolean {
 }
 
 /**
- * Le CA HT est comptabilisé uniquement lorsqu'il est réellement réglé.
- * « Exercice complet » signifie « toute la période », pas « inclure les
- * ventes planifiées ou simplement facturées ». Une projection doit rester
- * séparée du réalisé.
+ * Périmètre « à date » : le CA HT ne compte que les ventes « Réglé »
+ * (et « Cas particulier »).
+ * Périmètre « exercice complet » : toutes les ventes saisies comptent,
+ * quel que soit leur statut (planifiée, facturée, réglée), y compris les
+ * mois à venir.
  */
 export function revenueCounted(
   status: string | null | undefined,

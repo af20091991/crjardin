@@ -58,3 +58,24 @@ describe("page CA — bénéfice branché sur la bonne source", () => {
     expect(page).not.toContain("mt.benefice");
   });
 });
+
+describe("mois futur : neutre à date, cumulé en exercice complet", () => {
+  const now = new Date("2026-12-28T12:00:00");
+
+  it("à date, un mois futur n'affiche aucune charge", () => {
+    const t = monthTotals([entry("charge", 5000, { year: 2027, month: 1 } as never)], 1, {
+      period: "a_date",
+      now,
+    });
+    expect(t.chargesHt).toBe(0);
+    expect(t.benefice).toBe(0);
+  });
+
+  it("en exercice complet, les charges du mois futur sont comptées", () => {
+    const t = monthTotals([entry("charge", 5000, { year: 2027, month: 1 } as never)], 1, {
+      period: "exercice_complet",
+      now,
+    });
+    expect(t.chargesHt).toBe(5000);
+  });
+});
