@@ -1,9 +1,11 @@
 // Tableau « Année complète » : 12 mois de l'exercice, saisies telles quelles.
 // Aucun calcul ici : tout vient de `pilot-ca-months.ts`.
 import { useEffect, useState, type ReactNode } from "react";
+import { ChevronDown, ChevronUp } from "lucide-react";
 import { createPortal } from "react-dom";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import {
   Table,
   TableBody,
@@ -19,6 +21,7 @@ import { periodScopeLabel, type PeriodMode } from "@/lib/pilot-realized";
 import { monthResultTone } from "@/lib/pilot-ca-month-status";
 
 const INVESTMENTS_VISIBILITY_KEY = "pilot-ca-annual-investments-visible-v1";
+const ANNUAL_OPEN_KEY = "pilot-ca-annual-table-open-v1";
 
 export function AnnualMonthsTable({
   entries,
@@ -40,6 +43,8 @@ export function AnnualMonthsTable({
   const rows = monthlyCaRows(entries, year, { now, period });
   const totals = monthlyCaTotals(rows);
   const [showInvestments, setShowInvestments] = useState(true);
+  // Tableau déroulable : ouvert par défaut, l'état reste mémorisé sur ce navigateur.
+  const [open, setOpen] = useState(true);
   const [personalizationMount, setPersonalizationMount] = useState<HTMLElement | null>(null);
   const [selectedMonth, setSelectedMonth] = useState<number | undefined>(
     () => activeMonth ?? (now.getFullYear() === year ? now.getMonth() + 1 : undefined),
@@ -48,6 +53,23 @@ export function AnnualMonthsTable({
   useEffect(() => {
     if (activeMonth != null) setSelectedMonth(activeMonth);
   }, [activeMonth]);
+
+  useEffect(() => {
+    try {
+      const savedOpen = window.localStorage.getItem(ANNUAL_OPEN_KEY);
+      if (savedOpen === "false") setOpen(false);
+    } catch {
+      /* stockage local indisponible */
+    }
+  }, []);
+
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(ANNUAL_OPEN_KEY, String(open));
+    } catch {
+      /* stockage local indisponible */
+    }
+  }, [open]);
 
   useEffect(() => {
     try {
@@ -201,10 +223,32 @@ export function AnnualMonthsTable({
         <CardHeader className="pb-2">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <CardTitle className="text-base">Exercice {year} — les 12 mois</CardTitle>
-            <Badge variant="outline">{periodScopeLabel(year, period, now)}</Badge>
+            <div className="flex items-center gap-2">
+              <Badge variant="outline">{periodScopeLabel(year, period, now)}</Badge>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                className="h-7 gap-1 px-2 text-xs"
+                aria-expanded={open}
+                aria-controls="pp-annual-ca-table-body"
+                onClick={() => setOpen((v) => !v)}
+              >
+                {open ? (
+                  <ChevronUp className="h-3.5 w-3.5" />
+                ) : (
+                  <ChevronDown className="h-3.5 w-3.5" />
+                )}
+                {open ? "Replier" : "Déplier"}
+              </Button>
+            </div>
           </div>
         </CardHeader>
-        <CardContent className="overflow-x-auto">
+        <CardContent
+          id="pp-annual-ca-table-body"
+          className={open ? "overflow-x-auto" : "hidden"}
+          hidden={!open}
+        >
           <Table>
             <TableHeader>
               <TableRow>
