@@ -207,6 +207,15 @@ export type MonthTotals = {
  * (aucune ligne postérieure au jour de consultation), « exercice complet »
  * uniquement sur choix explicite de l'utilisateur.
  */
+/** Première année où la rémunération nette du dirigeant est déduite du bénéfice. */
+export const REMUNERATION_DEDUCTIBLE_FROM_YEAR = 2027;
+
+/** Montant net d'une ligne de rémunération (net_amount_ht si renseigné, sinon amount_ht). */
+export function remunerationNetHt(e: Pick<CaEntry, "amount_ht" | "net_amount_ht">): number {
+  const net = e.net_amount_ht;
+  return Number(net ?? e.amount_ht) || 0;
+}
+
 export function monthTotals(entries: CaEntry[], month: number, options?: AsOfOptions): MonthTotals {
   const rows = entries.filter(
     (e) =>
@@ -226,8 +235,14 @@ export function monthTotals(entries: CaEntry[], month: number, options?: AsOfOpt
     (s, e) => s + (revenueCounted(e.sale_status, options) ? e.amount_ht || 0 : 0),
     0,
   );
-  const chargesHt = charges.reduce((s, e) => s + (e.amount_ht || 0), 0);
+  // Dès 2027 : la rémunération nette du dirigeant est une charge déductible
+  // (les charges sociales liées sont saisies à part, en charges). Avant 2027 :
+  // affichée à part, jamais déduite (règle des exercices précédents).
   const remuneration = remu.reduce((s, e) => s + (e.amount_ht || 0), 0);
+  const remuDeductible = remu
+    .filter((e) => Number(e.year) >= REMUNERATION_DEDUCTIBLE_FROM_YEAR)
+    .reduce((s, e) => s + (remunerationNetHt(e) || 0), 0);
+  const chargesHt = charges.reduce((s, e) => s + (e.amount_ht || 0), 0) + remuDeductible;
   const hours = ventes.reduce((s, e) => s + (hoursCounted(e.sale_status) ? e.hours || 0 : 0), 0);
   return {
     month,
