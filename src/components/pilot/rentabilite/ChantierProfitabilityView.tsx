@@ -8,7 +8,7 @@ import { ChevronDown, MessageSquare, Wrench } from "lucide-react";
 import { ChantierCharts } from "@/components/pilot/rentabilite/ChantierCharts";
 import { CATEGORY_LABELS, listCaEntries } from "@/lib/pilot-ca";
 import { listClients } from "@/lib/clients";
-import { currentYear } from "@/lib/date-utils";
+import { usePilotYear } from "@/lib/pilot-mode";
 import { formatEuro } from "@/lib/pilot";
 import {
   buildChantierRows,
@@ -46,7 +46,7 @@ const fmtH = (n: number | null) => (n == null ? "—" : `${n.toLocaleString("fr-
 
 /** Rentabilité par chantier : filtres, recherche, tri, regroupement mensuel. */
 export function ChantierProfitabilityView() {
-  const year = currentYear();
+  const { year } = usePilotYear();
   const caQ = useQuery({ queryKey: ["ca-entries", year], queryFn: () => listCaEntries(year) });
   const clientsQ = useQuery({ queryKey: ["clients"], queryFn: listClients });
 

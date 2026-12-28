@@ -21,13 +21,17 @@ import {
   PieChart,
   Pie,
 } from "@/components/ui/lazy-recharts";
-import { currentYear } from "@/lib/date-utils";
 import { PP_COLORS, PP_SERIES } from "@/lib/pilot-colors";
 import { formatHourlyRate, formatHours, formatPercent, formatRatio } from "@/lib/format-utils";
-
-const YEAR = currentYear();
+import { usePilotYear } from "@/lib/pilot-mode";
+import { PeriodTab } from "@/components/pilot/PeriodTab";
+import { Input } from "@/components/ui/input";
+import { simulateScenario, clampPct } from "@/lib/pilot-scenario";
+import { useState } from "react";
 
 export function FinancePanel() {
+  // Exercice partagé (sélecteur de Pilotage), jamais l'année civile figée.
+  const { year: YEAR } = usePilotYear();
   // Source unique : moteur analytique central (aucun calcul dans cet écran).
   const { snapshot, isLoading } = useAnalytics();
   // Lecture unique : données réelles enregistrées (le mode Projection a été supprimé).
@@ -66,11 +70,14 @@ export function FinancePanel() {
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="flex items-center gap-2 text-2xl font-semibold text-foreground">
-          <Calculator className="h-6 w-6 text-primary" /> Tableau financier
-        </h1>
-        <p className="text-sm text-muted-foreground">{snapshot.outlook.explanation}</p>
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div className="min-w-0">
+          <h2 className="flex items-center gap-2 text-lg font-semibold text-foreground">
+            <Calculator className="h-5 w-5 text-primary" /> Tableau financier
+          </h2>
+          <p className="text-sm text-muted-foreground">{snapshot.outlook.explanation}</p>
+        </div>
+        <PeriodTab />
       </div>
 
       {/* Synthèse */}
@@ -94,15 +101,15 @@ export function FinancePanel() {
           kpiId="benefice_brut"
           label="Bénéfice brut"
           value={formatEuro(benefice)}
-          sub={`Marge ${formatPercent(marge)}`}
-          tone={benefice >= 0 ? "text-emerald-600" : "text-rose-600"}
+          sub={`CA HT − charges · marge ${formatPercent(marge)}`}
+          tone={benefice >= 0 ? "text-primary" : "text-destructive"}
         />
         <Kpi
           kpiId="resultat_apres_investissements"
           label="Résultat après investissements"
           value={formatEuro(apresInvest)}
-          sub={`Investissements ${formatEuro(investYear)}`}
-          tone={apresInvest >= 0 ? "text-emerald-600" : "text-rose-600"}
+          sub={`Bénéfice brut − investissements (${formatEuro(investYear)})`}
+          tone={apresInvest >= 0 ? "text-primary" : "text-destructive"}
         />
       </div>
 
@@ -111,7 +118,7 @@ export function FinancePanel() {
           kpiId="taux_horaire_vendu"
           label="Taux horaire vendu"
           value={tauxVendu && tauxVendu > 0 ? `${formatHourlyRate(tauxVendu)}` : "—"}
-          sub="CA des lignes de vente avec temps ÷ ce temps"
+          sub="CA HT des lignes de vente avec temps ÷ ce temps"
         />
         <Kpi
           kpiId="taux_horaire_reel"
@@ -133,16 +140,20 @@ export function FinancePanel() {
 
       {/* Alertes */}
       {alerts.length > 0 && (
-        <Card className="border-amber-200 bg-amber-50/60">
+        <Card className="border-border bg-muted/40">
           <CardHeader className="pb-2">
-            <CardTitle className="flex items-center gap-2 text-base text-amber-800">
+            <CardTitle className="flex items-center gap-2 text-base text-foreground">
               <AlertTriangle className="h-4 w-4" /> Alertes financières
             </CardTitle>
           </CardHeader>
-          <CardContent className="space-y-1.5 text-sm text-amber-900">
+          <CardContent className="space-y-1.5 text-sm text-foreground">
             {alerts.map((a, i) => (
               <p key={i} className="flex items-start gap-2">
-                <span className={a.tone === "danger" ? "text-rose-600" : "text-amber-600"}>•</span>{" "}
+                <span
+                  className={a.tone === "danger" ? "text-destructive" : "text-muted-foreground"}
+                >
+                  •
+                </span>{" "}
                 {a.text}
               </p>
             ))}
@@ -167,7 +178,6 @@ export function FinancePanel() {
                 />
                 <YAxis
                   fontSize={12}
-                  unit="Montant (€ HT)"
                   label={{ value: "Montant (€ HT)", angle: -90, position: "insideLeft", offset: 8 }}
                 />
                 <Tooltip formatter={(v: number) => formatEuro(v)} />
@@ -205,7 +215,6 @@ export function FinancePanel() {
                 <XAxis dataKey="mois" fontSize={12} />
                 <YAxis
                   fontSize={12}
-                  unit="€"
                   label={{ value: "Montant (€ HT)", angle: -90, position: "insideLeft", offset: 8 }}
                 />
                 <Tooltip formatter={(v: number) => formatEuro(v)} />
@@ -230,7 +239,7 @@ export function FinancePanel() {
           <CardContent>
             {margeAnnuelleData.length < 2 ? (
               <p className="py-16 text-center text-sm text-muted-foreground">
-                Données insuffisantes
+                Au moins deux exercices avec des ventes sont nécessaires pour tracer la marge.
               </p>
             ) : (
               <ResponsiveContainer width="100%" height={240}>
@@ -272,7 +281,7 @@ export function FinancePanel() {
           <CardContent>
             {familiesData.length === 0 ? (
               <p className="py-16 text-center text-sm text-muted-foreground">
-                Données insuffisantes
+                Aucune vente rattachée à une famille de prestation sur cet exercice.
               </p>
             ) : (
               <ResponsiveContainer width="100%" height={240}>
@@ -290,7 +299,7 @@ export function FinancePanel() {
                     ))}
                   </Pie>
                   <Tooltip formatter={(v: number) => formatEuro(v)} />
-                  <Legend />
+                  <Legend verticalAlign="bottom" wrapperStyle={{ fontSize: 12 }} />
                 </PieChart>
               </ResponsiveContainer>
             )}
@@ -306,7 +315,11 @@ export function FinancePanel() {
           <CardContent>
             {investissementsData.every((d) => d.Investissements === 0) ? (
               <p className="py-16 text-center text-sm text-muted-foreground">
-                Données insuffisantes
+                Aucun investissement enregistré. Ils se saisissent dans{" "}
+                <Link to="/pilot/charges" className="underline">
+                  Charges
+                </Link>
+                .
               </p>
             ) : (
               <ResponsiveContainer width="100%" height={240}>
@@ -322,7 +335,6 @@ export function FinancePanel() {
                   />
                   <YAxis
                     fontSize={12}
-                    unit="€"
                     label={{
                       value: "Montant (€ HT)",
                       angle: -90,
@@ -354,8 +366,10 @@ export function FinancePanel() {
                 <th className="px-3 py-2 text-right font-medium">CA HT</th>
                 <th className="px-3 py-2 text-right font-medium">Charges</th>
                 <th className="px-3 py-2 text-right font-medium">Bénéfice</th>
-                <th className="px-3 py-2 text-right font-medium">Marge</th>
-                <th className="px-3 py-2 text-right font-medium">Taux horaire net</th>
+                <th className="hidden px-3 py-2 text-right font-medium sm:table-cell">Marge</th>
+                <th className="hidden px-3 py-2 text-right font-medium sm:table-cell">
+                  Taux horaire net
+                </th>
               </tr>
             </thead>
             <tbody>
@@ -365,14 +379,14 @@ export function FinancePanel() {
                   <td className="px-3 py-1.5 text-right tabular-nums">{formatEuro(m.CA)}</td>
                   <td className="px-3 py-1.5 text-right tabular-nums">{formatEuro(m.Charges)}</td>
                   <td
-                    className={`px-3 py-1.5 text-right tabular-nums font-medium ${m.Bénéfice >= 0 ? "text-emerald-600" : "text-rose-600"}`}
+                    className={`px-3 py-1.5 text-right tabular-nums font-medium ${m.Bénéfice >= 0 ? "text-primary" : "text-destructive"}`}
                   >
                     {formatEuro(m.Bénéfice)}
                   </td>
-                  <td className="px-3 py-1.5 text-right tabular-nums">
+                  <td className="hidden px-3 py-1.5 text-right tabular-nums sm:table-cell">
                     {m.CA > 0 ? formatRatio(m.Bénéfice / m.CA, 0) : "—"}
                   </td>
-                  <td className="px-3 py-1.5 text-right tabular-nums">
+                  <td className="hidden px-3 py-1.5 text-right tabular-nums sm:table-cell">
                     {m.tauxNet != null ? `${formatHourlyRate(m.tauxNet)}` : "—"}
                   </td>
                 </tr>
@@ -395,10 +409,14 @@ export function FinancePanel() {
                 <th className="px-3 py-2 text-right font-medium">CA HT</th>
                 <th className="px-3 py-2 text-right font-medium">Charges</th>
                 <th className="px-3 py-2 text-right font-medium">Bénéfice brut</th>
-                <th className="px-3 py-2 text-right font-medium">Investissements</th>
+                <th className="hidden px-3 py-2 text-right font-medium md:table-cell">
+                  Investissements
+                </th>
                 <th className="px-3 py-2 text-right font-medium">Après invest.</th>
-                <th className="px-3 py-2 text-right font-medium">Marge</th>
-                <th className="px-3 py-2 text-right font-medium">Taux horaire vendu</th>
+                <th className="hidden px-3 py-2 text-right font-medium sm:table-cell">Marge</th>
+                <th className="hidden px-3 py-2 text-right font-medium sm:table-cell">
+                  Taux horaire vendu
+                </th>
               </tr>
             </thead>
             <tbody>
@@ -408,22 +426,22 @@ export function FinancePanel() {
                   <td className="px-3 py-1.5 text-right tabular-nums">{formatEuro(a.caHt)}</td>
                   <td className="px-3 py-1.5 text-right tabular-nums">{formatEuro(a.charges)}</td>
                   <td
-                    className={`px-3 py-1.5 text-right tabular-nums font-medium ${a.beneficeBrut >= 0 ? "text-emerald-600" : "text-rose-600"}`}
+                    className={`px-3 py-1.5 text-right tabular-nums font-medium ${a.beneficeBrut >= 0 ? "text-primary" : "text-destructive"}`}
                   >
                     {formatEuro(a.beneficeBrut)}
                   </td>
-                  <td className="px-3 py-1.5 text-right tabular-nums text-muted-foreground">
+                  <td className="hidden px-3 py-1.5 text-right tabular-nums text-muted-foreground md:table-cell">
                     {formatEuro(a.investissements)}
                   </td>
                   <td
-                    className={`px-3 py-1.5 text-right tabular-nums ${a.resultatApresInvestissements >= 0 ? "text-emerald-600" : "text-rose-600"}`}
+                    className={`px-3 py-1.5 text-right tabular-nums ${a.resultatApresInvestissements >= 0 ? "text-primary" : "text-destructive"}`}
                   >
                     {formatEuro(a.resultatApresInvestissements)}
                   </td>
-                  <td className="px-3 py-1.5 text-right tabular-nums">
+                  <td className="hidden px-3 py-1.5 text-right tabular-nums sm:table-cell">
                     {a.margePct != null ? `${formatPercent(a.margePct)}` : "—"}
                   </td>
-                  <td className="px-3 py-1.5 text-right tabular-nums">
+                  <td className="hidden px-3 py-1.5 text-right tabular-nums sm:table-cell">
                     {a.tauxHoraireVendu != null ? `${formatHourlyRate(a.tauxHoraireVendu)}` : "—"}
                   </td>
                 </tr>
@@ -447,6 +465,134 @@ export function FinancePanel() {
           <Clock className="h-4 w-4" /> Taux horaire
         </Link>
       </div>
+
+      <ScenarioCard
+        caHt={caYear}
+        charges={chargesYear}
+        tauxVendu={tauxVendu > 0 ? tauxVendu : null}
+      />
+    </div>
+  );
+}
+
+/** Simulateur : hausse de tarif et baisse de charges sur l'exercice affiché. Calcul dans src/lib/pilot-scenario.ts. */
+function ScenarioCard({
+  caHt,
+  charges,
+  tauxVendu,
+}: {
+  caHt: number;
+  charges: number;
+  tauxVendu: number | null;
+}) {
+  const [hausse, setHausse] = useState("0");
+  const [baisse, setBaisse] = useState("0");
+  const result = simulateScenario({
+    caHt,
+    charges,
+    tauxVendu,
+    hausseTarifPct: clampPct(Number(hausse.replace(",", ".")) || 0),
+    baisseChargesPct: clampPct(Number(baisse.replace(",", ".")) || 0),
+  });
+  const reference = simulateScenario({
+    caHt,
+    charges,
+    tauxVendu,
+    hausseTarifPct: 0,
+    baisseChargesPct: 0,
+  });
+
+  return (
+    <Card>
+      <CardHeader className="pb-2">
+        <CardTitle className="text-base">Simulateur de scénarios</CardTitle>
+        <p className="text-xs text-muted-foreground">
+          Hypothèses : une hausse de tarif agit sur le CA et le taux horaire vendu, à temps constant
+          ; une baisse de charges ne change que les charges. Point de départ : exercice affiché.
+        </p>
+      </CardHeader>
+      <CardContent className="space-y-4">
+        <div className="grid gap-3 sm:grid-cols-2">
+          <label className="space-y-1 text-sm">
+            <span className="text-muted-foreground">Hausse de tarif (%)</span>
+            <Input
+              type="number"
+              inputMode="decimal"
+              step="0.5"
+              min={-100}
+              max={200}
+              value={hausse}
+              onChange={(e) => setHausse(e.target.value)}
+            />
+          </label>
+          <label className="space-y-1 text-sm">
+            <span className="text-muted-foreground">Baisse de charges (%)</span>
+            <Input
+              type="number"
+              inputMode="decimal"
+              step="0.5"
+              min={-100}
+              max={200}
+              value={baisse}
+              onChange={(e) => setBaisse(e.target.value)}
+            />
+          </label>
+        </div>
+        <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+          <ScenarioStat
+            label="CA HT"
+            value={formatEuro(result.caHt)}
+            base={formatEuro(reference.caHt)}
+          />
+          <ScenarioStat
+            label="Charges"
+            value={formatEuro(result.charges)}
+            base={formatEuro(reference.charges)}
+          />
+          <ScenarioStat
+            label="Bénéfice brut"
+            value={formatEuro(result.benefice)}
+            base={formatEuro(reference.benefice)}
+            tone={result.benefice >= 0 ? "text-primary" : "text-destructive"}
+          />
+          <ScenarioStat
+            label="Taux horaire vendu"
+            value={result.tauxVendu != null ? formatHourlyRate(result.tauxVendu) : "—"}
+            base={
+              reference.tauxVendu != null ? formatHourlyRate(reference.tauxVendu) : "Non disponible"
+            }
+          />
+        </div>
+        <p className="text-xs text-muted-foreground">
+          Écart de bénéfice brut vs situation actuelle :{" "}
+          <span className={result.deltaBenefice >= 0 ? "text-primary" : "text-destructive"}>
+            {result.deltaBenefice >= 0 ? "+" : ""}
+            {formatEuro(result.deltaBenefice)}
+          </span>
+        </p>
+      </CardContent>
+    </Card>
+  );
+}
+
+function ScenarioStat({
+  label,
+  value,
+  base,
+  tone,
+}: {
+  label: string;
+  value: string;
+  base: string;
+  tone?: string;
+}) {
+  return (
+    <div className="rounded-md border border-border p-3">
+      <p className="text-xs text-muted-foreground">{label}</p>
+      <p className={`mt-1 font-serif text-xl font-semibold ${tone ?? "text-foreground"}`}>
+        {value}
+      </p>
+      <p className="text-xs text-muted-foreground">Actuel : {base}</p>
     </div>
   );
 }
