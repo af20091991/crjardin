@@ -370,6 +370,22 @@ function CaPage() {
     if (month > monthsVisible) setMonth(monthsVisible);
   }, [monthsVisible]);
 
+  // Changement d'année : si le mois affiché n'a aucune saisie (ex. décembre pour une
+  // année en cours de saisie), on ouvre le dernier mois visible qui en contient.
+  const yearAdjustedRef = useRef<number | null>(null);
+  useEffect(() => {
+    if (!entriesQ.data || yearAdjustedRef.current === year) return;
+    yearAdjustedRef.current = year;
+    const hasRows = (m: number) => entriesQ.data.some((e) => Number(e.month) === m);
+    if (hasRows(month)) return;
+    for (let m = monthsVisible; m >= 1; m--) {
+      if (hasRows(m)) {
+        setMonth(m);
+        return;
+      }
+    }
+  }, [year, entriesQ.data, month, monthsVisible]);
+
   const yt = useMemo(() => yearTotals(entries, { period }), [entries, period]);
   const mt = useMemo(() => monthTotals(entries, month, { period }), [entries, month, period]);
   // Total charges du mois = rémunération dirigeant + charges fixes + charges sociales
@@ -830,15 +846,7 @@ function CaPage() {
       {personalization.showMonthlySummary && (
         <div className="grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-6">
           <StatBox label="CA HT mois" value={formatEuro(mt.ventesHt)} icon={TrendingUp} />
-          {period === "exercice_complet" ? (
-            <StatBox label="Rémunération nette" value={formatEuro(remuNet)} icon={Landmark} />
-          ) : (
-            <StatBox
-              label="Prévisionnel total HT — ventes du mois"
-              value={formatEuro(previsionnelHt)}
-              icon={Wallet}
-            />
-          )}
+          <StatBox label="Rémunération nette" value={formatEuro(remuNet)} icon={Landmark} />
 
           <StatBox
             label="Charges mensuelles HT"
