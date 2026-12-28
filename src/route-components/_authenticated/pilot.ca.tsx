@@ -122,6 +122,7 @@ import { realizedMonthLimit } from "@/lib/pilot-realized";
 import { AnnualMonthsTable } from "@/components/pilot/AnnualMonthsTable";
 import { updateSaleStatus } from "@/lib/pilot";
 import { SALE_STATUS, SALE_STATUS_ORDER, type SaleStatus } from "@/lib/pilot-colors";
+import { Checkbox } from "@/components/ui/checkbox";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -361,6 +362,11 @@ function CaPage() {
 
   const now = new Date();
   const isCurrentYear = year === now.getFullYear();
+  // 2027+ : « Réglé » n'est plus une pastille de statut, c'est la case « Réglée ».
+  const regleCheckboxYear = year >= 2027;
+  const statusOrder = regleCheckboxYear
+    ? SALE_STATUS_ORDER.filter((s) => s !== "regle")
+    : SALE_STATUS_ORDER;
   const monthsVisible =
     period === "exercice_complet" || !isCurrentYear
       ? 12
@@ -959,6 +965,12 @@ function CaPage() {
               <Table style={{ tableLayout: "fixed", width: "max-content", minWidth: "100%" }}>
                 <colgroup>
                   <col style={{ width: salesCols.widths.statut }} />
+                  <col
+                    style={{
+                      display: regleCheckboxYear ? undefined : "none",
+                      width: 72,
+                    }}
+                  />
                   <col style={{ width: salesCols.widths.dateIntervention }} />
                   <col
                     style={{
@@ -1001,6 +1013,12 @@ function CaPage() {
                 <TableHeader>
                   <TableRow>
                     <TableHead />
+                    <TableHead
+                      className="text-center text-xs"
+                      style={{ display: regleCheckboxYear ? undefined : "none" }}
+                    >
+                      Réglée
+                    </TableHead>
                     <TableHead className="relative">
                       Date d’intervention
                       <ResizeHandle
@@ -1080,7 +1098,9 @@ function CaPage() {
                     <TableRow>
                       <TableCell
                         colSpan={
-                          2 + Object.values(personalization.salesColumns).filter(Boolean).length
+                          2 +
+                          (regleCheckboxYear ? 1 : 0) +
+                          Object.values(personalization.salesColumns).filter(Boolean).length
                         }
                         className="py-6 text-center text-sm text-muted-foreground"
                       >
@@ -1095,6 +1115,10 @@ function CaPage() {
                     const opened = !!openNote[row.id];
                     const status = ((row.sale_status as SaleStatus | undefined) ??
                       "realise") as SaleStatus;
+                    // 2027+ : une vente « Réglé » garde la pastille « Réalisé / facturé » ;
+                    // le règlement se lit sur la case « Réglée ».
+                    const pastille: SaleStatus =
+                      regleCheckboxYear && status === "regle" ? "realise" : status;
                     const kind = interventionKind(row.intervention_type);
                     const timeState = saleTimeState(row);
                     return (
@@ -1105,12 +1129,12 @@ function CaPage() {
                               <DropdownMenuTrigger asChild>
                                 <button
                                   type="button"
-                                  title={SALE_STATUS[status].label}
-                                  className={`h-3.5 w-3.5 rounded-full ${SALE_STATUS[status].dot}`}
+                                  title={SALE_STATUS[pastille].label}
+                                  className={`h-3.5 w-3.5 rounded-full ${SALE_STATUS[pastille].dot}`}
                                 />
                               </DropdownMenuTrigger>
                               <DropdownMenuContent align="start">
-                                {SALE_STATUS_ORDER.map((s) => (
+                                {statusOrder.map((s) => (
                                   <DropdownMenuItem
                                     key={s}
                                     onClick={() => statusMut.mutate({ id: row.id, status: s })}
@@ -1124,6 +1148,22 @@ function CaPage() {
                                 ))}
                               </DropdownMenuContent>
                             </DropdownMenu>
+                          </TableCell>
+                          <TableCell
+                            className="text-center"
+                            style={{ display: regleCheckboxYear ? undefined : "none" }}
+                          >
+                            <Checkbox
+                              aria-label="Réglée"
+                              title="Vente réglée"
+                              checked={status === "regle"}
+                              onCheckedChange={(v) =>
+                                statusMut.mutate({
+                                  id: row.id,
+                                  status: v === true ? "regle" : "realise",
+                                })
+                              }
+                            />
                           </TableCell>
                           <TableCell>
                             {row.year >= 2027 ? (
@@ -1342,7 +1382,7 @@ function CaPage() {
             {ventes.length > 0 && personalization.showStatusLegend && (
               <div className="flex flex-wrap items-center gap-3 border-t px-4 py-2 text-[11px] text-muted-foreground">
                 <span className="uppercase tracking-wide">Statut :</span>
-                {SALE_STATUS_ORDER.map((s) => (
+                {statusOrder.map((s) => (
                   <span key={s} className="flex items-center gap-1.5">
                     <span className={`h-2.5 w-2.5 rounded-full ${SALE_STATUS[s].dot}`} />
                     {SALE_STATUS[s].label}
