@@ -53,13 +53,13 @@ export function monthlyCaRows(
     const kept = entries.filter(
       (e) =>
         Number(e.month) === month &&
-        (e.kind === "vente" ||
+        ((e.kind === "vente" &&
+          keepRealizedYearMonth(
+            { year: Number(e.year), month: Number(e.month), entry_date: e.entry_date },
+            options,
+          )) ||
           (e.kind === "charge" && !e.is_investment) ||
-          (e.kind === "remuneration" && Number(e.year) >= REMUNERATION_DEDUCTIBLE_FROM_YEAR)) &&
-        keepRealizedYearMonth(
-          { year: Number(e.year), month: Number(e.month), entry_date: e.entry_date },
-          options,
-        ),
+          (e.kind === "remuneration" && Number(e.year) >= REMUNERATION_DEDUCTIBLE_FROM_YEAR)),
     );
     const investments = entries
       .filter(
