@@ -508,7 +508,15 @@ function DashboardPage() {
                 delta: variationPct(kpis.caYTD, kpis.caPrevYTD),
                 deltaLabel: "vs N-1 à date",
               },
-              { label: "Charges", kpiId: "charges", value: formatEuro(yearCharges) },
+              {
+                label: "Charges",
+                kpiId: "charges",
+                value: formatEuro(yearCharges),
+                hint:
+                  kpis.caYear > 0
+                    ? `${Math.round((yearCharges / kpis.caYear) * 100)} % du CA`
+                    : undefined,
+              },
               {
                 label: "Résultat des saisies",
                 value: formatEuro(yearStats.benefice),
@@ -560,7 +568,15 @@ function DashboardPage() {
                 delta: variationPct(kpis.caMonth, monthlyCa[month]?.previous ?? 0),
                 deltaLabel: "vs même mois N-1",
               },
-              { label: "Charges", kpiId: "charges", value: formatEuro(monthCharges) },
+              {
+                label: "Charges",
+                kpiId: "charges",
+                value: formatEuro(monthCharges),
+                hint:
+                  kpis.caMonth > 0
+                    ? `${Math.round((monthCharges / kpis.caMonth) * 100)} % du CA`
+                    : undefined,
+              },
               {
                 label: "Résultat des saisies",
                 value: formatEuro(monthResult),
