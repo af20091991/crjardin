@@ -48,7 +48,7 @@ jobs:
 
       - name: Capture screenshots
         env:
-          NODE_PATH: /tmp/pw/node_modules
+          PLAYWRIGHT_MODULE: /tmp/pw/node_modules/playwright/index.mjs
         run: node scripts/ci/pp-responsive-captures.mjs http://localhost:4173 captures
 
       - uses: actions/upload-artifact@v4

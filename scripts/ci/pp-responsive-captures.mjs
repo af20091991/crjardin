@@ -2,7 +2,8 @@
 // Usage : node scripts/ci/pp-responsive-captures.mjs <url-de-base> <dossier-sortie>
 // Pages publiques seulement, sauf si PP_TEST_EMAIL / PP_TEST_PASSWORD sont fournis
 // (étape de connexion non encore implémentée : voir la PR).
-import { chromium } from "playwright";
+// NODE_PATH ne s'applique pas aux imports ESM : le module est donné par chemin absolu.
+const { chromium } = await import(process.env.PLAYWRIGHT_MODULE ?? "playwright");
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
 
