@@ -526,7 +526,7 @@ function CeevPage() {
                       </p>
                     </div>
                     <Select onValueChange={(clientId) => attachMut.mutate({ id: c.id, clientId })}>
-                      <SelectTrigger className="w-56">
+                      <SelectTrigger className="w-full sm:w-56">
                         <SelectValue placeholder="Rattacher à un client…" />
                       </SelectTrigger>
                       <SelectContent>
@@ -569,11 +569,11 @@ function CeevPage() {
                     value={search}
                     onChange={(e) => setSearch(e.target.value)}
                     placeholder="Rechercher…"
-                    className="w-56 pl-9"
+                    className="w-full sm:w-56 pl-9"
                   />
                 </div>
                 <Select value={validationFilter} onValueChange={setValidationFilter}>
-                  <SelectTrigger className="w-40">
+                  <SelectTrigger className="w-full sm:w-40">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>

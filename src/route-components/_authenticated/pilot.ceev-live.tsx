@@ -63,7 +63,7 @@ function CeevLivePage() {
 
       <div className="flex flex-wrap items-center justify-end gap-2">
         <Select value={String(year)} onValueChange={(v) => setYear(Number(v))}>
-          <SelectTrigger className="w-36">
+          <SelectTrigger className="w-full sm:w-36">
             <SelectValue placeholder="Année" />
           </SelectTrigger>
           <SelectContent>
