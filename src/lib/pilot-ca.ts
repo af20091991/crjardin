@@ -217,19 +217,23 @@ export function remunerationNetHt(e: Pick<CaEntry, "amount_ht" | "net_amount_ht"
 }
 
 export function monthTotals(entries: CaEntry[], month: number, options?: AsOfOptions): MonthTotals {
-  const rows = entries.filter(
+  const monthRows = entries.filter((e) => e.month === month);
+  // Ventes : bornées par le périmètre (à date = mois écoulés seulement, et seules
+  // les ventes « Réglé » / « Cas particulier » comptent dans le CA).
+  const ventes = monthRows.filter(
     (e) =>
-      e.month === month &&
+      e.kind === "vente" &&
       keepRealizedYearMonth(
         { year: Number(e.year), month: Number(e.month), entry_date: e.entry_date },
         options,
       ),
   );
-  const ventes = rows.filter((e) => e.kind === "vente");
+  // Charges et rémunération : toutes les saisies du mois comptent, y compris à date
+  // sur des mois à venir (charges de l'exercice déjà saisies).
   // Périmètre identique au moteur analytique : charges d'exploitation seules
   // (les investissements qualifiés sont suivis à part, jamais dans le bénéfice).
-  const charges = rows.filter((e) => e.kind === "charge" && !e.is_investment);
-  const remu = rows.filter((e) => e.kind === "remuneration");
+  const charges = monthRows.filter((e) => e.kind === "charge" && !e.is_investment);
+  const remu = monthRows.filter((e) => e.kind === "remuneration");
   // Comptabilisation : CA à partir de 🟢 Réglé, Temps dès 🟠 Facturé.
   const ventesHt = ventes.reduce(
     (s, e) => s + (revenueCounted(e.sale_status, options) ? e.amount_ht || 0 : 0),
