@@ -3,7 +3,12 @@
 // AUCUN filtrage n'est réimplémenté ici : les montants viennent de `monthTotals`
 // (feuille Ventes/Charges) et l'éligibilité d'une ligne du filtre central
 // `keepRealizedYearMonth` de `pilot-realized.ts` (source de vérité unique).
-import { monthTotals, MONTH_NAMES, type CaEntry } from "@/lib/pilot-ca";
+import {
+  monthTotals,
+  MONTH_NAMES,
+  REMUNERATION_DEDUCTIBLE_FROM_YEAR,
+  type CaEntry,
+} from "@/lib/pilot-ca";
 import { isRealizedMonth, keepRealizedYearMonth, type AsOfOptions } from "@/lib/pilot-realized";
 
 /** Nature d'un mois : jamais « réalisé » pour une donnée future. */
@@ -48,7 +53,9 @@ export function monthlyCaRows(
     const kept = entries.filter(
       (e) =>
         Number(e.month) === month &&
-        (e.kind === "vente" || (e.kind === "charge" && !e.is_investment)) &&
+        (e.kind === "vente" ||
+          (e.kind === "charge" && !e.is_investment) ||
+          (e.kind === "remuneration" && Number(e.year) >= REMUNERATION_DEDUCTIBLE_FROM_YEAR)) &&
         keepRealizedYearMonth(
           { year: Number(e.year), month: Number(e.month), entry_date: e.entry_date },
           options,

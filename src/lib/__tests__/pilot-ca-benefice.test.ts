@@ -79,3 +79,36 @@ describe("mois futur : neutre à date, cumulé en exercice complet", () => {
     expect(t.chargesHt).toBe(5000);
   });
 });
+
+describe("2027 — rémunération nette déductible du bénéfice", () => {
+  const e27 = (kind: string, amount_ht: number, extra: Partial<CaEntry> = {}) =>
+    entry(kind, amount_ht, { year: 2027, ...extra });
+
+  it("2027 : la rémunération nette est déduite des charges", () => {
+    const t = monthTotals(
+      [
+        e27("vente", 10000),
+        e27("charge", 1000),
+        e27("remuneration", 4000, { net_amount_ht: 4000 }),
+      ],
+      4,
+      { period: "exercice_complet" },
+    );
+    expect(t.chargesHt).toBe(5000);
+    expect(t.benefice).toBe(5000);
+    expect(t.remuneration).toBe(4000);
+  });
+
+  it("2027 : sans net_amount_ht, le montant de la ligne fait foi", () => {
+    const t = monthTotals([e27("vente", 10000), e27("remuneration", 2000)], 4, {
+      period: "exercice_complet",
+    });
+    expect(t.chargesHt).toBe(2000);
+  });
+
+  it("2026 : la rémunération reste non déduite (règle antérieure inchangée)", () => {
+    const t = monthTotals([entry("vente", 10000), entry("remuneration", 4000)], 4);
+    expect(t.chargesHt).toBe(0);
+    expect(t.benefice).toBe(10000);
+  });
+});
