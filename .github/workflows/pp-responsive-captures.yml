@@ -1,0 +1,59 @@
+name: PP responsive captures
+
+on:
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  NODE_VERSION: "24"
+
+jobs:
+  captures:
+    name: PP responsive captures / capture
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          package-manager-cache: false
+
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version-file: .bun-version
+
+      - name: Install dependencies
+        run: bun ci
+
+      - name: Install Playwright and Chromium (outside package.json)
+        run: |
+          npm install --no-save --prefix /tmp/pw playwright@1.49.1
+          npx --prefix /tmp/pw playwright install --with-deps chromium
+
+      - name: Build
+        run: bun run build
+
+      - name: Serve build
+        run: |
+          bunx vite preview --port 4173 --strictPort > /tmp/preview.log 2>&1 &
+          npx --yes wait-on@8 http://localhost:4173 || (cat /tmp/preview.log && exit 1)
+
+      - name: Capture screenshots
+        env:
+          NODE_PATH: /tmp/pw/node_modules
+        run: node scripts/ci/pp-responsive-captures.mjs http://localhost:4173 captures
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: pp-responsive-captures
+          path: captures
+          if-no-files-found: warn
