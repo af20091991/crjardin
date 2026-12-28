@@ -374,7 +374,7 @@ function StockPage() {
                   const Icon = MOVEMENT_ICON[mv.movement_type];
                   return (
                     <div key={mv.id} className="flex items-center gap-3 py-2.5 text-sm">
-                      <span className="w-24 shrink-0 text-xs text-muted-foreground">
+                      <span className="w-20 shrink-0 sm:w-24 text-xs text-muted-foreground">
                         {new Date(mv.occurred_at).toLocaleDateString("fr-FR")}
                       </span>
                       <Badge variant={MOVEMENT_BADGE_VARIANT[mv.movement_type]} className="gap-1">
@@ -386,7 +386,7 @@ function StockPage() {
                       </span>
                       <span className="font-medium">{mv.quantity}</span>
                       {mv.reason && (
-                        <span className="w-48 shrink-0 truncate text-right text-xs text-muted-foreground">
+                        <span className="w-32 shrink-0 sm:w-48 truncate text-right text-xs text-muted-foreground">
                           {mv.reason}
                         </span>
                       )}

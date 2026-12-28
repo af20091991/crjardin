@@ -308,7 +308,7 @@ function TimeValueAnalysis() {
                 setFilters((f) => ({ ...f, year: v === "all" ? "all" : Number(v) }))
               }
             >
-              <SelectTrigger className="w-32">
+              <SelectTrigger className="w-full sm:w-32">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
