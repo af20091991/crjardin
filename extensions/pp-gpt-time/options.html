@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="utf-8" />
+    <title>PP - Compteur temps GPT : réglages</title>
+    <style>
+      body {
+        font-family: system-ui, sans-serif;
+        max-width: 520px;
+        margin: 2rem auto;
+        padding: 0 1rem;
+        color: #222;
+      }
+      label {
+        display: block;
+        margin: 1rem 0 0.25rem;
+        font-weight: 600;
+      }
+      input {
+        width: 100%;
+        padding: 0.5rem;
+        box-sizing: border-box;
+        font: inherit;
+      }
+      button {
+        margin-top: 1rem;
+        padding: 0.5rem 1rem;
+        font: inherit;
+        cursor: pointer;
+      }
+      #status {
+        margin-top: 1rem;
+        color: #555;
+        white-space: pre-line;
+      }
+    </style>
+  </head>
+  <body>
+    <h1>PP - Compteur temps GPT</h1>
+    <p>
+      Le temps actif sur chatgpt.com est mesuré et envoyé au compteur de Pilot Pro (source « gpt »).
+      Aucun contenu de conversation n'est transmis.
+    </p>
+    <label for="secret">Clé DEV_TIME_SECRET</label>
+    <input id="secret" type="password" autocomplete="off" />
+    <label for="endpoint">Adresse de réception</label>
+    <input id="endpoint" value="https://pp.delagraineaujardin.com/api/public/dev-time" />
+    <button id="save">Enregistrer</button>
+    <button id="send">Envoyer maintenant</button>
+    <div id="status"></div>
+    <script src="options.js"></script>
+  </body>
+</html>
