@@ -55,6 +55,7 @@ export function FinancePanel() {
   const totalHeures = snapshot?.monthly.totals.heuresTotales ?? 0;
   const coutHoraire = snapshot?.rates.coutHoraireStructure ?? 0;
   const tauxVendu = snapshot?.rates.tauxHoraireVendu ?? 0;
+  const tauxVenduTtc = snapshot?.rates.tauxHoraireVenduTtc ?? 0;
   const tauxReel = snapshot?.rates.tauxHoraireReel ?? 0;
 
   const margeAnnuelleData = annual
@@ -118,7 +119,11 @@ export function FinancePanel() {
           kpiId="taux_horaire_vendu"
           label="Taux horaire vendu"
           value={tauxVendu && tauxVendu > 0 ? `${formatHourlyRate(tauxVendu)}` : "—"}
-          sub="CA HT des lignes de vente avec temps ÷ ce temps"
+          sub={
+            tauxVenduTtc && tauxVenduTtc > 0
+              ? `CA HT ÷ temps · soit ${formatHourlyRate(tauxVenduTtc)} TTC`
+              : "CA HT des lignes de vente avec temps ÷ ce temps"
+          }
         />
         <Kpi
           kpiId="taux_horaire_reel"

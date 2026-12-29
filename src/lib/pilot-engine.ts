@@ -280,6 +280,8 @@ export interface AnalyticsSnapshot {
   };
   rates: {
     tauxHoraireVendu: number | null;
+    /** Variante d'affichage : taux vendu calculé sur le CA TTC (même Temps). */
+    tauxHoraireVenduTtc: number | null;
     tauxHoraireReel: number | null;
     cible: number;
     /** Coût horaire de structure = charges / heures travaillées (terrain + gestion). */
@@ -426,6 +428,7 @@ export function buildAnalytics(inputs: EngineInputs, now = new Date()): Analytic
     (strict ? analyticalEntries : yearEntries).map(saleRateRowOf),
   );
   const tauxHoraireVendu = ratedAll.rate;
+  const tauxHoraireVenduTtc = ratedAll.rateTtc;
   const tauxHoraireReel = ratedAnalytical.rate;
 
   // --- portefeuille & classement (une seule implémentation) ---
@@ -788,6 +791,7 @@ export function buildAnalytics(inputs: EngineInputs, now = new Date()): Analytic
     },
     rates: {
       tauxHoraireVendu,
+      tauxHoraireVenduTtc,
       tauxHoraireReel,
       cible: inputs.settings.target_hourly_rate ?? 0,
       coutHoraireStructure,
