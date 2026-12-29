@@ -100,6 +100,7 @@ export const SALE_TIME_STATE_LABEL: Record<SaleTimeState, string> = {
 
 export interface SaleRateRow {
   amount_ht?: number | null;
+  amount_ttc?: number | null;
   hours?: number | null;
   intervention_type?: string | null;
 }
@@ -119,11 +120,15 @@ export interface SaleRateScope {
   caTimed: number;
   /** CA HT écarté faute de Temps documenté (à corriger en qualité). */
   caUntimed: number;
+  /** CA TTC des seules lignes retenues (variante d'affichage, jamais le taux principal). null si un TTC manque. */
+  caTimedTtc: number | null;
   /** Temps interne des lignes retenues (dénominateur). */
   hours: number;
   lines: number;
   linesTimed: number;
   rate: number | null;
+  /** Taux horaire TTC = CA TTC des lignes retenues ÷ même Temps. null si indisponible. */
+  rateTtc: number | null;
 }
 
 /**
@@ -137,6 +142,8 @@ export function saleRateScope(rows: SaleRateRow[]): SaleRateScope {
   let hours = 0;
   let lines = 0;
   let linesTimed = 0;
+  let caTimedTtc = 0;
+  let ttcComplete = true;
   for (const r of rows) {
     const amount = Number(r.amount_ht) || 0;
     ca += amount;
@@ -145,15 +152,22 @@ export function saleRateScope(rows: SaleRateRow[]): SaleRateScope {
     caTimed += amount;
     linesTimed += 1;
     hours += Number(r.hours) || 0;
+    if (r.amount_ttc == null || !Number.isFinite(Number(r.amount_ttc))) {
+      ttcComplete = false;
+    } else {
+      caTimedTtc += Number(r.amount_ttc);
+    }
   }
   return {
     ca,
     caTimed,
     caUntimed: ca - caTimed,
+    caTimedTtc: ttcComplete ? caTimedTtc : null,
     hours,
     lines,
     linesTimed,
     rate: hours > 0 ? caTimed / hours : null,
+    rateTtc: hours > 0 && ttcComplete ? caTimedTtc / hours : null,
   };
 }
 

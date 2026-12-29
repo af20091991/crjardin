@@ -64,6 +64,7 @@ export interface PilotEntry {
 export function saleRateRowOf(e: PilotEntry) {
   return {
     amount_ht: e.amount_ht,
+    amount_ttc: e.amount_ttc,
     hours: e.hours_raw ?? (e.intervention_type === "sst" ? 0 : null),
     intervention_type: e.intervention_type,
   };
