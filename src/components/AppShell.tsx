@@ -283,6 +283,9 @@ export function AppShell({ children, title }: { children: ReactNode; title?: str
   const { isAdmin } = useIsAdmin();
   const { canEdit, canView, role } = useRole();
   const pathname = useRouterState({ select: (s) => s.location.pathname });
+  const searchVue = useRouterState({
+    select: (s) => (s.location.search as { vue?: unknown }).vue,
+  });
   const { appearance, setAppearance } = useAppearance();
   // Sélecteurs « Périmètre » (à date / exercice complet) et « Exercice » : affichés sur
   // toutes les pages qui se réfèrent à une date, un mois ou une année. Le calendrier SST
@@ -293,7 +296,8 @@ export function AppShell({ children, title }: { children: ReactNode; title?: str
     "/fiches",
     "/interventions",
   ]);
-  const allowAllYears = ALL_YEARS_PAGES.has(pathname);
+  // Les objectifs sont annuels : « Toutes les années » n'est jamais proposé sur leur onglet.
+  const allowAllYears = ALL_YEARS_PAGES.has(pathname) && searchVue !== "objectifs";
   const showPilotPeriod =
     !PERIOD_SELECTOR_OWN_PAGES.has(pathname) &&
     (PERIOD_TAB_EXACT.has(pathname) || PERIOD_TAB_PREFIXES.some((p) => pathname.startsWith(p)));
