@@ -699,6 +699,37 @@ function PersonnalisationPage() {
                 <VisualSettingsCard />
               </CollapsibleContent>
             </Collapsible>
+
+            <Card className="lg:col-span-2" data-personalization="design-2-0">
+              <CardHeader>
+                <CardTitle className="font-serif text-base">Design 2.0</CardTitle>
+              </CardHeader>
+              <CardContent className="space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-border px-4 py-3">
+                  <div>
+                    <p className="text-sm font-medium">
+                      {appearance.ui === "next" ? "Design 2.0 activé" : "Design 2.0 désactivé"}
+                    </p>
+                    <p className="text-xs text-muted-foreground">
+                      Nouvelle présentation visuelle. Réversible à tout moment ; aucune donnée ni
+                      aucun calcul n'est modifié.
+                    </p>
+                  </div>
+                  <Button
+                    type="button"
+                    variant={appearance.ui === "next" ? "outline" : "default"}
+                    aria-pressed={appearance.ui === "next"}
+                    onClick={() =>
+                      setAppearance({
+                        ui: (appearance.ui === "next" ? "legacy" : "next") as UiTheme,
+                      })
+                    }
+                  >
+                    {appearance.ui === "next" ? "Désactiver Design 2.0" : "Activer Design 2.0"}
+                  </Button>
+                </div>
+              </CardContent>
+            </Card>
           </>
         )}
       </div>

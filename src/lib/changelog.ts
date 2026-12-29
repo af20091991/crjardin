@@ -24,6 +24,17 @@ export const THEME_LABELS: ChangeTheme[] = [
 export const CHANGELOG: ChangeEntry[] = [
   {
     date: "2026-12-29",
+    version: "3.6",
+    theme: "Général",
+    title: "Design 2.0 : activation et désactivation depuis Personnalisation",
+    details: [
+      "Nouvelle carte « Design 2.0 » en bas de Configuration → Personnalisation, avec un bouton d'activation et de désactivation.",
+      "Le bouton pilote le même réglage que « Nouvelle interface » : les deux restent synchronisés.",
+      "Présentation seule : aucune donnée, aucun calcul et aucune fonctionnalité ne sont modifiés.",
+    ],
+  },
+  {
+    date: "2026-12-29",
     version: "3.5",
     theme: "Général",
     title: "Objectifs : exercice 2027, statut Échoué et libellé Réussi",
