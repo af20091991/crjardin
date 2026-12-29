@@ -7,6 +7,7 @@
 // triés ; un écart ≤ 30 min entre deux échanges compte comme du travail continu.
 // Seuls les nombres de secondes sont envoyés, jamais le contenu des conversations.
 //
+// Rattrapage : --depuis=AAAA-MM-JJ (premier passage uniquement) compte à partir de cette date.
 // Usage :
 //   node pp-claude-time.mjs            envoi unique
 //   node pp-claude-time.mjs --loop     envoi toutes les 30 min (lancé au démarrage de Windows)
@@ -40,6 +41,7 @@ const WINDOW_MS = 14 * 86400000;
 const LOOP_MS = 30 * 60 * 1000;
 
 const dryRun = process.argv.includes("--dry-run");
+const depuisArg = process.argv.find((a) => a.startsWith("--depuis="))?.slice("--depuis=".length);
 const loop = process.argv.includes("--loop");
 
 function log(message) {
@@ -52,7 +54,7 @@ function log(message) {
 const localDay = (ms) => new Date(ms).toLocaleDateString("sv-SE");
 
 function loadState() {
-  if (!existsSync(STATE_FILE)) return { start: localDay(Date.now()), sent: {} };
+  if (!existsSync(STATE_FILE)) return { start: depuisArg || localDay(Date.now()), sent: {} };
   return JSON.parse(readFileSync(STATE_FILE, "utf8"));
 }
 
