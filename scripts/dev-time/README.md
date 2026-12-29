@@ -10,6 +10,8 @@
 5. Vérifier : le raccourci **« PP - Compteur temps Claude »** est dans le dossier Démarrage
    (`Win + R`, taper `shell:startup`). Il apparaît aussi dans le Gestionnaire des tâches, onglet Démarrage.
 
+Rattrapage (premier passage) : `node pp-claude-time.mjs --depuis=2026-12-23`.
+
 Test sans envoi : `node pp-claude-time.mjs --dry-run`. Journal : `%LOCALAPPDATA%\pp-dev-time\journal.log`.
 
 Règles : seules les sessions Claude Code sont mesurées (écart ≤ 30 min = travail continu,
@@ -18,8 +20,8 @@ sont déjà au compteur (forfait et rattrapage), donc non recomptés.
 
 ## GPT : extension Firefox
 
-Dossier : `extensions/pp-gpt-time`. Mesure le temps où l'onglet chatgpt.com est visible et utilisé
-(aucun contenu de conversation n'est lu ni transmis). Envoie avec la source `gpt`.
+Dossier : `extensions/pp-gpt-time`. Mesure le temps où l'onglet chatgpt.com ou claude.ai est visible et utilisé
+(aucun contenu de conversation n'est lu ni transmis). Envoie avec les sources `gpt` (ChatGPT) et `claude-web` (Claude web).
 
 Installation (Firefox Developer Edition ou Nightly, qui acceptent les extensions non signées) :
 

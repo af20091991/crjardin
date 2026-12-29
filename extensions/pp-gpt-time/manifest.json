@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
-  "name": "PP - Compteur temps GPT",
+  "name": "PP - Compteur temps IA (ChatGPT, Claude)",
   "version": "1.0.0",
-  "description": "Mesure le temps actif passé sur ChatGPT et l'envoie au compteur de développement de Pilot Pro.",
+  "description": "Mesure le temps actif passé sur ChatGPT et Claude (web) et l'envoie au compteur de développement de Pilot Pro.",
   "browser_specific_settings": {
     "gecko": {
       "id": "pp-gpt-time@delagraineaujardin.com",
@@ -10,10 +10,23 @@
     }
   },
   "permissions": ["storage", "alarms"],
-  "host_permissions": ["https://chatgpt.com/*", "https://pp.delagraineaujardin.com/*"],
-  "background": { "scripts": ["background.js"] },
-  "content_scripts": [
-    { "matches": ["https://chatgpt.com/*"], "js": ["content.js"], "run_at": "document_idle" }
+  "host_permissions": [
+    "https://chatgpt.com/*",
+    "https://claude.ai/*",
+    "https://pp.delagraineaujardin.com/*"
   ],
-  "options_ui": { "page": "options.html", "open_in_tab": true }
+  "background": {
+    "scripts": ["background.js"]
+  },
+  "content_scripts": [
+    {
+      "matches": ["https://chatgpt.com/*", "https://claude.ai/*"],
+      "js": ["content.js"],
+      "run_at": "document_idle"
+    }
+  ],
+  "options_ui": {
+    "page": "options.html",
+    "open_in_tab": true
+  }
 }
