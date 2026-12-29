@@ -23,6 +23,16 @@ export const THEME_LABELS: ChangeTheme[] = [
 // Historique des évolutions de l'application — du plus récent au plus ancien.
 export const CHANGELOG: ChangeEntry[] = [
   {
+    date: "2026-12-29",
+    version: "3.4",
+    theme: "Général",
+    title: "Taux horaire & TJM : moyenne et sous-total du suivi mensuel",
+    details: [
+      "Ligne « Moyenne » : moyenne de chaque colonne, sur les mois ayant une activité.",
+      "Ligne « Sous-total » : somme des colonnes en heures, jours et CA ; taux horaires et ratio calculés sur les totaux pondérés.",
+    ],
+  },
+  {
     date: "2026-12-24",
     version: "3.3",
     theme: "Général",
