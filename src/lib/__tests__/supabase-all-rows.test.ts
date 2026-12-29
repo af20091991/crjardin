@@ -44,6 +44,7 @@ describe("fetchAllRows", () => {
       from === 0
         ? Promise.resolve({ data: [{ id: 1 }], error: null })
         : Promise.resolve({ data: null, error: { message: "boom" } });
-    await expect(fetchAllRows(failing, 1)).rejects.toEqual({ message: "boom" });
+    const err = await fetchAllRows(failing, 1).catch((e: unknown) => e);
+    expect(err).toEqual({ message: "boom" });
   });
 });
