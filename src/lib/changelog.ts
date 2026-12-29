@@ -24,6 +24,20 @@ export const THEME_LABELS: ChangeTheme[] = [
 export const CHANGELOG: ChangeEntry[] = [
   {
     date: "2026-12-29",
+    version: "3.5",
+    theme: "Général",
+    title: "Objectifs : exercice 2027, statut Échoué et libellé Réussi",
+    details: [
+      "Sélecteur d'exercice 2026 / 2027 ; l'exercice 2027 démarre vide.",
+      "Statut « Réussi » (anciennement « Terminé ») et nouveau statut « Échoué ». Un motif est requis pour « Échoué » et « Abandonné ».",
+      "Échéance réelle (date) avec alerte « En retard » fiable.",
+      "Indicateur mesurable (cible, valeur actuelle, unité) avec barre de progression.",
+      "Bilan de l'exercice et report des objectifs en cours vers l'exercice suivant, sans doublon.",
+      "Jalons (checklist) par objectif, avec avancement, et tri par flèches haut / bas.",
+    ],
+  },
+  {
+    date: "2026-12-29",
     version: "3.4",
     theme: "Général",
     title: "Taux horaire & TJM : moyenne et sous-total du suivi mensuel",
