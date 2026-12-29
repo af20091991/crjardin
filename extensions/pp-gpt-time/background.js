@@ -83,6 +83,24 @@ async function flush() {
   return { ok: true };
 }
 
+// Reprise des données de la version temporaire (une seule fois par lot).
+const TEMP_ID = "pp-gpt-time-temp@delagraineaujardin.com";
+browser.runtime.onMessageExternal.addListener(async (msg, sender) => {
+  if (sender?.id !== TEMP_ID || msg?.type !== "import")
+    return { ok: false, reason: "Expéditeur non autorisé" };
+  const { days = {}, imported = [] } = await browser.storage.local.get(["days", "imported"]);
+  if (imported.includes(msg.batchId)) return { ok: true, duplicate: true };
+  for (const e of msg.entries ?? []) {
+    const key = `${e.source}|${e.day}`;
+    days[key] = Math.min(
+      (days[key] ?? 0) + Math.max(0, Math.round(Number(e.seconds) || 0)),
+      DAY_CAP_S,
+    );
+  }
+  await browser.storage.local.set({ days, imported: [...imported, msg.batchId].slice(-200) });
+  return { ok: true };
+});
+
 // Un seul écouteur : plusieurs écouteurs feraient répondre le premier, pas le bon.
 browser.runtime.onMessage.addListener(async (msg, sender) => {
   if (msg?.type === "active") {
