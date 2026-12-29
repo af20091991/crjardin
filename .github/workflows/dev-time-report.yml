@@ -14,6 +14,10 @@ on:
       description:
         description: "Description du travail"
         required: true
+      source:
+        description: "Source de la déclaration (ex. rattrapage, manuel)"
+        required: false
+        default: "manuel"
 
 permissions:
   contents: read
@@ -26,6 +30,7 @@ jobs:
     timeout-minutes: 5
     env:
       GH_TOKEN: ${{ github.token }}
+      SOURCE: ${{ github.event_name == 'workflow_dispatch' && inputs.source || 'github' }}
       DEV_TIME_SECRET: ${{ secrets.DEV_TIME_SECRET }}
       PP_APP_URL: https://pp.delagraineaujardin.com
     steps:
@@ -50,7 +55,7 @@ jobs:
       - name: Envoyer le temps à PP
         run: |
           if [ -z "$DEV_TIME_SECRET" ]; then echo "::error::Secret DEV_TIME_SECRET absent du dépôt GitHub"; exit 1; fi
-          BODY=$(jq -n --argjson s "$SECONDS" --arg d "$DESCRIPTION" --arg src "github" '{seconds:$s, description:$d, source:$src}')
+          BODY=$(jq -n --argjson s "$SECONDS" --arg d "$DESCRIPTION" --arg src "$SOURCE" '{seconds:$s, description:$d, source:$src}')
           curl -sS --fail-with-body -X POST "$PP_APP_URL/api/public/dev-time" \
             -H "content-type: application/json" -H "x-dev-time-key: $DEV_TIME_SECRET" -d "$BODY"
           echo
