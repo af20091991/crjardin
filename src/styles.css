@@ -1245,3 +1245,47 @@ html[data-active-indicator="strong"] [data-shell="nav"] a[data-active="true"] {
     font-size: 12px;
   }
 }
+
+/* ============================================================
+   Design 2.0 — finitions esthétiques (data-theme="next" uniquement).
+   Présentation seule : couleurs via tokens sémantiques, aucune
+   donnée, aucun calcul, aucun statut n'est modifié. Désactivé avec
+   le bouton « Design 2.0 » de Personnalisation.
+   ============================================================ */
+
+/* Mode sombre : fond vert très profond, plutôt que noir pur */
+[data-theme="next"].dark {
+  --background: oklch(0.22 0.03 150);
+  --card: oklch(0.25 0.03 150);
+}
+
+/* Icônes d'un seul style : trait fin et régulier */
+[data-theme="next"] svg.lucide {
+  stroke-width: 1.5;
+}
+
+/* Transitions discrètes sur les éléments interactifs */
+[data-theme="next"] button,
+[data-theme="next"] a,
+[data-theme="next"] .bg-card {
+  transition:
+    background-color 160ms ease,
+    border-color 160ms ease,
+    box-shadow 160ms ease,
+    color 160ms ease;
+}
+
+/* Typographie : étiquettes courtes en capitales légères, hiérarchie nette */
+[data-theme="next"] label,
+[data-theme="next"] th {
+  letter-spacing: 0.01em;
+}
+
+/* Mobile tactile (usage sur chantier) : zones de toucher d'au moins 44 px */
+@media (pointer: coarse) {
+  [data-theme="next"] button,
+  [data-theme="next"] [role="button"],
+  [data-theme="next"] a[class*="inline-flex"] {
+    min-height: 44px;
+  }
+}
