@@ -157,6 +157,87 @@ export function HourlyRateSection() {
     Gestion: Number((m.temps_gestion ?? 0).toFixed(1)),
   }));
 
+  // Lignes récapitulatives du tableau mensuel.
+  // Moyenne : moyenne des valeurs renseignées, uniquement sur les mois ayant une activité.
+  // Sous-total : somme des colonnes additives ; taux et ratio = agrégats pondérés du moteur.
+  const activeMonths = months.filter(
+    (m) =>
+      m.ca > 0 ||
+      (m.temps_terrain ?? 0) > 0 ||
+      m.temps_gestion != null ||
+      m.jours_travailles != null,
+  );
+  const cellValue = (m: (typeof months)[number], k: ColKey): number | null => {
+    switch (k) {
+      case "terrain":
+        return m.temps_terrain ?? null;
+      case "gestion":
+        return m.temps_gestion ?? null;
+      case "total": {
+        const t = (m.temps_terrain ?? 0) + (m.temps_gestion ?? 0);
+        return t > 0 ? t : null;
+      }
+      case "jours":
+        return m.jours_travailles ?? null;
+      case "ca":
+        return m.ca;
+      case "brut":
+        return m.brut ?? null;
+      case "net":
+        return m.net ?? null;
+      case "caJour":
+        return m.caJour ?? null;
+      case "part":
+        return m.partTerrain ?? null;
+    }
+  };
+  const avgOf = (k: ColKey): number | null => {
+    const vals = activeMonths
+      .map((m) => cellValue(m, k))
+      .filter((v): v is number => v != null);
+    return vals.length > 0 ? vals.reduce((s, v) => s + v, 0) / vals.length : null;
+  };
+  const sumOf = (k: ColKey): number | null => {
+    const vals = months.map((m) => cellValue(m, k)).filter((v): v is number => v != null);
+    return vals.length > 0 ? vals.reduce((s, v) => s + v, 0) : null;
+  };
+  const subtotalOf = (k: ColKey): number | null => {
+    switch (k) {
+      case "brut":
+        return totals && totals.totalTerrain > 0 ? totals.avgBrut : null;
+      case "net":
+        return totals && totals.totalTerrain + totals.totalGestion > 0 ? totals.avgNet : null;
+      case "caJour":
+        return totals && totals.totalJours > 0 ? totals.avgCaJour : null;
+      case "part": {
+        const terrain = sumOf("terrain") ?? 0;
+        const gestion = sumOf("gestion") ?? 0;
+        return terrain + gestion > 0 ? terrain / (terrain + gestion) : null;
+      }
+      default:
+        return sumOf(k);
+    }
+  };
+  const fmtSummary = (k: ColKey, v: number | null): string => {
+    if (v == null) return "—";
+    switch (k) {
+      case "terrain":
+      case "gestion":
+      case "total":
+        return v.toFixed(1);
+      case "jours":
+        return v.toFixed(1);
+      case "ca":
+      case "caJour":
+        return formatEuro(v);
+      case "brut":
+      case "net":
+        return formatHourlyRate(v);
+      case "part":
+        return formatRatio(v, 0);
+    }
+  };
+
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-start justify-between gap-3">
@@ -434,6 +515,32 @@ export function HourlyRateSection() {
                   </tr>
                 );
               })}
+              {activeMonths.length > 0 && (
+                <tr className="border-t-2 border-border bg-muted/40 text-muted-foreground">
+                  <td className="px-3 py-1.5 font-medium italic">Moyenne</td>
+                  {COLUMNS.filter((c) => show(c.key)).map((c) => (
+                    <td
+                      key={`avg-${c.key}`}
+                      className={`px-3 py-1.5 italic tabular-nums ${["ca", "brut", "net", "caJour", "part", "total"].includes(c.key) ? "text-right" : ""}`}
+                    >
+                      {fmtSummary(c.key, avgOf(c.key))}
+                    </td>
+                  ))}
+                </tr>
+              )}
+              {activeMonths.length > 0 && (
+                <tr className="border-t border-border bg-muted/60 font-semibold text-foreground">
+                  <td className="px-3 py-1.5">Sous-total</td>
+                  {COLUMNS.filter((c) => show(c.key)).map((c) => (
+                    <td
+                      key={`sub-${c.key}`}
+                      className={`px-3 py-1.5 tabular-nums ${["ca", "brut", "net", "caJour", "part", "total"].includes(c.key) ? "text-right" : ""}`}
+                    >
+                      {fmtSummary(c.key, subtotalOf(c.key))}
+                    </td>
+                  ))}
+                </tr>
+              )}
             </tbody>
           </table>
         </CardContent>
