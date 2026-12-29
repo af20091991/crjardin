@@ -24,6 +24,17 @@ export const THEME_LABELS: ChangeTheme[] = [
 export const CHANGELOG: ChangeEntry[] = [
   {
     date: "2026-12-29",
+    version: "3.8",
+    theme: "Général",
+    title: "Design 2.0 : le bouton fonctionne",
+    details: [
+      "Le bouton « Design 2.0 » de Personnalisation active désormais la nouvelle présentation.",
+      "Réservé aux administrateurs : pour les autres, le bouton est désactivé.",
+      "Ce réglage est commun à toute l'équipe.",
+    ],
+  },
+  {
+    date: "2026-12-29",
     version: "3.7",
     theme: "Général",
     title: "Design 2.0 : finitions visuelles",

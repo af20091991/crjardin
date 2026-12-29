@@ -418,9 +418,12 @@ const RELOCATED_APPEARANCE_KEYS: readonly (keyof Appearance)[] = [
  * mais seules les clés exposées et de navigation sont appliquées ; le reste revient à la valeur par défaut.
  */
 export function simplifyAppearance(raw: Appearance): Appearance {
+  // `ui` (Design 2.0) doit traverser la simplification, sinon le réglage est écarté
+  // avant d'être appliqué à <html data-theme>.
   const keep = new Set<keyof Appearance>([
     ...EXPOSED_APPEARANCE_KEYS,
     ...RELOCATED_APPEARANCE_KEYS,
+    "ui",
   ]);
   const out: Record<string, unknown> = { ...DEFAULT_APPEARANCE };
   const source = raw as unknown as Record<string, unknown>;
