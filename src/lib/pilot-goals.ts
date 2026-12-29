@@ -71,6 +71,24 @@ export interface Goal {
   position: number;
   created_at: string;
   updated_at: string;
+  /** Échéance réelle (date). L'ancien champ texte `deadline` reste affiché s'il n'y a pas de date. */
+  echeance: string | null;
+  /** Indicateur mesurable : valeur cible, valeur actuelle et unité. */
+  valeur_cible: number | null;
+  valeur_actuelle: number | null;
+  unite: string | null;
+  /** Motif renseigné pour un objectif échoué ou abandonné. */
+  motif: string | null;
+}
+
+export interface GoalMilestone {
+  id: string;
+  user_id: string;
+  goal_id: string;
+  libelle: string;
+  fait: boolean;
+  position: number;
+  created_at: string;
 }
 
 export type GoalInput = {
@@ -83,7 +101,26 @@ export type GoalInput = {
   completed_date?: string | null;
   comment?: string | null;
   position?: number;
+  echeance?: string | null;
+  valeur_cible?: number | null;
+  valeur_actuelle?: number | null;
+  unite?: string | null;
+  motif?: string | null;
 };
+
+/** Avancement d'un objectif mesurable, en %, plafonné à 100. Null si non mesurable. */
+export function goalProgress(g: Pick<Goal, "valeur_cible" | "valeur_actuelle">): number | null {
+  if (g.valeur_cible == null || g.valeur_cible <= 0 || g.valeur_actuelle == null) return null;
+  return Math.max(0, Math.min(100, (g.valeur_actuelle / g.valeur_cible) * 100));
+}
+
+/** Objectif en retard : en cours et échéance réelle dépassée. */
+export function isGoalLate(g: Pick<Goal, "status" | "echeance">, today = new Date()): boolean {
+  if (g.status !== "en_cours" || !g.echeance) return false;
+  const limit = new Date(g.echeance).getTime();
+  const todayStart = new Date(today).setHours(0, 0, 0, 0);
+  return limit < todayStart;
+}
 
 export async function listGoals(annee: number): Promise<Goal[]> {
   const { data, error } = await supabase
@@ -118,6 +155,51 @@ export async function updateGoal(id: string, input: Partial<GoalInput>): Promise
 export async function deleteGoal(id: string): Promise<void> {
   const { error } = await supabase.from("pilot_goals").delete().eq("id", id);
   if (error) throw error;
+}
+
+// ---------- Jalons (checklist par objectif) ----------
+export async function listMilestones(): Promise<GoalMilestone[]> {
+  const { data, error } = await supabase
+    .from("pilot_goal_milestones")
+    .select("*")
+    .order("position", { ascending: true })
+    .order("created_at", { ascending: true });
+  if (error) throw error;
+  return (data ?? []) as unknown as GoalMilestone[];
+}
+
+export async function createMilestone(
+  goal_id: string,
+  libelle: string,
+  position: number,
+): Promise<void> {
+  const user_id = await uid();
+  const { error } = await supabase
+    .from("pilot_goal_milestones")
+    .insert({ goal_id, libelle, position, user_id } as never);
+  if (error) throw error;
+}
+
+export async function updateMilestone(
+  id: string,
+  input: { fait?: boolean; libelle?: string; position?: number },
+): Promise<void> {
+  const { error } = await supabase
+    .from("pilot_goal_milestones")
+    .update(input as never)
+    .eq("id", id);
+  if (error) throw error;
+}
+
+export async function deleteMilestone(id: string): Promise<void> {
+  const { error } = await supabase.from("pilot_goal_milestones").delete().eq("id", id);
+  if (error) throw error;
+}
+
+/** Avancement d'un objectif par jalons, en %. Null s'il n'y a pas de jalon. */
+export function milestoneProgress(milestones: GoalMilestone[]): number | null {
+  if (milestones.length === 0) return null;
+  return (milestones.filter((m) => m.fait).length / milestones.length) * 100;
 }
 
 // ---------- Statistiques ----------
