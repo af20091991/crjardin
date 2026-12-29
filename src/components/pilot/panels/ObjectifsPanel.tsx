@@ -747,7 +747,7 @@ export function ObjectifsPanel({
       </AlertDialog>
 
       {/* Confirmation suppression */}
-      <AlertDialog open={!!toDelete} onOpenChange={(o) => !o && setToDelete(null)}>
+      <AlertDialog open={!!toDelete} onOpenChange={(o: boolean) => !o && setToDelete(null)}>
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>Supprimer cet objectif ?</AlertDialogTitle>

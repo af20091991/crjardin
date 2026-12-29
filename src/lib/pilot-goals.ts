@@ -126,11 +126,12 @@ export async function listGoals(annee: number): Promise<Goal[]> {
   const { data, error } = await supabase
     .from("pilot_goals")
     .select("*")
-    .eq("annee", annee)
     .order("position", { ascending: true })
     .order("created_at", { ascending: true });
   if (error) throw error;
-  return (data ?? []) as unknown as Goal[];
+  // Filtre par exercice côté client : la colonne `annee` n'est pas dans les types générés.
+  const rows = (data ?? []) as unknown as Goal[];
+  return rows.filter((g) => g.annee === annee);
 }
 
 export async function createGoal(input: GoalInput): Promise<Goal> {
@@ -158,14 +159,26 @@ export async function deleteGoal(id: string): Promise<void> {
 }
 
 // ---------- Jalons (checklist par objectif) ----------
+// Table absente des types générés : accès typé minimal, sans `any`.
+type MilestoneQuery = {
+  select: (cols: string) => MilestoneQuery;
+  insert: (v: unknown) => MilestoneQuery;
+  update: (v: unknown) => MilestoneQuery;
+  delete: () => MilestoneQuery;
+  eq: (col: string, v: unknown) => MilestoneQuery;
+  order: (col: string, o: { ascending: boolean }) => MilestoneQuery;
+  then: Promise<{ data: unknown; error: { message: string } | null }>["then"];
+};
+const milestonesTable = () =>
+  (supabase as unknown as { from: (t: string) => MilestoneQuery }).from("pilot_goal_milestones");
+
 export async function listMilestones(): Promise<GoalMilestone[]> {
-  const { data, error } = await supabase
-    .from("pilot_goal_milestones")
+  const { data, error } = await milestonesTable()
     .select("*")
     .order("position", { ascending: true })
     .order("created_at", { ascending: true });
-  if (error) throw error;
-  return (data ?? []) as unknown as GoalMilestone[];
+  if (error) throw new Error(error.message);
+  return (data ?? []) as GoalMilestone[];
 }
 
 export async function createMilestone(
@@ -174,26 +187,21 @@ export async function createMilestone(
   position: number,
 ): Promise<void> {
   const user_id = await uid();
-  const { error } = await supabase
-    .from("pilot_goal_milestones")
-    .insert({ goal_id, libelle, position, user_id } as never);
-  if (error) throw error;
+  const { error } = await milestonesTable().insert({ goal_id, libelle, position, user_id });
+  if (error) throw new Error(error.message);
 }
 
 export async function updateMilestone(
   id: string,
   input: { fait?: boolean; libelle?: string; position?: number },
 ): Promise<void> {
-  const { error } = await supabase
-    .from("pilot_goal_milestones")
-    .update(input as never)
-    .eq("id", id);
-  if (error) throw error;
+  const { error } = await milestonesTable().update(input).eq("id", id);
+  if (error) throw new Error(error.message);
 }
 
 export async function deleteMilestone(id: string): Promise<void> {
-  const { error } = await supabase.from("pilot_goal_milestones").delete().eq("id", id);
-  if (error) throw error;
+  const { error } = await milestonesTable().delete().eq("id", id);
+  if (error) throw new Error(error.message);
 }
 
 /** Avancement d'un objectif par jalons, en %. Null s'il n'y a pas de jalon. */
