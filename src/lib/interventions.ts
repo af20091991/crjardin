@@ -1,4 +1,5 @@
 import { supabase } from "@/integrations/supabase/client";
+import { fetchAllRows } from "@/lib/supabase-all-rows";
 
 export type TaskStatus = "realise" | "partiel" | "reporte" | "impossible";
 export type InterventionStatus = "brouillon" | "terminee";
@@ -55,7 +56,9 @@ export const SELECTABLE_REPORT_SECTIONS: (keyof ReportSections)[] = [
 ];
 
 export function normalizeReportSections(raw: unknown): ReportSections {
-  const src = (raw && typeof raw === "object" ? raw : {}) as Partial<Record<keyof ReportSections, unknown>>;
+  const src = (raw && typeof raw === "object" ? raw : {}) as Partial<
+    Record<keyof ReportSections, unknown>
+  >;
   const out = { ...DEFAULT_REPORT_SECTIONS };
   (Object.keys(DEFAULT_REPORT_SECTIONS) as (keyof ReportSections)[]).forEach((k) => {
     if (typeof src[k] === "boolean") out[k] = src[k] as boolean;
@@ -63,15 +66,13 @@ export function normalizeReportSections(raw: unknown): ReportSections {
   return out;
 }
 
-export const TASK_STATUS_META: Record<
-  TaskStatus,
-  { label: string; tone: string; short: string }
-> = {
-  realise: { label: "Réalisé", tone: "text-emerald-700 bg-emerald-100", short: "OK" },
-  partiel: { label: "Partiel", tone: "text-amber-700 bg-amber-100", short: "Partiel" },
-  reporte: { label: "Reporté", tone: "text-blue-700 bg-blue-100", short: "Reporté" },
-  impossible: { label: "Impossible", tone: "text-rose-700 bg-rose-100", short: "Impossible" },
-};
+export const TASK_STATUS_META: Record<TaskStatus, { label: string; tone: string; short: string }> =
+  {
+    realise: { label: "Réalisé", tone: "text-emerald-700 bg-emerald-100", short: "OK" },
+    partiel: { label: "Partiel", tone: "text-amber-700 bg-amber-100", short: "Partiel" },
+    reporte: { label: "Reporté", tone: "text-blue-700 bg-blue-100", short: "Reporté" },
+    impossible: { label: "Impossible", tone: "text-rose-700 bg-rose-100", short: "Impossible" },
+  };
 
 export const INTERVENTION_TYPES = [
   "Entretien courant",
@@ -198,22 +199,28 @@ async function uid(): Promise<string> {
 }
 
 export async function listInterventionsByClient(clientId: string): Promise<Intervention[]> {
-  const { data, error } = await supabase
-    .from("interventions")
-    .select("*")
-    .eq("client_id", clientId)
-    .order("intervention_date", { ascending: false });
-  if (error) throw error;
-  return data as Intervention[];
+  const rows = await fetchAllRows((from, to) =>
+    supabase
+      .from("interventions")
+      .select("*")
+      .eq("client_id", clientId)
+      .order("intervention_date", { ascending: false })
+      .order("id")
+      .range(from, to),
+  );
+  return rows as unknown as Intervention[];
 }
 
 export async function listAllInterventions(): Promise<Intervention[]> {
-  const { data, error } = await supabase
-    .from("interventions")
-    .select("*")
-    .order("intervention_date", { ascending: false });
-  if (error) throw error;
-  return data as Intervention[];
+  const rows = await fetchAllRows((from, to) =>
+    supabase
+      .from("interventions")
+      .select("*")
+      .order("intervention_date", { ascending: false })
+      .order("id")
+      .range(from, to),
+  );
+  return rows as unknown as Intervention[];
 }
 
 export async function getIntervention(id: string): Promise<Intervention> {
@@ -249,7 +256,11 @@ export async function createIntervention(input: {
       .select("name")
       .eq("id", input.client_id)
       .single();
-    title = buildInterventionTitle(cli?.name ?? "Client", input.intervention_type ?? null, input.intervention_date);
+    title = buildInterventionTitle(
+      cli?.name ?? "Client",
+      input.intervention_type ?? null,
+      input.intervention_date,
+    );
   } catch {
     title = null;
   }
@@ -298,13 +309,28 @@ export function buildInterventionTitle(
 
 export async function updateIntervention(
   id: string,
-  patch: Partial<Pick<Intervention,
-    "client_id" | "intervention_date" | "intervention_type" | "status"
-    | "summary" | "garden_state" | "upcoming_works" | "recommendations_text"
-    | "worksite_sheet_id" | "sent_pdf_storage_path" | "sent_to_client_at"
-    | "positive_points" | "attention_points" | "garden_evolution"
-    | "report_sections" | "hours_spent" | "ai_metadata"
-  >>,
+  patch: Partial<
+    Pick<
+      Intervention,
+      | "client_id"
+      | "intervention_date"
+      | "intervention_type"
+      | "status"
+      | "summary"
+      | "garden_state"
+      | "upcoming_works"
+      | "recommendations_text"
+      | "worksite_sheet_id"
+      | "sent_pdf_storage_path"
+      | "sent_to_client_at"
+      | "positive_points"
+      | "attention_points"
+      | "garden_evolution"
+      | "report_sections"
+      | "hours_spent"
+      | "ai_metadata"
+    >
+  >,
 ): Promise<Intervention> {
   const { data, error } = await supabase
     .from("interventions")
@@ -330,15 +356,21 @@ export async function estimateHoursSpent(interventionId: string): Promise<number
   const active = tasks.filter((t) => t.status !== "impossible" && t.status !== "reporte");
   if (active.length === 0) return 1;
 
-  const serviceIds = Array.from(new Set(active.map((t) => t.service_id).filter((v): v is string => !!v)));
+  const serviceIds = Array.from(
+    new Set(active.map((t) => t.service_id).filter((v): v is string => !!v)),
+  );
   const durations = new Map<string, number>();
   if (serviceIds.length > 0) {
     const { data: svcData } = await supabase
       .from("services")
       .select("id, standard_duration_hours")
       .in("id", serviceIds);
-    for (const s of (svcData ?? []) as Array<{ id: string; standard_duration_hours: number | null }>) {
-      if (typeof s.standard_duration_hours === "number") durations.set(s.id, s.standard_duration_hours);
+    for (const s of (svcData ?? []) as Array<{
+      id: string;
+      standard_duration_hours: number | null;
+    }>) {
+      if (typeof s.standard_duration_hours === "number")
+        durations.set(s.id, s.standard_duration_hours);
     }
   }
 
@@ -366,7 +398,11 @@ export async function completeInterventionWithHoursAutofill(
     return updateIntervention(intervention.id, { status: "terminee" });
   }
   const estimated = await estimateHoursSpent(intervention.id);
-  const meta = { ...(intervention.ai_metadata ?? {}), hours_spent_estimated: true, hours_spent_estimated_at: new Date().toISOString() };
+  const meta = {
+    ...(intervention.ai_metadata ?? {}),
+    hours_spent_estimated: true,
+    hours_spent_estimated_at: new Date().toISOString(),
+  };
   return updateIntervention(intervention.id, {
     status: "terminee",
     hours_spent: estimated,
@@ -397,10 +433,7 @@ export async function confirmHoursSpent(
  * L'intervention sort immédiatement des actions « CR à générer / à envoyer »
  * sans modifier la politique CR du client.
  */
-export async function waiveInterventionReport(
-  id: string,
-  reason?: string,
-): Promise<void> {
+export async function waiveInterventionReport(id: string, reason?: string): Promise<void> {
   const { error } = await supabase
     .from("interventions")
     .update({
@@ -495,8 +528,13 @@ export async function addPhoto(
   const { data, error } = await supabase
     .from("intervention_photos")
     .insert({
-      intervention_id: interventionId, user_id, storage_path: storagePath, position,
-      include_in_report: true, lat: coords?.lat ?? null, lng: coords?.lng ?? null,
+      intervention_id: interventionId,
+      user_id,
+      storage_path: storagePath,
+      position,
+      include_in_report: true,
+      lat: coords?.lat ?? null,
+      lng: coords?.lng ?? null,
     })
     .select()
     .single();
