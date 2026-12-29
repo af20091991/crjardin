@@ -48,7 +48,16 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
-import { Plus, Trash2, Pencil, Target, CheckCircle2, Clock, TrendingUp } from "lucide-react";
+import {
+  Plus,
+  Trash2,
+  Pencil,
+  Target,
+  CheckCircle2,
+  Clock,
+  TrendingUp,
+  CalendarDays,
+} from "lucide-react";
 import { toast } from "sonner";
 import { formatPercent } from "@/lib/format-utils";
 
@@ -62,6 +71,9 @@ type Draft = {
   completed_date: string;
   comment: string;
 };
+
+// Exercices disponibles ; un nouvel exercice apparaît ici dès qu'il est ajouté.
+const GOAL_YEARS = [2026, 2027] as const;
 
 const emptyDraft = (theme: GoalTheme): Draft => ({
   theme,
@@ -81,7 +93,11 @@ export function ObjectifsPanel({
   onClearFilter: () => void;
 }) {
   const qc = useQueryClient();
-  const goalsQ = useQuery({ queryKey: ["pilot-goals"], queryFn: listGoals });
+  const [year, setYear] = useState<number>(2026);
+  const goalsQ = useQuery({
+    queryKey: ["pilot-goals", year],
+    queryFn: () => listGoals(year),
+  });
   const allGoals = goalsQ.data ?? [];
   // Filtre « en retard » : objectif en cours dont l'échéance est dépassée.
   const lateGoals = useMemo(() => {
@@ -158,14 +174,21 @@ export function ObjectifsPanel({
       updateMut.mutate({ id: draft.id, input });
     } else {
       const pos = goals.filter((g) => g.theme === draft.theme).length + 1;
-      createMut.mutate({ ...input, position: pos });
+      createMut.mutate({ ...input, position: pos, annee: year });
     }
     setOpen(false);
   };
 
+  // Cycle au clic : en cours → réussi → échoué → abandonné → en cours.
   const cycleStatus = (g: Goal) => {
     const next: GoalStatus =
-      g.status === "en_cours" ? "termine" : g.status === "termine" ? "abandonne" : "en_cours";
+      g.status === "en_cours"
+        ? "termine"
+        : g.status === "termine"
+          ? "echoue"
+          : g.status === "echoue"
+            ? "abandonne"
+            : "en_cours";
     updateMut.mutate({
       id: g.id,
       input: {
@@ -179,19 +202,58 @@ export function ObjectifsPanel({
   return (
     <div className="space-y-6">
       {/* En-tête */}
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <h1 className="flex items-center gap-2 text-2xl font-semibold text-foreground">
+      <div className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-primary/20 bg-gradient-to-r from-primary/10 via-background to-accent/10 p-4 sm:p-5">
+        <div className="space-y-1">
+          <h1 className="flex items-center gap-2 font-serif text-2xl font-semibold text-foreground">
             <Target className="h-6 w-6 text-primary" /> Objectifs stratégiques
           </h1>
           <p className="text-sm text-muted-foreground">
             Pilotage de vos objectifs par thématique, en temps réel.
           </p>
         </div>
-        <Button onClick={() => openNew("commercial")}>
-          <Plus className="mr-1.5 h-4 w-4" /> Nouvel objectif
-        </Button>
+        <div className="flex flex-wrap items-center gap-2">
+          <div
+            role="tablist"
+            aria-label="Exercice"
+            className="inline-flex items-center gap-1 rounded-full border border-border bg-card p-1"
+          >
+            {GOAL_YEARS.map((y) => (
+              <button
+                key={y}
+                type="button"
+                role="tab"
+                aria-selected={year === y}
+                onClick={() => setYear(y)}
+                className={`flex items-center gap-1.5 rounded-full px-3 py-1 text-sm font-medium transition-colors ${
+                  year === y
+                    ? "bg-primary text-primary-foreground shadow-sm"
+                    : "text-muted-foreground hover:text-foreground"
+                }`}
+              >
+                <CalendarDays className="h-3.5 w-3.5" /> {y}
+              </button>
+            ))}
+          </div>
+          <Button onClick={() => openNew("commercial")}>
+            <Plus className="mr-1.5 h-4 w-4" /> Nouvel objectif
+          </Button>
+        </div>
       </div>
+
+      {!goalsQ.isLoading && allGoals.length === 0 && (
+        <Card className="border-dashed">
+          <CardContent className="flex flex-col items-center gap-2 p-8 text-center">
+            <Target className="h-8 w-8 text-primary/60" />
+            <p className="font-medium text-foreground">Aucun objectif pour {year}</p>
+            <p className="max-w-md text-sm text-muted-foreground">
+              Ajoutez votre premier objectif, puis répartissez-le dans une thématique.
+            </p>
+            <Button className="mt-2" onClick={() => openNew("commercial")}>
+              <Plus className="mr-1.5 h-4 w-4" /> Ajouter un objectif {year}
+            </Button>
+          </CardContent>
+        </Card>
+      )}
 
       {filter === "retard" && (
         <Card className="border-orange-200 bg-orange-50/50">
@@ -229,11 +291,18 @@ export function ObjectifsPanel({
           icon={<Clock className="h-4 w-4" />}
           label="En cours"
           value={String(stats.inProgress)}
-          sub={stats.abandoned > 0 ? `${stats.abandoned} abandonné(s)` : "Tous actifs"}
+          sub={
+            [
+              stats.failed > 0 ? `${stats.failed} échoué(s)` : null,
+              stats.abandoned > 0 ? `${stats.abandoned} abandonné(s)` : null,
+            ]
+              .filter(Boolean)
+              .join(" · ") || "Tous actifs"
+          }
         />
         <KpiTile
           icon={<CheckCircle2 className="h-4 w-4" />}
-          label="Terminés"
+          label="Réussis"
           value={String(stats.done)}
           sub={`${stats.byPriority.find((p) => p.priority === "haute")?.count ?? 0} priorité haute`}
         />

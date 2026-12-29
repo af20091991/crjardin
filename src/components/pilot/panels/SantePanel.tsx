@@ -61,7 +61,12 @@ export function SantePanel() {
   const year = currentYear();
   const now = new Date();
   const todayIso = now.toISOString().slice(0, 10);
-  const goalsQ = useQuery({ queryKey: ["pilot-goals"], queryFn: listGoals });
+  // Santé : objectifs de l'exercice en cours.
+  const anneeCourante = new Date().getFullYear();
+  const goalsQ = useQuery({
+    queryKey: ["pilot-goals", anneeCourante],
+    queryFn: () => listGoals(anneeCourante),
+  });
   const chargeRowsQ = useQuery({ queryKey: ["pilot-charge-rows"], queryFn: listChargeRows });
 
   const realEntries = useMemo(
