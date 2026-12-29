@@ -65,7 +65,6 @@ import {
   CheckCircle2,
   Clock,
   TrendingUp,
-  CalendarDays,
   ChevronUp,
   ChevronDown,
   ListChecks,
@@ -75,6 +74,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { formatPercent } from "@/lib/format-utils";
+import { usePilotYear } from "@/lib/pilot-mode";
 
 type Draft = {
   id?: string;
@@ -91,8 +91,6 @@ type Draft = {
   comment: string;
 };
 
-// Exercices disponibles ; un nouvel exercice apparaît ici dès qu'il est ajouté.
-const GOAL_YEARS = [2026, 2027] as const;
 // Statuts qui exigent un motif.
 const NEEDS_MOTIF: GoalStatus[] = ["echoue", "abandonne"];
 // Ordre du clic sur le statut : en cours → réussi → échoué → abandonné → en cours.
@@ -137,7 +135,8 @@ export function ObjectifsPanel({
   onClearFilter: () => void;
 }) {
   const qc = useQueryClient();
-  const [year, setYear] = useState<number>(2026);
+  // Exercice : sélecteur global de Pilot Pro (en haut à droite), source unique.
+  const { year } = usePilotYear();
   const goalsQ = useQuery({
     queryKey: ["pilot-goals", year],
     queryFn: () => listGoals(year),
@@ -352,7 +351,8 @@ export function ObjectifsPanel({
   };
 
   const nextYear = year + 1;
-  const canReport = (GOAL_YEARS as readonly number[]).includes(nextYear) && stats.inProgress > 0;
+  // Report possible vers l'exercice suivant, dans la limite des exercices proposés par le sélecteur.
+  const canReport = nextYear <= new Date().getFullYear() + 1 && stats.inProgress > 0;
 
   return (
     <div className="space-y-6">
@@ -367,28 +367,6 @@ export function ObjectifsPanel({
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <div
-            role="tablist"
-            aria-label="Exercice"
-            className="inline-flex items-center gap-1 rounded-full border border-border bg-card p-1"
-          >
-            {GOAL_YEARS.map((y) => (
-              <button
-                key={y}
-                type="button"
-                role="tab"
-                aria-selected={year === y}
-                onClick={() => setYear(y)}
-                className={`flex items-center gap-1.5 rounded-full px-3 py-1 text-sm font-medium transition-colors ${
-                  year === y
-                    ? "bg-primary text-primary-foreground shadow-sm"
-                    : "text-muted-foreground hover:text-foreground"
-                }`}
-              >
-                <CalendarDays className="h-3.5 w-3.5" /> {y}
-              </button>
-            ))}
-          </div>
           <Button onClick={() => openNew("commercial")}>
             <Plus className="mr-1.5 h-4 w-4" /> Nouvel objectif
           </Button>
