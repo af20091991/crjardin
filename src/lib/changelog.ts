@@ -24,6 +24,19 @@ export const THEME_LABELS: ChangeTheme[] = [
 export const CHANGELOG: ChangeEntry[] = [
   {
     date: "2026-12-29",
+    version: "3.7",
+    theme: "Général",
+    title: "Design 2.0 : finitions visuelles",
+    details: [
+      "Mode sombre plus profond, en vert très foncé plutôt que noir.",
+      "Icônes d'un seul style, à trait fin.",
+      "Transitions discrètes sur les boutons, liens et cartes.",
+      "Zones de toucher d'au moins 44 px sur écran tactile.",
+      "Présentation seule, active uniquement avec Design 2.0.",
+    ],
+  },
+  {
+    date: "2026-12-29",
     version: "3.6",
     theme: "Général",
     title: "Design 2.0 : activation et désactivation depuis Personnalisation",
