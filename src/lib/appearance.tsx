@@ -9,6 +9,7 @@ import {
 } from "react";
 import { setWeekStartDay } from "@/lib/date-utils";
 import { supabase } from "@/integrations/supabase/client";
+import { loadUiPreferenceRemote, saveUiPreferenceRemote } from "@/lib/ui-preference-sync";
 import { useAuth } from "@/hooks/use-auth";
 import { useRole } from "@/hooks/use-role";
 
@@ -673,7 +674,27 @@ export function AppearanceProvider({ children }: { children: ReactNode }) {
   // Préférence personnelle de Design 2.0 : propre à l'utilisateur connecté.
   const [uiPref, setUiPref] = useState<UiTheme>("legacy");
   useEffect(() => {
-    setUiPref(user?.id ? readUiPref(user.id) : "legacy");
+    if (!user?.id) {
+      setUiPref("legacy");
+      return;
+    }
+    const userId = user.id;
+    setUiPref(readUiPref(userId));
+    let cancelled = false;
+    void (async () => {
+      const remote = await loadUiPreferenceRemote(userId);
+      if (cancelled) return;
+      if (remote) {
+        setUiPref(remote);
+        writeUiPref(userId, remote);
+      } else {
+        // Première synchronisation : on publie le choix local existant.
+        await saveUiPreferenceRemote(userId, readUiPref(userId));
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
   }, [user?.id]);
   const appearance = useMemo(() => ({ ...simplifyAppearance(raw), ui: uiPref }), [raw, uiPref]);
   const [hydrated, setHydrated] = useState(false);
@@ -760,7 +781,10 @@ export function AppearanceProvider({ children }: { children: ReactNode }) {
   const setAppearance = useCallback(
     (patch: Partial<Appearance>) => {
       if (patch.ui !== undefined) {
-        if (user?.id) writeUiPref(user.id, patch.ui);
+        if (user?.id) {
+          writeUiPref(user.id, patch.ui);
+          void saveUiPreferenceRemote(user.id, patch.ui);
+        }
         setUiPref(patch.ui);
       }
       const globalPatch: Partial<Appearance> = { ...patch };

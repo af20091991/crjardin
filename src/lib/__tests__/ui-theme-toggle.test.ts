@@ -19,6 +19,9 @@ describe("nouvelle interface — bascule data-theme", () => {
     // Le choix ui est traité avant le contrôle administrateur et retiré du réglage global.
     expect(src).toContain("delete globalPatch.ui");
     expect(src).toContain("if (patch.ui !== undefined) {");
+    // La préférence est aussi synchronisée entre appareils via la base.
+    expect(src).toContain("saveUiPreferenceRemote(user.id, patch.ui)");
+    expect(src).toContain("loadUiPreferenceRemote(userId)");
   });
 
   it("expose le choix sur <html> et le persiste", () => {
