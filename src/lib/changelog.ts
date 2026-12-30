@@ -23,6 +23,16 @@ export const THEME_LABELS: ChangeTheme[] = [
 // Historique des évolutions de l'application — du plus récent au plus ancien.
 export const CHANGELOG: ChangeEntry[] = [
   {
+    date: "2026-12-30",
+    version: "3.9",
+    theme: "Général",
+    title: "Design 2.0 : préférence synchronisée entre appareils",
+    details: [
+      "Votre choix Design 2.0 est enregistré pour votre compte et retrouvé sur tous vos appareils.",
+      "Le réglage commun de l'équipe n'est pas modifié.",
+    ],
+  },
+  {
     date: "2026-12-29",
     version: "3.8",
     theme: "Général",
