@@ -632,6 +632,26 @@ export function applyAppearance(a: Appearance) {
   setFlag(root, "data-label-level", a.labelLevel === "full" ? null : "short");
 }
 
+// Design 2.0 est une préférence personnelle : chaque utilisateur choisit pour lui-même,
+// sur cet appareil. Elle n'est jamais écrite dans le réglage commun (app_appearance).
+const UI_PREF_KEY = (userId: string) => `pp-ui-theme:${userId}`;
+
+export function readUiPref(userId: string): UiTheme {
+  try {
+    return window.localStorage.getItem(UI_PREF_KEY(userId)) === "next" ? "next" : "legacy";
+  } catch {
+    return "legacy";
+  }
+}
+
+function writeUiPref(userId: string, ui: UiTheme) {
+  try {
+    window.localStorage.setItem(UI_PREF_KEY(userId), ui);
+  } catch {
+    /* ignore */
+  }
+}
+
 type Ctx = {
   appearance: Appearance;
   setAppearance: (patch: Partial<Appearance>) => void;
@@ -650,7 +670,12 @@ export function AppearanceProvider({ children }: { children: ReactNode }) {
   // `raw` contient tous les réglages enregistrés (y compris ceux masqués) ;
   // `appearance` est la vue effective, simplifiée pour la base minimale.
   const [raw, setRaw] = useState<Appearance>(DEFAULT_APPEARANCE);
-  const appearance = useMemo(() => simplifyAppearance(raw), [raw]);
+  // Préférence personnelle de Design 2.0 : propre à l'utilisateur connecté.
+  const [uiPref, setUiPref] = useState<UiTheme>("legacy");
+  useEffect(() => {
+    setUiPref(user?.id ? readUiPref(user.id) : "legacy");
+  }, [user?.id]);
+  const appearance = useMemo(() => ({ ...simplifyAppearance(raw), ui: uiPref }), [raw, uiPref]);
   const [hydrated, setHydrated] = useState(false);
 
   // L'apparence est désormais globale. Le premier administrateur qui initialise PP
@@ -734,9 +759,15 @@ export function AppearanceProvider({ children }: { children: ReactNode }) {
 
   const setAppearance = useCallback(
     (patch: Partial<Appearance>) => {
-      if (!isAdmin) return;
+      if (patch.ui !== undefined) {
+        if (user?.id) writeUiPref(user.id, patch.ui);
+        setUiPref(patch.ui);
+      }
+      const globalPatch: Partial<Appearance> = { ...patch };
+      delete globalPatch.ui;
+      if (!isAdmin || Object.keys(globalPatch).length === 0) return;
       setRaw((prev) => {
-        const next = { ...prev, ...patch };
+        const next = { ...prev, ...globalPatch };
         try {
           window.localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
         } catch {
@@ -745,7 +776,7 @@ export function AppearanceProvider({ children }: { children: ReactNode }) {
         return next;
       });
     },
-    [isAdmin],
+    [isAdmin, user],
   );
 
   const reset = useCallback(() => {

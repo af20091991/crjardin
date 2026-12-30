@@ -29,8 +29,8 @@ export const CHANGELOG: ChangeEntry[] = [
     title: "Design 2.0 : le bouton fonctionne",
     details: [
       "Le bouton « Design 2.0 » de Personnalisation active désormais la nouvelle présentation.",
-      "Réservé aux administrateurs : pour les autres, le bouton est désactivé.",
-      "Ce réglage est commun à toute l'équipe.",
+      "Réglage personnel : chacun choisit Design 2.0 pour son propre compte, sur cet appareil.",
+      "Le réglage commun de l'équipe n'est pas modifié.",
     ],
   },
   {
