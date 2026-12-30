@@ -719,7 +719,6 @@ function PersonnalisationPage() {
               </div>
               <Button
                 type="button"
-                disabled={!isAdmin}
                 variant={appearance.ui === "next" ? "outline" : "default"}
                 aria-pressed={appearance.ui === "next"}
                 onClick={() =>

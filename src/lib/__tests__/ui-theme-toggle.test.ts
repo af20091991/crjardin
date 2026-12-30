@@ -13,6 +13,14 @@ describe("nouvelle interface — bascule data-theme", () => {
     expect(simplifyAppearance({ ...DEFAULT_APPEARANCE, ui: "legacy" }).ui).toBe("legacy");
   });
 
+  it("Design 2.0 est une préférence par utilisateur, hors du réglage commun", () => {
+    const src = readFileSync("src/lib/appearance.tsx", "utf8");
+    expect(src).toContain("`pp-ui-theme:${userId}`");
+    // Le choix ui est traité avant le contrôle administrateur et retiré du réglage global.
+    expect(src).toContain("delete globalPatch.ui");
+    expect(src).toContain("if (patch.ui !== undefined) {");
+  });
+
   it("expose le choix sur <html> et le persiste", () => {
     const src = readFileSync("src/lib/appearance.tsx", "utf8");
     expect(src).toContain('root.setAttribute("data-theme", a.ui)');
