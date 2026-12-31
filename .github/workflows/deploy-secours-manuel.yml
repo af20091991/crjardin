@@ -1,0 +1,94 @@
+name: Deploy secours (FTPS, manuel)
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-secours
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: latest
+
+      - name: Installer les dépendances
+        run: bun install --frozen-lockfile
+
+      - name: Vérifier et construire avec la configuration Supabase du secours
+        env:
+          SUPABASE_PROJECT_ID: twvtczjoepbufltsqzzm
+          VITE_SUPABASE_PROJECT_ID: twvtczjoepbufltsqzzm
+          SUPABASE_URL: https://twvtczjoepbufltsqzzm.supabase.co
+          VITE_SUPABASE_URL: https://twvtczjoepbufltsqzzm.supabase.co
+          SUPABASE_PUBLISHABLE_KEY: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InR3dnRjempvZXBidWZsdHNxenptIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTY0ODEzNTgsImV4cCI6MjExMjA1NzM1OH0.TWTd5DimiQxRhIPbZuyUIG9hbQqRG2n2C8E94jVw6Rk
+          VITE_SUPABASE_PUBLISHABLE_KEY: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InR3dnRjempvZXBidWZsdHNxenptIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTY0ODEzNTgsImV4cCI6MjExMjA1NzM1OH0.TWTd5DimiQxRhIPbZuyUIG9hbQqRG2n2C8E94jVw6Rk
+          VITE_GOOGLE_MAPS_BROWSER_KEY: ${{ secrets.GOOGLE_MAPS_BROWSER_KEY }}
+        run: |
+          node --input-type=module <<'NODE'
+          const expected = "twvtczjoepbufltsqzzm";
+          const url = new URL(process.env.VITE_SUPABASE_URL);
+          const parts = process.env.VITE_SUPABASE_PUBLISHABLE_KEY.split(".");
+          if (url.hostname !== `${expected}.supabase.co` || parts.length !== 3) {
+            throw new Error("URL ou clé Supabase du secours invalide.");
+          }
+          const claims = JSON.parse(Buffer.from(parts[1], "base64url").toString("utf8"));
+          if (claims.ref !== expected || claims.role !== "anon") {
+            throw new Error("La clé publique ne correspond pas au projet pp-secours.");
+          }
+          if (process.env.SUPABASE_URL !== process.env.VITE_SUPABASE_URL ||
+              process.env.SUPABASE_PUBLISHABLE_KEY !== process.env.VITE_SUPABASE_PUBLISHABLE_KEY) {
+            throw new Error("Les variables Supabase serveur et navigateur divergent.");
+          }
+          console.log(`Configuration Supabase cohérente : ${expected} (secours).`);
+          NODE
+          bun run build
+
+      - name: Installer lftp
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq lftp
+
+      - name: Envoyer le build vers le dossier du secours (FTPS explicite)
+        env:
+          FTP_HOST: ${{ secrets.FTP_HOST }}
+          FTP_USER: ${{ secrets.FTP_USER }}
+          FTP_PASSWORD: ${{ secrets.FTP_PASSWORD }}
+          DEST: delagraineaujardin/secours
+        run: |
+          set -euo pipefail
+          test -f .output/server/index.mjs || { echo "Build introuvable : .output/server/index.mjs"; exit 1; }
+          date -u +%Y-%m-%dT%H:%M:%SZ > restart.txt
+          (cd .output && find . -type f -print0 | sort -z | xargs -0 sha256sum) > new-manifest.txt
+          echo "Fichiers dans le build : $(wc -l < new-manifest.txt)"
+
+          LFTP_OPTS="set ftp:ssl-force true; set ftp:ssl-protect-data true; set ssl:verify-certificate no; set ftp:passive-mode true; set net:timeout 60; set net:max-retries 10; set net:reconnect-interval-base 5; set net:reconnect-interval-multiplier 1;"
+          OPEN="open -u '$FTP_USER','$FTP_PASSWORD' ftp://$FTP_HOST:21;"
+
+          rm -f old-manifest.txt
+          lftp -e "$LFTP_OPTS set cmd:fail-exit false; $OPEN mkdir -p $DEST; cd $DEST; get .deploy-manifest.txt -o old-manifest.txt; bye" || true
+          if [ ! -s old-manifest.txt ]; then
+            rm -f old-manifest.txt
+            echo "Pas de manifeste sur le serveur : envoi complet"
+            cp new-manifest.txt changed.txt
+          else
+            comm -13 <(sort old-manifest.txt) <(sort new-manifest.txt) > changed.txt
+          fi
+          echo "Fichiers modifiés ou nouveaux : $(wc -l < changed.txt)"
+
+          rm -rf changed-build && mkdir changed-build
+          sed -E 's/^[0-9a-f]{64}  //' changed.txt | while IFS= read -r f; do
+            [ -n "$f" ] || continue
+            mkdir -p "changed-build/$(dirname "$f")"
+            cp ".output/$f" "changed-build/$f"
+          done
+
+          lftp -e "$LFTP_OPTS set mirror:parallel-transfer-count 1; set cmd:fail-exit true; $OPEN cd $DEST; mirror -R --verbose changed-build/ .; mkdir -p tmp; rm -f tmp/restart.txt; put restart.txt -o tmp/restart.txt; put new-manifest.txt -o .deploy-manifest.txt; bye"
+          echo "Envoi terminé dans $DEST."
