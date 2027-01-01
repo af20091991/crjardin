@@ -1,0 +1,26 @@
+name: Validate private Storage migration utility
+
+on:
+  push:
+    branches:
+      - chore/storage-migration-preparation
+    paths:
+      - "scripts/storage-migration/**"
+      - ".github/workflows/storage-migration-validation.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+      - name: Syntax validation
+        run: node --check scripts/storage-migration/migrate-storage.mjs
+      - name: CLI help smoke test
+        run: node scripts/storage-migration/migrate-storage.mjs --help
