@@ -58,3 +58,9 @@ jobs:
             echo "Mismatched project URL unexpectedly accepted"
             exit 1
           fi
+      - name: TypeScript validation
+        run: bun run typecheck
+      - name: ESLint validation
+        run: bun run lint
+      - name: Production build
+        run: bun run build
