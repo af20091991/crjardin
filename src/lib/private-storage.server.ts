@@ -19,6 +19,18 @@ function rootDir(): string {
   }
   return resolved;
 }
+async function assertOutsideWebroot(root: string): Promise<void> {
+  const publicPath = path.resolve(process.cwd(), "public");
+  let publicReal = publicPath;
+  try { publicReal = await realpath(publicPath); }
+  catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
+  }
+  if (root === publicReal || root.startsWith(publicReal + path.sep)) {
+    throw new Error("Private storage root must be outside the public webroot");
+  }
+}
+
 function safePath(bucket: string, key: string): string {
   if (!BUCKETS.has(bucket)) throw new Error("Unsupported private storage bucket");
   if (!key || key.includes("\0") || key.includes("\\") || key.startsWith("/") || /^[a-zA-Z]:/.test(key)) throw new Error("Invalid storage path");
