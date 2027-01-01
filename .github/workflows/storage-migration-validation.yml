@@ -23,6 +23,8 @@ concurrency:
 jobs:
   validate:
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -94,6 +96,15 @@ jobs:
         run: bun run typecheck
       - name: Format changed storage TypeScript files
         run: bunx prettier --write src/lib/private-storage.server.ts src/lib/__tests__/private-storage.test.ts
+      - name: Commit Prettier formatting on the isolated branch
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add src/lib/private-storage.server.ts src/lib/__tests__/private-storage.test.ts
+          if ! git diff --cached --quiet; then
+            git commit -m "style(storage): format private storage provider and tests"
+            git push origin "HEAD:${GITHUB_REF_NAME}"
+          fi
       - name: Upload formatted storage source
         uses: actions/upload-artifact@v4
         with:
