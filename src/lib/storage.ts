@@ -52,12 +52,18 @@ export async function compressImage(file: File, maxDim = 1600, quality = 0.8): P
 // Upload une photo compressée, renvoie le chemin de stockage
 export async function uploadInterventionPhoto(file: File): Promise<string> {
   const blob = await compressImage(file);
-  const path = `interventions/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.jpg`;
-  const { error } = await supabase.storage.from(BUCKET).upload(path, blob, {
-    cacheControl: "3600",
-    upsert: false,
-    contentType: "image/jpeg",
-  });
-  if (error) throw error;
+  const { data: auth } = await supabase.auth.getUser();
+  if (!auth.user) throw new Error("Non authentifié");
+  const path = `${auth.user.id}/interventions/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.jpg`;
+  const { tryUploadPrivateFile } = await import("@/lib/private-file-client");
+  const storedPrivately = await tryUploadPrivateFile(BUCKET, path, blob, "photo.jpg");
+  if (!storedPrivately) {
+    const { error } = await supabase.storage.from(BUCKET).upload(path, blob, {
+      cacheControl: "3600",
+      upsert: false,
+      contentType: "image/jpeg",
+    });
+    if (error) throw error;
+  }
   return path;
 }
