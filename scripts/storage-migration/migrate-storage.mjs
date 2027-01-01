@@ -158,7 +158,7 @@ async function resumeOne(item, prior, manifestPath) {
   const target=join(objectRoot,item.bucket,...safeParts(item.key));
   try {
     const st=await lstat(target);
-    if(!st.isFile() || st.isSymbolicLink() || st.size!==Number(prior.bytes)) return false;
+    if(!st.isFile() || st.isSymbolicLink() || (st.mode & 0o077)!==0 || st.size!==Number(prior.bytes)) return false;
     const digest=await hashFile(target);
     if(digest!==prior.sha256) return false;
     await appendFile(manifestPath,JSON.stringify({bucket:item.bucket,key:item.key,bytes:st.size,sha256:digest,updated_at:item.updatedAt,status:"resumed-verified",metadata:item.metadata,verified_at:new Date().toISOString()})+"\n",{mode:0o600});
@@ -184,7 +184,7 @@ async function copyOne(base,key,item,manifestPath) {
     let status="copied";
     try {
       const current=await lstat(safeTarget);
-      if(current.isFile() && !current.isSymbolicLink() && current.size===bytes && await hashFile(safeTarget)===digest) {
+      if(current.isFile() && !current.isSymbolicLink() && (current.mode & 0o077)===0 && current.size===bytes && await hashFile(safeTarget)===digest) {
         status="already-identical"; await rm(tmp,{force:true});
       } else {
         const quarantine=join(root,"quarantine",Date.now()+"-"+randomUUID(),item.bucket,...parts);
@@ -241,7 +241,7 @@ async function main() {
             try {
               const guarded=await assertNoSymlink(target);
               const info=await lstat(guarded.target);
-              if(info.isSymbolicLink() || !info.isFile() || info.size!==Number(prior.bytes) ||
+              if(info.isSymbolicLink() || !info.isFile() || (info.mode & 0o077)!==0 || info.size!==Number(prior.bytes) ||
                  (item.metadata.size != null && Number.isFinite(Number(item.metadata.size)) && Number(item.metadata.size)!==info.size) ||
                  await hashFile(guarded.target)!==prior.sha256) mismatches++;
               else resumed++;
