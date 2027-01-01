@@ -91,13 +91,13 @@ A server-only filesystem provider now exists at `src/lib/private-storage.server.
 - requires an absolute `PP_PRIVATE_STORAGE_ROOT` at runtime and refuses a root inside the public webroot;
 - allows only the six production logical buckets (empty legacy buckets are intentionally excluded);
 - validates relative object paths and rejects traversal, absolute paths, NUL bytes and backslashes;
-- checks path components for symlinks and verifies resolved paths remain under the private root;
+- checks path components for symlinks, requires private directories to remain mode 0700 and object files not to be group/world-readable, and verifies resolved paths remain under the private root;
 - writes with mode 0600 into a random temporary file, fsyncs, and uses an exclusive hard link so an existing object cannot be overwritten;
-- computes SHA-256, exposes server-side stat/open/remove primitives, and enforces the known bucket size limits;
+- computes SHA-256, exposes server-side stat/open/remove/list primitives, and enforces the known bucket size limits;
 - validates file signatures for the audited formats, including JPEG, PNG, WEBP, HEIC, PDF, JSON, ZIP and XLSX; the SQL audit found two XLSX files in `pp-backups`.
 - never creates public URLs or serves files itself.
 
-Focused Bun tests were added in `src/lib/__tests__/private-storage.test.ts` for SHA-256, write/read metadata, duplicate prevention, traversal, symlink rejection, MIME mismatch, file signatures, streaming reads, deletion, size limits and XLSX backup objects. GitHub Actions run 53109829411 completed successfully: dependency installation, private storage unit tests, migration utility syntax, CLI smoke test and project-isolation guards all passed. A subsequent run (53109893734), including the public-webroot guard, also completed successfully; dependency installation, private storage tests, syntax validation, CLI smoke test and project-isolation guards all passed. The run 53111105578 also succeeded after the symlink test was corrected.
+Focused Bun tests were added in `src/lib/__tests__/private-storage.test.ts` for SHA-256, write/read metadata, duplicate prevention, traversal, symlink rejection, directory/file permissions, MIME mismatch, file signatures, streaming reads, listing, deletion, size limits and XLSX backup objects. GitHub Actions run 53109829411 completed successfully: dependency installation, private storage unit tests, migration utility syntax, CLI smoke test and project-isolation guards all passed. A subsequent run (53109893734), including the public-webroot guard, also completed successfully; dependency installation, private storage tests, syntax validation, CLI smoke test and project-isolation guards all passed. The run 53111105578 also succeeded after the symlink test was corrected.
 
 This is deliberately a provider prototype, not an application cutover. No existing browser or server Storage consumer has been switched to it. Authorization, opaque download-token issuance, signed-link compatibility and consumer-by-consumer migration remain mandatory before it can be used by production.
 
@@ -121,3 +121,6 @@ The implementation work has been carried onto `feat/o2switch-private-storage-lat
 Run 53114100073 passed all existing focused checks after adding XLSX support: dependency installation, private-storage tests, migration script syntax, shell syntax, CLI help and project-isolation guards. The workflow was then extended to include the repository TypeScript check, ESLint and production build; run 53114193869 is validating those additional checks.
 
 The provider remains an isolated server-side primitive. It is not yet a production storage service: no browser or server consumer has been redirected, and there is no authenticated download/upload boundary or revocable token system.
+
+
+The migration utility now includes a read-only `--verify-local` mode. It re-enumerates source objects and checks each local file against its successful manifest record, source `updated_at`, byte count and SHA-256. It is intended for the final post-transfer audit and must only be run after the background copy process has stopped.
