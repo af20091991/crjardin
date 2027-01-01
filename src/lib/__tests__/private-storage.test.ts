@@ -69,6 +69,18 @@ describe("private filesystem storage", () => {
     await expect(storage.putPrivateObject("client-plannings", "plan.pdf", new Uint8Array(15 * 1024 * 1024 + 1), "application/pdf")).rejects.toThrow();
   });
 
+  test("lists private objects by validated bucket and prefix", async () => {
+    const storage = await setup();
+    const bytes = new Uint8Array([0xff, 0xd8, 0xff, 0xd9]);
+    await storage.putPrivateObject("chantier-photos", "client-a/photo.jpg", bytes, "image/jpeg");
+    await storage.putPrivateObject("chantier-photos", "client-b/photo.jpg", bytes, "image/jpeg");
+    const all = await storage.listPrivateObjects("chantier-photos");
+    const scoped = await storage.listPrivateObjects("chantier-photos", "client-a/");
+    expect(all.map((item) => item.path)).toEqual(["client-a/photo.jpg", "client-b/photo.jpg"]);
+    expect(scoped.map((item) => item.path)).toEqual(["client-a/photo.jpg"]);
+    await expect(storage.listPrivateObjects("chantier-photos", "../")).rejects.toThrow();
+  });
+
   test("opens and removes a verified private object", async () => {
     const storage = await setup();
     const bytes = new Uint8Array([0xff, 0xd8, 0xff, 0xd9]);
