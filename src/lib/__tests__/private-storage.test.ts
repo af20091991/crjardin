@@ -25,7 +25,7 @@ describe("private filesystem storage", () => {
     const bytes = new TextEncoder().encode("%PDF-1.7 test");
     const result = await storage.putPrivateObject("client-plannings", "client-a/plan.pdf", bytes, "application/pdf");
     expect(result.size).toBe(bytes.byteLength);
-    expect(result.sha256).toBe("5e5e3d3f0b2f3d9b8a2c2d5a5a2c4b8f");
+    expect(result.sha256).toBe("eddc31937fbdaf708e866af0d20b9fb8c79dd001881c8a11e4c617f2882e779f");
     const stat = await storage.statPrivateObject("client-plannings", "client-a/plan.pdf");
     expect(stat.size).toBe(bytes.byteLength);
     expect(stat.sha256).toBe(result.sha256);
