@@ -1,0 +1,136 @@
+import { createServerFn } from "@tanstack/react-start";
+import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+
+const BUCKETS = new Set([
+  "chantier-photos",
+  "client-premium",
+  "intervention-reports",
+  "client-plannings",
+  "ap-orders",
+  "pp-backups",
+]);
+
+type DbQuery = {
+  eq: (column: string, value: string) => DbQuery;
+  contains: (column: string, value: unknown) => DbQuery;
+  maybeSingle: () => PromiseLike<{ data: Record<string, unknown> | null; error: unknown }>;
+};
+type AdminDb = {
+  from: (table: string) => { select: (columns: string) => DbQuery };
+  storage: {
+    from: (bucket: string) => {
+      createSignedUrl: (
+        path: string,
+        expiresIn: number,
+      ) => PromiseLike<{ data: { signedUrl: string } | null; error: { message: string } | null }>;
+    };
+  };
+};
+
+async function exists(query: DbQuery): Promise<boolean> {
+  const { data, error } = await query.maybeSingle();
+  return !error && Boolean(data);
+}
+
+async function isAdmin(db: AdminDb, userId: string): Promise<boolean> {
+  return exists(
+    db.from("user_roles").select("role").eq("user_id", userId).eq("role", "admin"),
+  );
+}
+
+/** Verify that this exact logical path is referenced by a record owned by the caller. */
+async function ownsStorageObject(
+  db: AdminDb,
+  bucket: string,
+  objectPath: string,
+  userId: string,
+): Promise<boolean> {
+  if (bucket === "chantier-photos") {
+    return (
+      (await exists(
+        db.from("intervention_photos").select("id").eq("storage_path", objectPath).eq("user_id", userId),
+      )) ||
+      (await exists(
+        db.from("worksite_sheets").select("id").eq("user_id", userId).contains("photos", [objectPath]),
+      )) ||
+      (await exists(
+        db.from("subcontractor_mission_photos").select("id").eq("storage_path", objectPath).eq("user_id", userId),
+      ))
+    );
+  }
+  if (bucket === "client-premium") {
+    return exists(
+      db.from("client_premium_documents").select("id").eq("storage_path", objectPath).eq("user_id", userId),
+    );
+  }
+  if (bucket === "intervention-reports") {
+    return (
+      (await exists(
+        db.from("interventions").select("id").eq("pdf_storage_path", objectPath).eq("user_id", userId),
+      )) ||
+      (await exists(
+        db.from("intervention_report_history").select("id").eq("pdf_storage_path", objectPath).eq("user_id", userId),
+      ))
+    );
+  }
+  if (bucket === "client-plannings") {
+    return exists(
+      db.from("clients").select("id").eq("ceev_planning_path", objectPath).eq("user_id", userId),
+    );
+  }
+  if (bucket === "ap-orders") {
+    return exists(
+      db.from("ap_order_sends").select("id").eq("pdf_path", objectPath).eq("sent_by", userId),
+    );
+  }
+  if (bucket === "pp-backups") return isAdmin(db, userId);
+  return false;
+}
+
+/**
+ * Authenticated read bridge for existing PP storage call sites.
+ * Ownership is checked against the business record before a one-hour URL is issued.
+ * Local files use the private filesystem route; uncopied files retain a Supabase fallback.
+ */
+export const getAuthenticatedPrivateFileUrl = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((data: { bucket: string; path: string }) => {
+    if (!BUCKETS.has(data.bucket)) throw new Error("Conteneur de fichier non autorisé");
+    if (
+      !data.path ||
+      data.path.length > 1024 ||
+      data.path.startsWith("/") ||
+      data.path.includes("\\") ||
+      data.path.includes("\0") ||
+      data.path.split("/").some((part) => !part || part === "." || part === "..")
+    ) {
+      throw new Error("Chemin de fichier invalide");
+    }
+    return data;
+  })
+  .handler(async ({ data, context }): Promise<{ url: string }> => {
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const db = supabaseAdmin as unknown as AdminDb;
+    const authorized = await ownsStorageObject(db, data.bucket, data.path, context.userId);
+    if (!authorized) throw new Error("Accès refusé à ce fichier");
+
+    const { tryCreatePrivateFileUrl } = await import("@/lib/private-file-access.server");
+    const privateUrl = await tryCreatePrivateFileUrl({
+      bucket: data.bucket,
+      objectPath: data.path,
+      ownerUserId: context.userId,
+      audience: "authenticated",
+      purpose: "téléchargement authentifié",
+      expiresInSeconds: 60 * 60,
+      createdBy: context.userId,
+    });
+    if (privateUrl) return { url: privateUrl };
+
+    const { data: signed, error } = await db.storage
+      .from(data.bucket)
+      .createSignedUrl(data.path, 60 * 60);
+    if (error || !signed?.signedUrl) {
+      throw error ?? new Error("Fichier indisponible");
+    }
+    return { url: signed.signedUrl };
+  });
