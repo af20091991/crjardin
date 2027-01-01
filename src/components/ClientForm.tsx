@@ -34,6 +34,7 @@ import {
 } from "@/lib/clients";
 import { createCeevPlanningUpload, finalizeCeevPlanningUpload, deleteCeevPlanning } from "@/lib/client-portal.functions";
 import { toast } from "sonner";
+import { supabase } from "@/integrations/supabase/client";
 import { ClientAcquisitionField } from "@/components/clients/ClientAcquisitionField";
 import { Loader2, Plus, X, FileText, Upload, Trash2 } from "lucide-react";
 
