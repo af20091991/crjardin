@@ -1,7 +1,7 @@
 /** Server-only private filesystem provider. Never import from browser code. */
 import { createHash, randomUUID } from "node:crypto";
 import { createReadStream } from "node:fs";
-import { lstat, mkdir, open, realpath, rename, rm } from "node:fs/promises";
+import { link, lstat, mkdir, open, realpath, rm, unlink } from "node:fs/promises";
 import path from "node:path";
 
 const BUCKETS = new Set(["ap-orders","chantier-photos","client-plannings","client-premium","intervention-reports","pp-backups"]);
@@ -53,9 +53,9 @@ export async function putPrivateObject(bucket: string, key: string, bytes: Uint8
   try {
     const handle = await open(temp, "wx", 0o600);
     try { await handle.writeFile(bytes); await handle.sync(); } finally { await handle.close(); }
-    try { await lstat(target); throw new Error("Object already exists; overwrite forbidden"); }
-    catch (error) { if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error; }
-    await rename(temp, target);
+    // link() is atomic and exclusive: unlike rename(), it cannot overwrite an existing target.
+    await link(temp, target);
+    await unlink(temp);
     return {bucket, path:key, size:bytes.byteLength, sha256:hash, contentType:detected};
   } catch (error) { await rm(temp,{force:true}).catch(()=>undefined); throw error; }
 }
