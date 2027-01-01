@@ -245,6 +245,7 @@ export function PremiumExchange({
     setSending(true);
     try {
       let uploaded: { path: string; filename: string; size: number; type: string } | null = null;
+      let messageSaved = false;
       if (attachment) {
         const problem = attachmentError(attachment);
         if (problem) throw new Error(problem);
