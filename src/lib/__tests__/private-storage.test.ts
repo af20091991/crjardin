@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, test } from "bun:test";
-import { mkdtemp, rm } from "node:fs/promises";
+import { mkdtemp, mkdir, rm, symlink } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 
@@ -11,6 +11,23 @@ afterEach(async () => {
   testRoot = "";
   if (originalRoot === undefined) delete process.env.PP_PRIVATE_STORAGE_ROOT;
   else process.env.PP_PRIVATE_STORAGE_ROOT = originalRoot;
+
+  test("rejects symlinked parent directories and public webroot roots", async () => {
+    const storage = await setup();
+    const outside = await mkdtemp(path.join(tmpdir(), "pp-storage-outside-"));
+    try {
+      await mkdir(path.join(testRoot, "chantier-photos"), { recursive: true });
+      await symlink(outside, path.join(testRoot, "chantier-photos", "linked"));
+      const bytes = new TextEncoder().encode("image");
+      await expect(storage.putPrivateObject("chantier-photos", "linked/escape.jpg", bytes, "image/jpeg")).rejects.toThrow();
+      const publicRoot = path.join(process.cwd(), "public", "pp-private-storage-test");
+      process.env.PP_PRIVATE_STORAGE_ROOT = publicRoot;
+      await expect(storage.putPrivateObject("chantier-photos", "blocked.jpg", bytes, "image/jpeg")).rejects.toThrow();
+    } finally {
+      await rm(outside, { recursive: true, force: true });
+    }
+  });
+
 });
 
 async function setup() {
