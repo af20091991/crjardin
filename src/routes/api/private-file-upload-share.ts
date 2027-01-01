@@ -119,7 +119,7 @@ export const Route = createFileRoute("/api/private-file-upload-share")({
         if (parts.length !== 2 || parts[0] !== client.id || !/^client-[a-z0-9-]+\.[a-z0-9]{2,8}$/i.test(parts[1])) {
           return Response.json({ error: "invalid_path" }, { status: 400 });
         }
-        let referenceChecks;
+        let referenceChecks: Array<{ data: unknown | null; error: unknown }>;
         if (bucket === "client-premium") {
           const messageDb = supabaseAdmin as unknown as {
             from: (table: string) => {
