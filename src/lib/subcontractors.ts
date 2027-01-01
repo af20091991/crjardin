@@ -254,8 +254,8 @@ export async function deleteMission(id: string): Promise<void> {
     .eq("mission_id", id);
   const { tryRemovePrivateFile } = await import("@/lib/private-file-client");
   for (const photo of photos ?? []) {
-    await tryRemovePrivateFile("chantier-photos", photo.storage_path).catch(() => false);
-    await supabase.storage.from("chantier-photos").remove([photo.storage_path]);
+    const removedPrivately = await tryRemovePrivateFile("chantier-photos", photo.storage_path).catch(() => false);
+    if (!removedPrivately) await supabase.storage.from("chantier-photos").remove([photo.storage_path]);
   }
   const { error } = await supabase.from("subcontractor_missions").delete().eq("id", id);
   if (error) throw error;
