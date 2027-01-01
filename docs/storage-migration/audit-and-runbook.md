@@ -205,7 +205,7 @@ Aucune bascule ne doit être déclarée réussie tant que tous les consommateurs
 
 ## Outil de copie préparé
 
-Fichiers de l'outil de copie conservés sur la branche d'implémentation isolée `feat/o2switch-private-storage-current`, créée depuis le `main` actualisé (aucun retard sur `main`) :
+Fichiers de l'outil de copie conservés sur la branche d'implémentation isolée `feat/o2switch-private-storage-latest-main`, créée depuis le `main` actualisé (aucun retard sur `main`) :
 - `scripts/storage-migration/migrate-storage.mjs`
 - `scripts/storage-migration/README.md`
 - `scripts/storage-migration/VALIDATION.md`
@@ -223,7 +223,7 @@ Bootstrap unique prévu pour le Terminal cPanel :
 
 ```bash
 curl --fail --location --silent --show-error \\
-  https://raw.githubusercontent.com/af20091991/crjardin/feat/o2switch-private-storage-current/scripts/storage-migration/run-on-o2switch.sh \\
+  https://raw.githubusercontent.com/af20091991/crjardin/feat/o2switch-private-storage-latest-main/scripts/storage-migration/run-on-o2switch.sh \\
   -o "$HOME/pp-storage-migration-bootstrap.sh" && bash "$HOME/pp-storage-migration-bootstrap.sh"
 ```
 
