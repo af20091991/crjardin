@@ -327,3 +327,10 @@ La revue du provider a détecté puis corrigé trois points : double contrôle i
 ## Dernier contrôle CI — 1er janvier 2027
 
 Le run GitHub Actions **53111969769** est terminé avec succès sur le commit `edbefb3556d45b332c1e4cfa69c0c3af0f34b78c`. Toutes les étapes sont vertes : installation, tests unitaires du provider, syntaxe Node/Bash, aide CLI et contrôles d'isolation des projets. Les mises à jour documentaires qui suivent ne changent pas le code testé.
+
+
+## Revue de sécurité du chemin d'écriture — 1er janvier 2027
+
+La revue a détecté un risque de suivi de lien symbolique pendant la création des répertoires : une création récursive pouvait toucher une cible externe avant le contrôle ultérieur. Le provider a été corrigé pour créer et vérifier chaque composant séparément et refuser les symlinks dans les ancêtres existants de la racine configurée. Les tests de non-effet extérieur et de racine symlinkée sont désormais inclus.
+
+Le run CI **53116829107**, sur le commit `05878ccc2ab568ff6bbf27a20d3c9724331cfa32`, est réussi : tests du provider, syntaxe de l'outil, aide CLI et contrôles d'isolation sont tous verts. Ce résultat valide uniquement le prototype serveur et l'utilitaire ; il ne valide ni le transfert complet sur o2switch ni une bascule de l'application.
