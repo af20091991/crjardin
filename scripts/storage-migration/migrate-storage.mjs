@@ -173,7 +173,8 @@ async function main() {
   const stamp=new Date().toISOString().replace(/[:.]/g,"-");
   const manifestPath=join(root,"manifests","storage-migration-"+stamp+".jsonl");
   const handle=copyMode?await open(manifestPath,"a",0o600):null;
-  const resumeIndex=copyMode?await loadResumeIndex():new Map();\n  let total=0,totalBytes=0,copied=0,identical=0,resumed=0,errors=0;
+  const resumeIndex=copyMode?await loadResumeIndex():new Map();
+  let total=0,totalBytes=0,copied=0,identical=0,resumed=0,errors=0;
   try {
     for(const bucket of buckets) {
       log("Début bucket "+bucket); let count=0,size=0;
