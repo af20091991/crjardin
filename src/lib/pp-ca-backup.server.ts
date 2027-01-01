@@ -77,13 +77,28 @@ async function listCaYears(owner: string): Promise<number[]> {
 export async function listBackupFiles() {
   const { data, error } = await db.storage.from(BUCKET).list(FOLDER, { limit: 100 });
   if (error) throw error;
-  return (data ?? [])
-    .filter((f) => /^Backup_CA_\d{4}-S\d{2}\.xlsx$/.test(f.name))
-    .map((f) => ({
+  const byName = new Map<
+    string,
+    { name: string; createdAt: string | null; size: number }
+  >();
+  for (const f of data ?? []) {
+    if (!/^Backup_CA_\d{4}-S\d{2}\.xlsx$/.test(f.name)) continue;
+    byName.set(f.name, {
       name: f.name,
       createdAt: f.updated_at ?? f.created_at ?? null,
       size: Number((f.metadata as { size?: number } | null)?.size ?? 0),
-    }));
+    });
+  }
+  if (process.env.PP_PRIVATE_STORAGE_ROOT) {
+    const { listPrivateObjects } = await import("@/lib/private-storage.server");
+    const local = await listPrivateObjects(BUCKET, FOLDER);
+    for (const f of local) {
+      const name = f.path.split("/").pop() ?? "";
+      if (!/^Backup_CA_\d{4}-S\d{2}\.xlsx$/.test(name)) continue;
+      byName.set(name, { name, createdAt: f.modifiedAt, size: f.size });
+    }
+  }
+  return [...byName.values()];
 }
 
 export async function listBackupRuns(limit = 10): Promise<BackupRun[]> {
@@ -119,18 +134,44 @@ export async function runCaBackup(trigger: "auto" | "manual", triggeredBy: strin
     });
     const name = backupFileName(now, year);
     const path = `${FOLDER}/${name}`;
-    const { error: upErr } = await db.storage.from(BUCKET).upload(path, buffer, {
-      upsert: true,
-      contentType: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-    });
-    if (upErr) throw upErr;
+    if (process.env.PP_PRIVATE_STORAGE_ROOT) {
+      const { replacePrivateObject } = await import("@/lib/private-storage.server");
+      await replacePrivateObject(
+        BUCKET,
+        path,
+        buffer,
+        "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+      );
+    } else {
+      const { error: upErr } = await db.storage.from(BUCKET).upload(path, buffer, {
+        upsert: true,
+        contentType: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+      });
+      if (upErr) throw upErr;
+    }
 
     // Rotation uniquement après un upload réussi : on garde les 2 plus récents.
-    const files = await listBackupFiles();
-    const stale = filesToDelete(files).map((f) => `${FOLDER}/${f.name}`);
-    if (stale.length) {
-      const { error: rmErr } = await db.storage.from(BUCKET).remove(stale);
-      if (rmErr) throw rmErr;
+    // En mode privé, ne jamais purger les copies source Supabase avant approbation explicite.
+    if (process.env.PP_PRIVATE_STORAGE_ROOT) {
+      const { listPrivateObjects, removePrivateObject } = await import("@/lib/private-storage.server");
+      const local = await listPrivateObjects(BUCKET, FOLDER);
+      const localFiles = local
+        .filter((f) => /^ca\/Backup_CA_\d{4}-S\d{2}\.xlsx$/.test(f.path))
+        .map((f) => ({
+          name: f.path.split("/").pop()!,
+          createdAt: f.modifiedAt,
+          size: f.size,
+        }));
+      for (const stale of filesToDelete(localFiles)) {
+        await removePrivateObject(BUCKET, `${FOLDER}/${stale.name}`);
+      }
+    } else {
+      const files = await listBackupFiles();
+      const stale = filesToDelete(files).map((f) => `${FOLDER}/${f.name}`);
+      if (stale.length) {
+        const { error: rmErr } = await db.storage.from(BUCKET).remove(stale);
+        if (rmErr) throw rmErr;
+      }
     }
 
     const size = buffer.byteLength;
