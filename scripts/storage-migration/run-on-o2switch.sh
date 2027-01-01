@@ -72,12 +72,13 @@ echo "=== INVENTAIRE SANS COPIE ==="
 
 echo
 echo "=== COPIE VERS LE STOCKAGE PRIVÉ (AUCUNE SUPPRESSION SOURCE) ==="
+COPY_STARTED="$(date +%s)"
 set +e
 "$NODE" "$SCRIPT" --copy
 COPY_STATUS=$?
 set -e
 
-MANIFEST="$(find "$STORAGE/manifests" -maxdepth 1 -type f -name 'storage-migration-*.jsonl' -printf '%T@ %p\n' | sort -nr | head -n 1 | cut -d' ' -f2-)"
+MANIFEST="$(find "$STORAGE/manifests" -maxdepth 1 -type f -name 'storage-migration-*.jsonl' -printf '%T@ %p\n' | awk -v since="$COPY_STARTED" '$1 >= since { $1=""; sub(/^ /,""); print }' | sort -r | head -n 1)"
 if [[ -n "$MANIFEST" && -f "$MANIFEST" ]]; then
   echo
   echo "=== CONTROLE DU MANIFESTE ==="
