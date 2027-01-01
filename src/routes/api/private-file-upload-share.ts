@@ -128,6 +128,8 @@ export const Route = createFileRoute("/api/private-file-upload-share")({
           if (!premium?.enabled) return Response.json({ error: "premium_disabled" }, { status: 403 });
         }
         try {
+          const { revokePrivateFileTokensForObject } = await import("@/lib/private-file-access.server");
+          await revokePrivateFileTokensForObject(bucket, objectPath).catch(() => undefined);
           const { removePrivateObject } = await import("@/lib/private-storage.server");
           await removePrivateObject(bucket, objectPath);
           return Response.json({ ok: true }, { status: 200, headers: { "Cache-Control": "no-store" } });
