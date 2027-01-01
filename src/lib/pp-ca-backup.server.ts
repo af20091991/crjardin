@@ -142,7 +142,7 @@ export async function runCaBackup(trigger: "auto" | "manual", triggeredBy: strin
       await replacePrivateObject(
         BUCKET,
         path,
-        buffer,
+        new Uint8Array(buffer),
         "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
       );
     } else {
