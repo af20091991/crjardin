@@ -55,7 +55,8 @@ fi
 
 mkdir -p "$STORAGE" "$TOOLS" "$STORAGE/objects" "$STORAGE/staging" "$STORAGE/quarantine" "$STORAGE/manifests" "$STORAGE/logs" "$HOME_DIR/.config"
 chmod 700 "$STORAGE" "$TOOLS" "$STORAGE/objects" "$STORAGE/staging" "$STORAGE/quarantine" "$STORAGE/manifests" "$STORAGE/logs" "$HOME_DIR/.config"
-exec > >(tee -a "$LOG") 2>&1
+exec >> "$LOG" 2>&1
+trap 'status=$?; trap - EXIT; echo; echo "=== FIN DU JOURNAL (code $status) ==="; cat "$LOG"; exit "$status"' EXIT
 
 echo "=== Pilot Pro — préparation de la copie privée ==="
 echo "Node : $("$NODE" --version)"
@@ -128,6 +129,6 @@ fi
 echo
 echo "Statut de copie : $COPY_STATUS"
 echo "Journal complet : $LOG"
-echo "Manifeste : \${MANIFEST:-non créé}"
+echo "Manifeste : ${MANIFEST:-non créé}"
 echo "Les fichiers source Supabase et les références en base n'ont pas été modifiés."
 exit "$COPY_STATUS"
