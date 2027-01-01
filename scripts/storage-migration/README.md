@@ -103,3 +103,14 @@ node scripts/storage-migration/migrate-storage.mjs --project=pp-secours --copy -
 ```
 
 **Important :** ne pas définir `PP_STORAGE_MIGRATION_ENV` vers la configuration production lors d'une exécution secondaire. Le contrôle d'hôte arrêtera le script avant tout transfert si la mauvaise configuration est utilisée. Le mode production conserve son chemin historique `objects/<bucket>/` et ses manifestes existants.
+
+
+## Vérification finale sans téléchargement
+
+Après la fin des processus de copie, exécuter :
+
+```bash
+node "$HOME/pp-private-storage/tools/migrate-storage.mjs" --verify-local
+```
+
+Ce mode relit l'inventaire Supabase, puis vérifie pour chaque objet le manifeste de copie, la date source `updated_at`, la taille locale et le SHA-256 du fichier privé. Il ne télécharge rien, ne modifie aucun fichier ni aucune donnée Supabase. Le code de sortie est 0 uniquement si tous les objets inventoriés ont un fichier local correspondant ; sinon il retourne 2 et compte les absents/non à jour et les fichiers incohérents.
