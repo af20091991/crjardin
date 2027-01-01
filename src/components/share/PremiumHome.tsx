@@ -249,8 +249,12 @@ export function PremiumExchange({
         const problem = attachmentError(attachment);
         if (problem) throw new Error(problem);
         const target = await createSharedPremiumDocumentUpload({ data: { token, filename: attachment.name, size: attachment.size } });
-        const { error } = await supabase.storage.from("client-premium").uploadToSignedUrl(target.path, target.token, attachment);
-        if (error) throw new Error(`Envoi de la pièce jointe impossible : ${error.message}`);
+        const { tryUploadSharedPrivateFile } = await import("@/lib/private-file-client");
+        const storedPrivately = await tryUploadSharedPrivateFile(token, "client-premium", target.path, attachment);
+        if (!storedPrivately) {
+          const { error } = await supabase.storage.from("client-premium").uploadToSignedUrl(target.path, target.token, attachment);
+          if (error) throw new Error(`Envoi de la pièce jointe impossible : ${error.message}`);
+        }
         uploaded = { path: target.path, filename: attachment.name, size: attachment.size, type: attachment.type };
       }
       await addClientMessage({ data: { token, interventionId: null, kind: "question", content: `Demande : ${requestType}${message.trim() ? `\n\n${message.trim()}` : ""}`, authorName: client.name, attachment: uploaded } });
