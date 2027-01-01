@@ -123,3 +123,15 @@ GitHub Actions run **53116829107** on commit `05878ccc2ab568ff6bbf27a20d3c972433
 ## Validation TypeScript applicative — 1er janvier 2027
 
 Le workflow CI a été étendu avec `bunx tsc --noEmit`. Le premier passage a révélé que le projet TypeScript incluait les fichiers de tests Bun, dont le module de test n'est pas déclaré dans le projet de types applicatif. Le dossier `src/lib/__tests__` est maintenant exclu de la compilation applicative ; les tests restent exécutés séparément par Bun. Le run **53117218536** a réussi : tests Bun (4/4), TypeScript, syntaxe Node/Bash, aide CLI et garde-fous d'isolation.
+
+
+## Access capability foundation — 1 January 2027
+
+A first database and server-side foundation has been added for replacing Supabase signed URLs:
+
+- Migration `20270101110000_private_file_access_tokens.sql` creates a private token registry. It stores only SHA-256 digests, limits tokens to the six supported logical buckets, records audience/purpose/owner/expiry/revocation metadata, enables RLS, and grants table access only to `service_role`.
+- `src/lib/private-file-access.server.ts` issues cryptographically random opaque tokens, persists only their digest, validates expiry/revocation on resolution, and supports revocation. The caller is explicitly responsible for authorizing the business object before issuing a token (client ownership, intervention ownership, share-token validity, suspension and expiry checks).
+- `private-storage.server.ts` now also supports async-iterable streaming uploads, enforces bucket limits while consuming chunks, computes SHA-256 incrementally and atomically installs the completed object without buffering the whole upload in memory.
+- A streaming-upload regression test covers byte count, hash parity and size-limit enforcement.
+
+These are reusable foundations, not yet a production download endpoint or consumer migration. The token table migration has not been applied to the live Supabase database; no application flow issues or consumes these tokens yet. Existing Supabase signed URLs remain in use until the route, authorization checks and all call sites are migrated and tested.
