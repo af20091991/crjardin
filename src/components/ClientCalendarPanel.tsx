@@ -35,6 +35,8 @@ export function ClientCalendarPanel({ client, canEdit }: { client: Client; canEd
       return;
     }
     setBusy(true);
+    let targetPath: string | null = null;
+    let finalized = false;
     try {
       const target = await createCeevPlanningUpload({ data: { clientId: client.id, filename: file.name, size: file.size } });
       const { tryUploadPrivateFile } = await import("@/lib/private-file-client");
