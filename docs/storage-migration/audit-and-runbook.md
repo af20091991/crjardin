@@ -101,10 +101,10 @@ Le projet secondaire contient aussi les buckets vides `cha`, `chan`, `clien` et 
 
 Les tables `storage.objects` et `storage.buckets` ont RLS activé sur les deux projets.
 
-- **Production :** neuf policies sur `storage.objects`. Elles accordent des accès authentifiés spécifiques : lecture et upload des photos chantier, lecture des PDF de rapports, accès Premium réservé aux éditeurs, gestion des sauvegardes CA réservée aux administrateurs et lecture SST ciblée pour les prestataires assignés.
+- **Production :** dix policies sur `storage.objects`. Elles accordent des accès authentifiés spécifiques : lecture et upload des photos chantier, lecture des PDF de rapports, accès Premium réservé aux éditeurs, gestion des sauvegardes CA réservée aux administrateurs et lecture SST ciblée pour les prestataires assignés.
 - **Projet secondaire :** aucune policy `storage.objects` n'est définie, bien que RLS soit activé. Les accès authentifiés via l'API Storage ne doivent pas être considérés comme équivalents à ceux de production. La clé service_role utilisée par le script de migration contourne RLS, mais cela ne valide pas le fonctionnement de l'application avec les comptes utilisateurs.
 
-Toute solution de stockage de remplacement devra reproduire les autorisations par rôle et par objet, et non simplement rendre les fichiers privés. Les URL signées devront être émises après vérification des mêmes droits côté serveur. Les neuf policies de production sont une référence fonctionnelle à préserver lors de la future refonte.
+Toute solution de stockage de remplacement devra reproduire les autorisations par rôle et par objet, et non simplement rendre les fichiers privés. Les URL signées devront être émises après vérification des mêmes droits côté serveur. Les dix policies de production sont une référence fonctionnelle à préserver lors de la future refonte.
 
 ### Consommateurs Storage repérés dans le code applicatif
 
@@ -340,3 +340,8 @@ L'agrégation SQL des métadonnées de `storage.objects` en production confirme 
 - `pp-backups` : 5 480 JSON et 2 XLSX.
 
 Le projet secondaire contient les mêmes formats pour ses 1 574 objets. Cette vérification a détecté un oubli du prototype : les fichiers XLSX des sauvegardes n'étaient pas acceptés. Le provider a été étendu au MIME `application/vnd.openxmlformats-officedocument.spreadsheetml.sheet` et à la signature ZIP ; un test dédié a été ajouté. Aucun objet n'a été modifié.
+
+
+### Rectification du comptage des policies — 1er janvier 2027
+
+Une nouvelle lecture directe de `pg_policies` confirme **10 policies** sur `storage.objects` en production (et non 9 comme indiqué dans une première version de cet audit) : 1 policy admin `pp-backups`, 1 lecture des rapports par membres approuvés, 1 lecture SST ciblée, 2 policies de photos chantier, 1 insertion de rapports, et 4 policies Premium. La policy `Authenticated read chantier photos` autorise toutefois la lecture à tout utilisateur authentifié ; la policy SST ciblée n'est donc pas, à elle seule, une restriction effective supplémentaire pour ces photos. Ce comportement existant doit être documenté et préservé pendant la migration, sans l'élargir.
