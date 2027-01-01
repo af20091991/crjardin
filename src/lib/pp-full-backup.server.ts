@@ -21,19 +21,38 @@ function parisDate(now: Date): string {
 
 async function upload(path: string, data: unknown): Promise<number> {
   const body = new TextEncoder().encode(JSON.stringify(data));
-  const { error } = await db.storage
-    .from(BUCKET)
-    .upload(path, body, { upsert: true, contentType: "application/json" });
-  if (error) throw error;
+  if (process.env.PP_PRIVATE_STORAGE_ROOT) {
+    const { replacePrivateObject } = await import("@/lib/private-storage.server");
+    await replacePrivateObject(BUCKET, path, body, "application/json");
+  } else {
+    const { error } = await db.storage
+      .from(BUCKET)
+      .upload(path, body, { upsert: true, contentType: "application/json" });
+    if (error) throw error;
+  }
   return body.byteLength;
 }
 
 async function purgeOld(now: Date) {
+  const limit = parisDate(new Date(now.getTime() - RETENTION_DAYS * 86_400_000));
+  if (process.env.PP_PRIVATE_STORAGE_ROOT) {
+    const { listPrivateObjects, removePrivateObject } =
+      await import("@/lib/private-storage.server");
+    const files = await listPrivateObjects(BUCKET, ROOT);
+    for (const file of files) {
+      const parts = file.path.split("/");
+      const date = parts[1];
+      if (parts.length !== 3 || !/^\\d{4}-\\d{2}-\\d{2}$/.test(date) || date >= limit) {
+        continue;
+      }
+      await removePrivateObject(BUCKET, file.path);
+    }
+    return;
+  }
   const { data, error } = await db.storage.from(BUCKET).list(ROOT, { limit: 1000 });
   if (error) throw error;
-  const limit = parisDate(new Date(now.getTime() - RETENTION_DAYS * 86_400_000));
   for (const f of data ?? []) {
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(f.name) || f.name >= limit) continue;
+    if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(f.name) || f.name >= limit) continue;
     const { data: files } = await db.storage
       .from(BUCKET)
       .list(`${ROOT}/${f.name}`, { limit: 1000 });
