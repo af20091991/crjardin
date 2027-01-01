@@ -339,3 +339,21 @@ Le run CI **53116829107**, sur le commit `05878ccc2ab568ff6bbf27a20d3c9724331cfa
 ## Validation complète de la branche — 1er janvier 2027
 
 Le workflow de validation inclut maintenant une compilation de types applicative avec `bunx tsc --noEmit`, en excluant les tests Bun du projet TypeScript applicatif (ils sont exécutés séparément). Le run **53117218536** sur le commit `46714389d04fe6ff104bd381443464d1be2df594` a réussi intégralement : tests provider, validation TypeScript, syntaxe Node/Bash, aide CLI et garde-fous d'isolation. Cette validation ne couvre toujours pas le déploiement o2switch ni l'intégration des consommateurs Storage.
+
+
+## Runtime configuration and progressive cutover
+
+The private filesystem provider reads the following Passenger environment variable:
+
+```bash
+PP_PRIVATE_STORAGE_ROOT=/home/foan8002/pp-private-storage/objects
+APP_BASE_URL=https://pp.delagraineaujardin.com
+```
+
+`APP_BASE_URL` is used to turn bearer-capability URLs into absolute links for supplier/client emails. If omitted, the application currently falls back to the production PP hostname. Existing server-side Supabase variables remain required for authentication, metadata and the temporary fallback path; the service-role secret must never be exposed to browser code or pasted into chat.
+
+Before any private write can activate, the Supabase migration `20270101140000_private_file_access_tokens.sql` must be applied. Upload bridges deliberately return to Supabase while either the private root or token registry is unavailable. The root must remain mode 700, the object directory outside `public_html`, and the Passenger process must run as the owner of the private directory.
+
+The feature branch now includes dual-read/dual-write integration for the major photo, document, planning, report, client-share, supplier-email and backup flows. Private reads verify the owning database record or live share capability; Premium links recheck Premium activation on every download. Deletes revoke outstanding private capabilities before removing private objects. Legacy Supabase paths remain available as a fallback until the complete transfer and production observation period are verified.
+
+This configuration has **not** yet been installed in the live Passenger environment, and the token-table migration has **not** been applied to production. No deployment, merge or source-object deletion has been performed.
