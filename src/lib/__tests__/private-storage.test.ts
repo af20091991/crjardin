@@ -1,4 +1,9 @@
-import { afterEach, describe, expect, test } from "bun:test";
+import { describe, expect, test } from "bun:test";
+import * as BunTest from "bun:test";
+
+const afterEach = (BunTest as unknown as {
+  afterEach: (callback: () => void | Promise<void>) => void;
+}).afterEach;
 import { chmod, mkdtemp, mkdir, rm, symlink } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
