@@ -32,6 +32,7 @@ export function PremiumDocumentUpload({
     e.target.value = "";
     if (!file) return;
     setBusy(true);
+    let targetPath: string | null = null;
     try {
       const target = await createSharedPremiumDocumentUpload({
         data: { token, filename: file.name, size: file.size },
