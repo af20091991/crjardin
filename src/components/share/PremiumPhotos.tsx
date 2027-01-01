@@ -214,6 +214,7 @@ export function PremiumPhotos({
         await finalizeSharedPremiumPhotoUpload({
           data: { token, path: target.path, filename: original.name, size: file.size, albumId: selectedAlbumId || null },
         });
+        finalized = true;
         added += 1;
       } catch (error) {
         if (target?.path) {
