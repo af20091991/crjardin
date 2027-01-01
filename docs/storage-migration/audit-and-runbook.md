@@ -241,7 +241,8 @@ Les sauvegardes quotidiennes complètes existent dans `pp-backups` et doivent ê
 - Audit Storage/RLS et références : **étendu** ; 171 chemins JSON de fiches chantier ont été rapprochés avec succès de 171 objets `chantier-photos`.
 - Le diff de préparation ajoute uniquement des outils et documents ; aucun fichier applicatif ni workflow de déploiement de production n'est modifié.
 - Utilitaire de copie et bootstrap en une commande créés sur branche isolée : **oui**.
-- Contrôles automatisés d'un commit antérieur : **réussis** (run 53088972086) ; cela ne valide pas les derniers changements.
+- Prise en charge du projet secondaire `pp-secours` avec configuration, namespace de destination et manifestes de reprise séparés : **oui** ; contrôle du hostname et tests CI anti-mélange des projets : **réussis** (run 53107317499, commit `85fb0fd272ad17b1130b25cfed0c8cdafeb17f20`).
+- Contrôles automatisés antérieurs : **réussis** (run 53088972086). Validation complète de l'outil et des garde-fous d'isolation secondaire : **réussie** (run 53107317499, commit `85fb0fd272ad17b1130b25cfed0c8cdafeb17f20`), incluant `node --check`, `bash -n`, `--help`, rejet d'un projet inconnu, rejet de `pp-backups` en mode secondaire et refus d'une URL de projet incorrecte.
 - GitHub Actions du commit contenant les modifications du script (`21a5d3451cf4d33d1b8d4a5407a0e434a36ed4c0`, run 53105343922) : **réussi** ; validation `node --check`, `bash -n` et test `--help` exécutés sous Node 24. Les commits documentaires ultérieurs ne modifient pas le code testé.
 - Exécution sur l'hôte o2switch : **oui, première session partielle** ; manifeste initial avec 1 260 objets traités, dont 1 116 copiés et 144 déjà identiques, sans erreur enregistrée ; 1 260 fichiers locaux confirmés.
 - Copie physique complète des 7 056 objets : **non confirmée**.
