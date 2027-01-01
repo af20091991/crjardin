@@ -36,6 +36,9 @@ type TokenTable = {
   update: (patch: Record<string, unknown>) => {
     eq: (column: string, value: string) => QueryResult<unknown>;
   };
+  delete: () => {
+    lt: (column: string, value: string) => QueryResult<unknown>;
+  };
 };
 
 function table(): TokenTable {
@@ -99,7 +102,10 @@ export async function issuePrivateFileToken(input: IssuePrivateFileTokenInput) {
   }
 
   const token = randomBytes(32).toString("base64url");
-  const expiresAt = new Date(Date.now() + input.expiresInSeconds * 1000).toISOString();
+  const now = new Date();
+  const expiresAt = new Date(now.getTime() + input.expiresInSeconds * 1000).toISOString();
+  // Opportunistically prune expired capabilities so short-lived photo links do not accumulate.
+  await table().delete().lt("expires_at", now.toISOString());
   const { error } = await table().insert({
     token_hash: digest(token),
     bucket: input.bucket,
