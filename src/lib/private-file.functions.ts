@@ -135,3 +135,52 @@ export const getAuthenticatedPrivateFileUrl = createServerFn({ method: "POST" })
     }
     return { url: signed.signedUrl };
   });
+
+
+/** Issue a time-limited bearer link for a worksite method PDF sent by email. */
+export const getPrivateWorksiteEmailUrl = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((data: { path: string }) => {
+    if (
+      !data.path ||
+      data.path.length > 1024 ||
+      data.path.includes("\\") ||
+      data.path.includes("\0")
+    ) {
+      throw new Error("Chemin de fichier invalide");
+    }
+    return data;
+  })
+  .handler(async ({ data, context }): Promise<{ url: string } | null> => {
+    const parts = data.path.split("/");
+    if (
+      parts.length !== 4 ||
+      parts[0] !== context.userId ||
+      parts[1] !== "sst-mail" ||
+      !/^[0-9a-f-]{36}$/i.test(parts[2]) ||
+      !/^fiche-methode-\\d+\\.pdf$/i.test(parts[3])
+    ) {
+      throw new Error("Chemin de fiche méthode invalide");
+    }
+
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const db = supabaseAdmin as unknown as AdminDb;
+    const sheet = await exists(
+      db.from("worksite_sheets").select("id").eq("id", parts[2]).eq("user_id", context.userId),
+    );
+    if (!sheet) throw new Error("Fiche chantier introuvable ou accès refusé");
+
+    const { tryCreatePrivateFileUrl } = await import("@/lib/private-file-access.server");
+    const privateUrl = await tryCreatePrivateFileUrl({
+      bucket: "chantier-photos",
+      objectPath: data.path,
+      ownerUserId: context.userId,
+      audience: "email",
+      purpose: "fiche méthode chantier envoyée par email",
+      expiresInSeconds: 60 * 60 * 24 * 7,
+      createdBy: context.userId,
+    });
+    if (!privateUrl) return null;
+    const baseUrl = process.env.APP_BASE_URL || process.env.PUBLIC_APP_URL || "https://pp.delagraineaujardin.com";
+    return { url: new URL(privateUrl, baseUrl).toString() };
+  });
