@@ -42,7 +42,7 @@ async function purgeOld(now: Date) {
     for (const file of files) {
       const parts = file.path.split("/");
       const date = parts[1];
-      if (parts.length !== 3 || !/^\\d{4}-\\d{2}-\\d{2}$/.test(date) || date >= limit) {
+      if (parts.length !== 3 || !date || !/^\\d{4}-\\d{2}-\\d{2}$/.test(date) || date >= limit) {
         continue;
       }
       await removePrivateObject(BUCKET, file.path);
