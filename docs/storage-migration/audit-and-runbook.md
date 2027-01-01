@@ -314,6 +314,11 @@ Un processus de reprise autonome a ensuite été lancé sur o2switch (PID 198828
 
 Un premier module serveur privé a été ajouté sur la branche isolée : `src/lib/private-storage.server.ts`. Il contrôle les chemins, les symlinks, la racine hors webroot, les extensions/MIME déclarés et les limites de taille ; il écrit sans écrasement atomique, et expose stat, lecture en flux et suppression internes. Les tests couvrent également les liens symboliques et le refus du webroot.
 
-Les runs GitHub Actions 53109829411 et 53109893734 ont réussi. Un run supplémentaire 53111087373 a validé le commit intermédiaire ; un run 53111105578 a été mis en file pour la correction des tests. La validation du tout dernier commit devra être confirmée séparément.
+Les runs GitHub Actions 53109829411 et 53109893734 ont réussi. Le run 53111087373 a échoué sur un problème de placement du test ; ce défaut a été corrigé et le run 53111105578 a réussi. Le durcissement suivant du provider (vérification de la racine réelle et des composants parents lors de la lecture) est en cours de validation dans le run 53111969769.
 
 Ce module ne remplace encore aucun appel Storage existant. Le passage applicatif reste bloqué tant que le contrat de jetons d'accès révocables, les contrôles d'autorisation par rôle/client, les liens d'emails longue durée et les consommateurs directs côté navigateur ne sont pas intégrés et testés. Aucun déploiement ni changement de données n'a été effectué.
+
+
+## Revue de sécurité complémentaire — 1er janvier 2027
+
+La revue du provider a détecté puis corrigé trois points : double contrôle inutile dans `statPrivateObject`, absence de contrôle des parents symlinkés dans `openPrivateObject`, et absence de contrôle de la racine réelle contre un webroot atteint via résolution de chemin. Le run CI 53111969769 couvre cette dernière correction ; attendre sa conclusion avant de considérer le provider prototype validé sur ce dernier commit.
