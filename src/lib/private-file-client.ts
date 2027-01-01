@@ -99,3 +99,25 @@ export async function tryUploadSharedPrivateFile(
   if (!response.ok) throw new Error("Échec de l'envoi du fichier privé.");
   return true;
 }
+
+/** Delete a client-owned private share upload if it exists. */
+export async function tryRemoveSharedPrivateFile(
+  token: string,
+  bucket: "chantier-photos" | "client-premium",
+  path: string,
+): Promise<boolean> {
+  const response = await fetch("/api/private-file-upload-share", {
+    method: "DELETE",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ token, bucket, path }),
+  });
+  const result = (await response.json().catch(() => ({}))) as { error?: string };
+  if (
+    (response.status === 404 && result.error === "not_found") ||
+    (response.status === 503 && result.error === "private_storage_unavailable")
+  ) {
+    return false;
+  }
+  if (!response.ok) throw new Error("Suppression du fichier partagé impossible.");
+  return true;
+}
