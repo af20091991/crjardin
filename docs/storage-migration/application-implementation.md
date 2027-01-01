@@ -135,3 +135,15 @@ A first database and server-side foundation has been added for replacing Supabas
 - A streaming-upload regression test covers byte count, hash parity and size-limit enforcement.
 
 These are reusable foundations, not yet a production download endpoint or consumer migration. The token table migration has not been applied to the live Supabase database; no application flow issues or consumes these tokens yet. Existing Supabase signed URLs remain in use until the route, authorization checks and all call sites are migrated and tested.
+
+
+### Capability download endpoint and share revocation
+
+A server route is now present at `GET /api/private-file?token=...`. It accepts no bucket or path from the request; it resolves the opaque capability server-side, opens the file under the private root and streams it with attachment disposition, no-store caching, nosniff and a restrictive content-security policy. Unknown, expired, revoked and missing-file cases return the same 404 response.
+
+Shared-link capabilities now carry a resource binding:
+- client portal links bind to the client's current `share_token`;
+- album links bind to the album's current `share_token` and owning client;
+- each download rechecks that the resource still exists, the token has not been rotated/revoked, and the client space is not suspended.
+
+This closes the gap where a previously issued file URL could otherwise outlive a suspended client or revoked share link. Authenticated and email capabilities remain revocable through the token registry; issuance and revocation still need to be wired into each business workflow.
