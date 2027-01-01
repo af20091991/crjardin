@@ -27,17 +27,30 @@ export const deleteUserAccount = createServerFn({ method: "POST" })
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
 
     // 1. Inventory all storage references before deleting the user's database rows.
-    const [{ data: photos }, { data: sheets }, { data: clients }, { data: premiumDocs }, { data: orders }, { data: missionPhotos }, { data: interventions }, { data: reportHistory }] =
+    const [{ data: photos }, { data: sheets }, { data: clients }, { data: premiumDocs }, { data: missionPhotos }, { data: interventions }, { data: reportHistory }] =
       await Promise.all([
         supabaseAdmin.from("intervention_photos").select("storage_path").eq("user_id", data.userId),
         supabaseAdmin.from("worksite_sheets").select("id,photos").eq("user_id", data.userId),
         supabaseAdmin.from("clients").select("id,ceev_planning_path").eq("user_id", data.userId),
         supabaseAdmin.from("client_premium_documents").select("storage_path").eq("user_id", data.userId),
-        supabaseAdmin.from("ap_order_sends").select("pdf_path").eq("sent_by", data.userId),
         supabaseAdmin.from("subcontractor_mission_photos").select("storage_path").eq("user_id", data.userId),
         supabaseAdmin.from("interventions").select("pdf_storage_path").eq("user_id", data.userId),
         supabaseAdmin.from("intervention_report_history").select("pdf_storage_path").eq("user_id", data.userId),
       ]);
+    const orderDb = supabaseAdmin as unknown as {
+      from: (table: string) => {
+        select: (columns: string) => {
+          eq: (column: string, value: string) => PromiseLike<{
+            data: Array<{ pdf_path?: string | null }> | null;
+            error: unknown;
+          }>;
+        };
+      };
+    };
+    const { data: orders } = await orderDb
+      .from("ap_order_sends")
+      .select("pdf_path")
+      .eq("sent_by", data.userId);
     const clientIds = (clients ?? []).map((client) => client.id as string);
     const worksiteSheetIds = (sheets ?? []).map((sheet) => sheet.id as string);
     const legacyPhotoPaths = new Set<string>(
