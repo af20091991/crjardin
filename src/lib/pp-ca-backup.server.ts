@@ -75,21 +75,24 @@ async function listCaYears(owner: string): Promise<number[]> {
 }
 
 export async function listBackupFiles() {
-  const { data, error } = await db.storage.from(BUCKET).list(FOLDER, { limit: 100 });
-  if (error) throw error;
+  const privateEnabled = Boolean(process.env.PP_PRIVATE_STORAGE_ROOT);
   const byName = new Map<
     string,
     { name: string; createdAt: string | null; size: number }
   >();
-  for (const f of data ?? []) {
-    if (!/^Backup_CA_\d{4}-S\d{2}\.xlsx$/.test(f.name)) continue;
-    byName.set(f.name, {
-      name: f.name,
-      createdAt: f.updated_at ?? f.created_at ?? null,
-      size: Number((f.metadata as { size?: number } | null)?.size ?? 0),
-    });
+  if (!privateEnabled || process.env.SUPABASE_URL) {
+    const { data, error } = await db.storage.from(BUCKET).list(FOLDER, { limit: 100 });
+    if (error && !privateEnabled) throw error;
+    for (const f of data ?? []) {
+      if (!/^Backup_CA_\d{4}-S\d{2}\.xlsx$/.test(f.name)) continue;
+      byName.set(f.name, {
+        name: f.name,
+        createdAt: f.updated_at ?? f.created_at ?? null,
+        size: Number((f.metadata as { size?: number } | null)?.size ?? 0),
+      });
+    }
   }
-  if (process.env.PP_PRIVATE_STORAGE_ROOT) {
+  if (privateEnabled) {
     const { listPrivateObjects } = await import("@/lib/private-storage.server");
     const local = await listPrivateObjects(BUCKET, FOLDER);
     for (const f of local) {
