@@ -59,6 +59,7 @@ else
   unset SERVICE_ROLE_KEY
   chmod 600 "$CONFIG"
 fi
+chmod 600 "$CONFIG"
 
 echo "Récupération de l'utilitaire depuis la branche de préparation..."
 curl --fail --location --silent --show-error "$RAW" -o "$SCRIPT"
