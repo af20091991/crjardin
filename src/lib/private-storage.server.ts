@@ -60,7 +60,8 @@ function hasExpectedSignature(ext: string, bytes: Uint8Array): boolean {
     case ".png": return starts(0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a);
     case ".gif": return ascii(0, "GIF87a") || ascii(0, "GIF89a");
     case ".webp": return ascii(0, "RIFF") && ascii(8, "WEBP");
-    case ".zip":\n    case ".xlsx": return starts(0x50, 0x4b, 0x03, 0x04) || starts(0x50, 0x4b, 0x05, 0x06) || starts(0x50, 0x4b, 0x07, 0x08);
+    case ".zip":
+    case ".xlsx": return starts(0x50, 0x4b, 0x03, 0x04) || starts(0x50, 0x4b, 0x05, 0x06) || starts(0x50, 0x4b, 0x07, 0x08);
     case ".heic": return ascii(4, "ftyp") && (ascii(8, "heic") || ascii(8, "heix") || ascii(8, "mif1") || ascii(8, "hevc"));
     case ".json":
       try { JSON.parse(new TextDecoder("utf-8", {fatal:true}).decode(bytes)); return true; } catch { return false; }
