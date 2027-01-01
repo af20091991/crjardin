@@ -43,6 +43,18 @@ export const getCaBackupDownloadUrl = createServerFn({ method: "POST" })
   )
   .handler(async ({ data, context }) => {
     await assertAdmin(context);
+    const { tryCreatePrivateFileUrl } = await import("@/lib/private-file-access.server");
+    const privateUrl = await tryCreatePrivateFileUrl({
+      bucket: "pp-backups",
+      objectPath: `ca/${data.name}`,
+      ownerUserId: (context as unknown as AdminCtx).userId,
+      audience: "authenticated",
+      purpose: "téléchargement sauvegarde CA",
+      expiresInSeconds: 60 * 60,
+      createdBy: (context as unknown as AdminCtx).userId,
+    });
+    if (privateUrl) return { url: privateUrl };
+
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { data: signed, error } = await supabaseAdmin.storage
       .from("pp-backups")
