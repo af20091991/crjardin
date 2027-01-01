@@ -307,6 +307,23 @@ export const getCeevPlanningUrlByClientId = createServerFn({ method: "POST" })
       throw new Error("Aucun calendrier disponible");
     }
 
+    const { tryCreatePrivateFileUrl } = await import("@/lib/private-file-access.server");
+    const privateUrl = await tryCreatePrivateFileUrl({
+      bucket: BUCKET,
+      objectPath: client.ceev_planning_path,
+      ownerUserId: context.userId,
+      audience: "authenticated",
+      purpose: "calendrier travaux — accès authentifié",
+      expiresInSeconds: 3600,
+      createdBy: context.userId,
+    });
+    if (privateUrl) {
+      return {
+        url: privateUrl,
+        filename: client.ceev_planning_filename ?? "Calendrier travaux.pdf",
+      };
+    }
+
     const { data: signed, error: signedError } = await db.storage
       .from(BUCKET)
       .createSignedUrl(client.ceev_planning_path, 3600);
