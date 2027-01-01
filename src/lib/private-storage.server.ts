@@ -1,6 +1,6 @@
 /** Server-only private filesystem provider. Never import from browser code. */
 import { createHash, randomUUID } from "node:crypto";
-import { createReadStream } from "node:fs";
+import { constants } from "node:fs";
 import { link, lstat, mkdir, open, realpath, rm, unlink } from "node:fs/promises";
 import path from "node:path";
 
@@ -126,7 +126,10 @@ export async function openPrivateObject(bucket: string, key: string) {
   if (info.isSymbolicLink() || !info.isFile()) throw new Error("Stored object not found");
   const resolved = await realpath(target);
   if (!resolved.startsWith(root + path.sep)) throw new Error("Storage path escapes private root");
-  return {stream:createReadStream(resolved), size:info.size};
+  const handle = await open(resolved, constants.O_RDONLY | constants.O_NOFOLLOW);
+  const openedInfo = await handle.stat();
+  if (!openedInfo.isFile()) { await handle.close(); throw new Error("Stored object not found"); }
+  return {stream:handle.createReadStream(), size:openedInfo.size};
 }
 
 /** Caller must check that no live database reference remains before removal. */
