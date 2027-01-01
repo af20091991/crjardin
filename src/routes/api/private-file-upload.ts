@@ -42,13 +42,13 @@ export const Route = createFileRoute("/api/private-file-upload")({
         const file = form.get("file");
         if (
           !(file instanceof File) ||
-          !["chantier-photos", "client-premium"].includes(bucket) ||
+          !["chantier-photos", "client-premium", "intervention-reports"].includes(bucket) ||
           !objectPath
         ) {
           return Response.json({ error: "invalid_upload" }, { status: 400 });
         }
 
-        const maxBytes = bucket === "client-premium" ? 25 * 1024 * 1024 : 25 * 1024 * 1024;
+        const maxBytes = 25 * 1024 * 1024;
         if (file.size <= 0 || file.size > maxBytes) {
           return Response.json({ error: "file_size_invalid" }, { status: 413 });
         }
@@ -58,12 +58,12 @@ export const Route = createFileRoute("/api/private-file-upload")({
           if (!objectPath.startsWith(`${userId}/`)) {
             return Response.json({ error: "path_not_owned" }, { status: 403 });
           }
-        } else {
-          const clientId = objectPath.split("/")[0];
+        } else if (bucket === "client-premium") {
+          const parts = objectPath.split("/");
           const { data: client } = await supabaseAdmin
             .from("clients")
             .select("id,user_id")
-            .eq("id", clientId)
+            .eq("id", parts[0])
             .maybeSingle();
           const { data: adminRole } = await supabaseAdmin
             .from("user_roles")
@@ -74,8 +74,19 @@ export const Route = createFileRoute("/api/private-file-upload")({
           if (!client || (client.user_id !== userId && adminRole?.role !== "admin")) {
             return Response.json({ error: "client_not_owned" }, { status: 403 });
           }
-          if (objectPath.split("/").length !== 2) {
+          if (parts.length !== 2) return Response.json({ error: "invalid_path" }, { status: 400 });
+        } else {
+          const parts = objectPath.split("/");
+          if (parts.length !== 3 || parts[0] !== userId || !/^[0-9a-f-]{36}$/i.test(parts[1]) || !parts[2].toLowerCase().endsWith(".pdf")) {
             return Response.json({ error: "invalid_path" }, { status: 400 });
+          }
+          const { data: intervention } = await supabaseAdmin
+            .from("interventions")
+            .select("id,user_id")
+            .eq("id", parts[1])
+            .maybeSingle();
+          if (!intervention || intervention.user_id !== userId) {
+            return Response.json({ error: "intervention_not_owned" }, { status: 403 });
           }
         }
 
@@ -149,7 +160,7 @@ export const Route = createFileRoute("/api/private-file-upload")({
         }
         const bucket = input.bucket ?? "";
         const objectPath = input.path ?? "";
-        if (!["chantier-photos", "client-premium"].includes(bucket) || !objectPath) {
+        if (!["chantier-photos", "client-premium", "intervention-reports"].includes(bucket) || !objectPath) {
           return Response.json({ error: "invalid_path" }, { status: 400 });
         }
 
@@ -158,7 +169,7 @@ export const Route = createFileRoute("/api/private-file-upload")({
           if (!objectPath.startsWith(`${userId}/`)) {
             return Response.json({ error: "path_not_owned" }, { status: 403 });
           }
-        } else {
+        } else if (bucket === "client-premium") {
           const parts = objectPath.split("/");
           if (parts.length !== 2) return Response.json({ error: "invalid_path" }, { status: 400 });
           const { data: client } = await supabaseAdmin
@@ -174,6 +185,19 @@ export const Route = createFileRoute("/api/private-file-upload")({
             .maybeSingle();
           if (!client || (client.user_id !== userId && adminRole?.role !== "admin")) {
             return Response.json({ error: "client_not_owned" }, { status: 403 });
+          }
+        } else {
+          const parts = objectPath.split("/");
+          if (parts.length !== 3 || parts[0] !== userId || !/^[0-9a-f-]{36}$/i.test(parts[1])) {
+            return Response.json({ error: "invalid_path" }, { status: 400 });
+          }
+          const { data: intervention } = await supabaseAdmin
+            .from("interventions")
+            .select("id,user_id")
+            .eq("id", parts[1])
+            .maybeSingle();
+          if (!intervention || intervention.user_id !== userId) {
+            return Response.json({ error: "intervention_not_owned" }, { status: 403 });
           }
         }
 
