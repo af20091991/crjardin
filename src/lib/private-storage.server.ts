@@ -41,6 +41,38 @@ function safePath(bucket: string, key: string): string {
   if ((bucket === "ap-orders" || bucket === "client-plannings") && ext !== ".pdf") throw new Error("Only PDF files are allowed");
   return path.join(rootDir(), bucket, ...parts);
 }
+
+async function ensureSafeParent(root: string, bucket: string, key: string): Promise<string> {
+  // Create one path component at a time. Never use recursive mkdir on an
+  // untrusted path: it could follow a pre-existing symlink before we inspect it.
+  await mkdir(root, { recursive: true, mode: 0o700 });
+  const rootInfo = await lstat(root);
+  if (rootInfo.isSymbolicLink() || !rootInfo.isDirectory()) {
+    throw new Error("Private storage root must be a real directory");
+  }
+  const rootReal = await realpath(root);
+  await assertOutsideWebroot(rootReal);
+  let cursor = rootReal;
+  for (const part of [bucket, ...key.split("/").slice(0, -1)]) {
+    cursor = path.join(cursor, part);
+    try {
+      await mkdir(cursor, { mode: 0o700 });
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== "EEXIST") throw error;
+    }
+    const info = await lstat(cursor);
+    if (info.isSymbolicLink() || !info.isDirectory()) {
+      throw new Error("Symlinked or non-directory storage component is forbidden");
+    }
+    const resolved = await realpath(cursor);
+    if (!resolved.startsWith(rootReal + path.sep)) {
+      throw new Error("Storage path escapes private root");
+    }
+    cursor = resolved;
+  }
+  return cursor;
+}
+
 async function assertNoSymlink(root: string, target: string): Promise<void> {
   const rel = path.relative(root, target);
   if (rel.startsWith("..") || path.isAbsolute(rel)) throw new Error("Storage path escapes private root");
@@ -67,13 +99,13 @@ export async function putPrivateObject(bucket: string, key: string, bytes: Uint8
   const parentReal = await realpath(path.dirname(target));
   await assertNoSymlink(rootReal, path.join(rootReal, bucket, ...key.split("/")));
   if (parentReal !== rootReal && !parentReal.startsWith(rootReal + path.sep)) throw new Error("Storage path escapes private root");
-  const temp = path.join(parentReal, "." + path.basename(target) + "." + randomUUID() + ".tmp");
+  const safeTarget = path.join(parentReal, path.basename(target));\n  const temp = path.join(parentReal, "." + path.basename(target) + "." + randomUUID() + ".tmp");
   const hash = createHash("sha256").update(bytes).digest("hex");
   try {
     const handle = await open(temp, "wx", 0o600);
     try { await handle.writeFile(bytes); await handle.sync(); } finally { await handle.close(); }
     // link() is atomic and exclusive: unlike rename(), it cannot overwrite an existing target.
-    await link(temp, target);
+    await link(temp, safeTarget);
     await unlink(temp);
     return {bucket, path:key, size:bytes.byteLength, sha256:hash, contentType:detected};
   } catch (error) { await rm(temp,{force:true}).catch(()=>undefined); throw error; }
