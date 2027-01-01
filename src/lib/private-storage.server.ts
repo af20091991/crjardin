@@ -6,7 +6,7 @@ import path from "node:path";
 
 const BUCKETS = new Set(["ap-orders","chantier-photos","client-plannings","client-premium","intervention-reports","pp-backups"]);
 const LIMITS: Record<string, number> = {"ap-orders":5*1024*1024,"client-plannings":15*1024*1024,"client-premium":25*1024*1024,"pp-backups":200*1024*1024};
-const TYPES: Record<string,string> = {".jpg":"image/jpeg",".jpeg":"image/jpeg",".png":"image/png",".webp":"image/webp",".gif":"image/gif",".heic":"image/heic",".pdf":"application/pdf",".json":"application/json",".zip":"application/zip"};
+const TYPES: Record<string,string> = {".jpg":"image/jpeg",".jpeg":"image/jpeg",".png":"image/png",".webp":"image/webp",".gif":"image/gif",".heic":"image/heic",".heif":"image/heif",".pdf":"application/pdf",".json":"application/json",".zip":"application/zip",".xlsx":"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",".xls":"application/vnd.ms-excel",".docx":"application/vnd.openxmlformats-officedocument.wordprocessingml.document",".doc":"application/msword",".pptx":"application/vnd.openxmlformats-officedocument.presentationml.presentation",".csv":"text/csv",".txt":"text/plain"};
 
 function rootDir(): string {
   const value = process.env.PP_PRIVATE_STORAGE_ROOT;
