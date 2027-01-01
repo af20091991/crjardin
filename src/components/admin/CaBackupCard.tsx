@@ -10,6 +10,7 @@ import {
   runCaBackupNow,
 } from "@/lib/pp-ca-backup.functions";
 import { nextParisSundayAtThree } from "@/lib/pp-ca-backup";
+import { supabase } from "@/integrations/supabase/client";
 
 const fmtDate = (iso: string | null | undefined) =>
   iso
@@ -39,7 +40,26 @@ export function CaBackupCard() {
   const download = async (name: string) => {
     try {
       const { url } = await signed({ data: { name } });
-      window.location.href = url;
+      if (url.startsWith("/api/private-storage/")) {
+        const { data: sessionData } = await supabase.auth.getSession();
+        const token = sessionData.session?.access_token;
+        if (!token) throw new Error("Session expirée : reconnectez-vous.");
+        const response = await fetch(url, {
+          headers: { Authorization: `Bearer ${token}` },
+        });
+        if (!response.ok) throw new Error("Téléchargement impossible.");
+        const blob = await response.blob();
+        const objectUrl = URL.createObjectURL(blob);
+        const anchor = document.createElement("a");
+        anchor.href = objectUrl;
+        anchor.download = name;
+        document.body.appendChild(anchor);
+        anchor.click();
+        anchor.remove();
+        window.setTimeout(() => URL.revokeObjectURL(objectUrl), 1000);
+      } else {
+        window.location.href = url;
+      }
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "Téléchargement impossible");
     }
