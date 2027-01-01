@@ -200,12 +200,16 @@ export function PremiumPhotos({
             contentType: file.type || original.type || "image/jpeg",
           },
         });
-        const { error: uploadError } = await supabase.storage
-          .from("chantier-photos")
-          .uploadToSignedUrl(target.path, target.token, file, {
-            contentType: file.type || original.type || "image/jpeg",
-          });
-        if (uploadError) throw new Error(`Envoi impossible : ${uploadError.message}`);
+        const { tryUploadSharedPrivateFile } = await import("@/lib/private-file-client");
+        const storedPrivately = await tryUploadSharedPrivateFile(token, "chantier-photos", target.path, file);
+        if (!storedPrivately) {
+          const { error: uploadError } = await supabase.storage
+            .from("chantier-photos")
+            .uploadToSignedUrl(target.path, target.token, file, {
+              contentType: file.type || original.type || "image/jpeg",
+            });
+          if (uploadError) throw new Error(`Envoi impossible : ${uploadError.message}`);
+        }
         await finalizeSharedPremiumPhotoUpload({
           data: { token, path: target.path, filename: original.name, size: file.size, albumId: selectedAlbumId || null },
         });
