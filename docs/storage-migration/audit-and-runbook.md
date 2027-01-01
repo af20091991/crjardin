@@ -275,7 +275,7 @@ Les sauvegardes quotidiennes complètes existent dans `pp-backups` et doivent ê
 ## Étapes restant à réaliser
 
 1. Télécharger la version reprenable actuelle dans le stockage privé o2switch et confirmer `node --check` sur Node 24.
-2. Poursuivre la copie production par lots bornés de 200 objets (1 860 / 7 056 objets traités au dernier relevé), puis rapprocher manifestes, inventaire source, tailles et SHA-256.
+2. Poursuivre la copie production par lots bornés de 200 objets (2 460 / 7 056 objets inventoriés au dernier relevé confirmé), puis rapprocher manifestes, inventaire source, tailles et SHA-256.
 3. Investiguer la référence photo cassée, sans effacer les métadonnées ni les objets.
 4. Compléter l'inventaire des références indirectes restantes : fonctions RPC, messages, albums, exports, emails et structures de sauvegarde.
 5. Développer un service serveur privé : upload, lecture/stream, URL temporaire ou jeton révocable, suppression contrôlée, quotas et journalisation.
@@ -294,8 +294,8 @@ Les sauvegardes quotidiennes complètes existent dans `pp-backups` et doivent ê
 - Prise en charge du projet secondaire `pp-secours` avec configuration, namespace de destination et manifestes de reprise séparés : **oui** ; contrôle du hostname et tests CI anti-mélange des projets : **réussis** (run 53107317499, commit `85fb0fd272ad17b1130b25cfed0c8cdafeb17f20`).
 - Contrôles automatisés antérieurs : **réussis** (run 53088972086). Validation complète de l'outil et des garde-fous d'isolation secondaire : **réussie** (run 53107317499, commit `85fb0fd272ad17b1130b25cfed0c8cdafeb17f20`), incluant `node --check`, `bash -n`, `--help`, rejet d'un projet inconnu, rejet de `pp-backups` en mode secondaire et refus d'une URL de projet incorrecte.
 - GitHub Actions du commit contenant les modifications du script (`21a5d3451cf4d33d1b8d4a5407a0e434a36ed4c0`, run 53105343922) : **réussi** ; validation `node --check`, `bash -n` et test `--help` exécutés sous Node 24. Les commits documentaires ultérieurs ne modifient pas le code testé.
-- Exécution sur l'hôte o2switch : **en cours, reprise validée** ; dernier manifeste cumulatif à 1 860 objets traités, dont 1 716 copiés et 144 déjà identiques, sans erreur signalée. Le manifeste de reprise comporte 1 660 lignes `resumed-verified` et 200 nouvelles copies dans chacun des trois lots supplémentaires.
-- Copie physique complète des 7 056 objets : **non** ; 5 196 objets restent à traiter.
+- Exécution sur l'hôte o2switch : **en cours, reprise validée** ; dernier manifeste cumulatif à 2 460 objets inventoriés, dont 2 260 déjà présents et vérifiés et 200 nouvellement copiés, sans erreur signalée. Le manifeste de reprise comporte 2 260 objets vérifiés/repris et 200 nouvelles copies dans le dernier lot confirmé.
+- Copie physique complète des 7 056 objets : **non** ; 4 596 objets restaient à traiter au dernier état confirmé ; le processus en arrière-plan PID 1988289 a été lancé ensuite, mais son résultat final n'est pas accessible depuis cette session.
 - Contrôle `node --check` et aide sur Node 24 de la version reprenable sur o2switch : **réussis**.
 - Service privé intégré à l'application : **non**.
 - Références DB migrées : **non**.
@@ -308,3 +308,12 @@ Les sauvegardes quotidiennes complètes existent dans `pp-backups` et doivent ê
 Le dernier lot de production a terminé avec 2 460 objets inventoriés sur 7 056 (34,86 %), 2 260 objets déjà présents et vérifiés, 200 nouveaux objets copiés, zéro erreur signalée. Le total de 1 200 106 857 octets correspond à l'inventaire parcouru jusqu'à ce point, pas au volume total final.
 
 Un processus de reprise autonome a ensuite été lancé sur o2switch (PID 1988289), avec 26 lots maximum de 200 nouveaux objets, journal dans `/home/foan8002/pp-private-storage/logs/migration-production-reprise.log`. Son lancement est confirmé, mais son achèvement doit être vérifié dans le journal. Ne pas considérer les 26 lots comme terminés sans preuve.
+
+
+## Mise à jour du provider applicatif — 1er janvier 2027
+
+Un premier module serveur privé a été ajouté sur la branche isolée : `src/lib/private-storage.server.ts`. Il contrôle les chemins, les symlinks, la racine hors webroot, les extensions/MIME déclarés et les limites de taille ; il écrit sans écrasement atomique, et expose stat, lecture en flux et suppression internes. Les tests couvrent également les liens symboliques et le refus du webroot.
+
+Les runs GitHub Actions 53109829411 et 53109893734 ont réussi. Un run supplémentaire 53111087373 a validé le commit intermédiaire ; un run 53111105578 a été mis en file pour la correction des tests. La validation du tout dernier commit devra être confirmée séparément.
+
+Ce module ne remplace encore aucun appel Storage existant. Le passage applicatif reste bloqué tant que le contrat de jetons d'accès révocables, les contrôles d'autorisation par rôle/client, les liens d'emails longue durée et les consommateurs directs côté navigateur ne sont pas intégrés et testés. Aucun déploiement ni changement de données n'a été effectué.
