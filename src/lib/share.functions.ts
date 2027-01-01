@@ -525,20 +525,38 @@ export const getSharedClient = createServerFn({ method: "GET" })
       result.client.last_name = contact?.last_name ?? null;
     }
 
-    // Sign photo URLs with the admin client (private bucket).
+    // Prefer private o2switch files; use Supabase signed URLs only for files
+    // that have not yet been copied or while the token registry is not deployed.
     const freePhotos = result.free_photos ?? [];
     const paths = [
       ...result.interventions.flatMap((iv) => iv.photos.map((p) => p.storage_path)),
       ...freePhotos.map((p) => p.storage_path),
     ];
     if (paths.length > 0) {
-      const { data: signed } = await supabaseAdmin.storage
-        .from(BUCKET)
-        .createSignedUrls(paths, 60 * 60 * 24 * 7);
+      const { tryCreatePrivateFileUrl } = await import("@/lib/private-file-access.server");
       const map = new Map<string, string>();
-      (signed ?? []).forEach((s) => {
-        if (s.path && s.signedUrl) map.set(s.path, s.signedUrl);
-      });
+      for (const storagePath of [...new Set(paths)]) {
+        const privateUrl = await tryCreatePrivateFileUrl({
+          bucket: BUCKET,
+          objectPath: storagePath,
+          audience: "share-token",
+          resource: { type: "client", id: result.client.id, token: data.token },
+          purpose: "espace client — photo",
+          expiresInSeconds: 60 * 60,
+        });
+        if (privateUrl) map.set(storagePath, privateUrl);
+      }
+
+      const fallbackPaths = [...new Set(paths)].filter((storagePath) => !map.has(storagePath));
+      if (fallbackPaths.length > 0) {
+        const { data: signed } = await supabaseAdmin.storage
+          .from(BUCKET)
+          .createSignedUrls(fallbackPaths, 60 * 60);
+        (signed ?? []).forEach((s) => {
+          if (s.path && s.signedUrl) map.set(s.path, s.signedUrl);
+        });
+      }
+
       result.interventions.forEach((iv) => {
         iv.photos.forEach((p) => {
           p.url = map.get(p.storage_path) ?? null;
