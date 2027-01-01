@@ -71,11 +71,11 @@ La politique de lecture authentifiée sur `chantier-photos` est large dans la co
 | subcontractor_mission_photos.storage_path | 0 | 0 |
 | client_messages.attachment_path | 1 | 1 |
 | client_message_attachments.storage_path | 0 | 0 |
-| worksite_sheets.photos (JSON non nul) | 19 lignes | à analyser récursivement |
+| worksite_sheets.photos (JSON array de chaînes) | 19 lignes / 171 chemins | 171 objets distincts, tous retrouvés dans chantier-photos |
 
 Les références ne se résument pas à une correspondance univoque : les rapports historiques peuvent réutiliser les mêmes PDF, les photos sont aussi incluses dans les fonctions RPC de partage, et les chemins JSON doivent être inspectés. Les objets non rapprochés par ces colonnes ne sont pas déclarés orphelins.
 
-Autres tables à inspecter : `pp_backup_runs.file_path`, `pp_full_backup_runs.folder`, et tout champ JSON, email, journal ou métadonnée contenant des chemins.
+Références de sauvegarde : `pp_backup_runs.file_path` = 13 lignes / 11 chemins distincts ; `pp_full_backup_runs.folder` = 44 dossiers distincts, avec 44 exécutions `success` observées du 1er novembre 2026 au 1er janvier 2027. Ces dossiers correspondent à des sauvegardes complètes structurées, et ne doivent pas être traités comme des objets isolés orphelins. L'inventaire des champs JSON, emails, journaux et métadonnées reste à terminer.
 
 ## Audit du code applicatif
 
