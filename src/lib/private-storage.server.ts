@@ -31,6 +31,61 @@ async function assertOutsideWebroot(root: string): Promise<void> {
   }
 }
 
+function assertFileSignature(ext: string, header: Uint8Array): void {
+  const ascii = (start: number, length: number) =>
+    String.fromCharCode(...header.subarray(start, start + length));
+  const starts = (...values: number[]) =>
+    values.every((value, index) => header[index] === value);
+  let valid = true;
+
+  switch (ext) {
+    case ".jpg":
+    case ".jpeg":
+      valid = starts(0xff, 0xd8, 0xff);
+      break;
+    case ".png":
+      valid = starts(0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a);
+      break;
+    case ".gif":
+      valid = ascii(0, 6) === "GIF87a" || ascii(0, 6) === "GIF89a";
+      break;
+    case ".webp":
+      valid = ascii(0, 4) === "RIFF" && ascii(8, 4) === "WEBP";
+      break;
+    case ".heic":
+    case ".heif":
+      valid =
+        ascii(4, 4) === "ftyp" &&
+        ["heic", "heix", "hevc", "hevx", "mif1", "msf1"].includes(ascii(8, 4));
+      break;
+    case ".pdf":
+      valid = ascii(0, 5) === "%PDF-";
+      break;
+    case ".zip":
+    case ".xlsx":
+    case ".docx":
+    case ".pptx":
+      valid = starts(0x50, 0x4b, 0x03, 0x04);
+      break;
+    case ".xls":
+    case ".doc":
+      valid = starts(0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1);
+      break;
+    case ".json": {
+      const first = new TextDecoder().decode(header).trimStart()[0];
+      valid = first === "{" || first === "[";
+      break;
+    }
+    case ".csv":
+    case ".txt":
+      valid = !header.includes(0);
+      break;
+    default:
+      valid = false;
+  }
+  if (!valid) throw new Error("File content does not match extension");
+}
+
 function safePath(bucket: string, key: string): string {
   if (!BUCKETS.has(bucket)) throw new Error("Unsupported private storage bucket");
   if (!key || key.includes("\0") || key.includes("\\") || key.startsWith("/") || /^[a-zA-Z]:/.test(key)) throw new Error("Invalid storage path");
@@ -109,6 +164,7 @@ export async function putPrivateObject(bucket: string, key: string, bytes: Uint8
   if (contentType && contentType.toLowerCase() !== detected) throw new Error("Content type does not match extension");
   if (!bytes.byteLength) throw new Error("Empty files are not accepted");
   if (LIMITS[bucket] && bytes.byteLength > LIMITS[bucket]) throw new Error("File exceeds bucket size limit");
+  assertFileSignature(ext, bytes.subarray(0, 16));
   const root = rootDir();
   const parentReal = await ensureSafeParent(root, bucket, key);
   const safeTarget = path.join(parentReal, path.basename(target));
@@ -159,12 +215,14 @@ export async function putPrivateObjectStream(
   const temp = path.join(parentReal, "." + path.basename(target) + "." + randomUUID() + ".tmp");
   const hash = createHash("sha256");
   let size = 0;
+  const header: number[] = [];
   let handle: Awaited<ReturnType<typeof open>> | undefined;
   try {
     handle = await open(temp, "wx", 0o600);
     for await (const chunk of source) {
       if (!(chunk instanceof Uint8Array)) throw new Error("Upload stream must contain byte chunks");
       size += chunk.byteLength;
+      if (header.length < 16) header.push(...chunk.subarray(0, 16 - header.length));
       if (size > (LIMITS[bucket] ?? Number.MAX_SAFE_INTEGER)) {
         throw new Error("File exceeds bucket size limit");
       }
@@ -172,6 +230,7 @@ export async function putPrivateObjectStream(
       await handle.writeFile(chunk);
     }
     if (!size) throw new Error("Empty files are not accepted");
+    assertFileSignature(path.extname(key).toLowerCase(), Uint8Array.from(header));
     await handle.sync();
     await handle.close();
     handle = undefined;
