@@ -14,7 +14,8 @@ export async function uploadPhoto(file: File): Promise<UploadedPhoto> {
   const compressed = blob !== file;
   const { data: auth } = await supabase.auth.getUser();
   if (!auth.user) throw new Error("Non authentifié");
-  const ext = compressed ? "jpg" : file.name.split(".").pop() || "jpg";
+  const rawExt = file.name.split(".").pop()?.toLowerCase() ?? "jpg";
+  const ext = compressed ? "jpg" : /^[a-z0-9]{2,8}$/.test(rawExt) ? rawExt : "jpg";
   const path = `${auth.user.id}/rapport-chantier/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${ext}`;
   const { tryUploadPrivateFile } = await import("@/lib/private-file-client");
   const storedPrivately = await tryUploadPrivateFile(
