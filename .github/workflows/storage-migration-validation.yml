@@ -52,8 +52,7 @@ jobs:
           fi
           cfg="$(mktemp)"
           trap 'rm -f "$cfg"' EXIT
-          printf '%s
-' \
+          printf '%s\n' \
             'SUPABASE_URL=https://wdygsbmivqxvgkgpbrqc.supabase.co' \
             'SUPABASE_SERVICE_ROLE_KEY=ci-dummy-not-a-secret' > "$cfg"
           if PP_STORAGE_MIGRATION_ENV="$cfg" node scripts/storage-migration/migrate-storage.mjs --project=pp-secours; then
