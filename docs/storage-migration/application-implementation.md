@@ -129,7 +129,7 @@ Le workflow CI a été étendu avec `bunx tsc --noEmit`. Le premier passage a r�
 
 A first database and server-side foundation has been added for replacing Supabase signed URLs:
 
-- Migration `20270101110000_private_file_access_tokens.sql` creates a private token registry. It stores only SHA-256 digests, limits tokens to the six supported logical buckets, records audience/purpose/owner/expiry/revocation metadata, enables RLS, and grants table access only to `service_role`.
+- Migration `20270101140000_private_file_access_tokens.sql` creates a private token registry. It stores only SHA-256 digests, limits tokens to the six supported logical buckets, records audience/purpose/owner/expiry/revocation metadata, enables RLS, and grants table access only to `service_role`.
 - `src/lib/private-file-access.server.ts` issues cryptographically random opaque tokens, persists only their digest, validates expiry/revocation on resolution, and supports revocation. The caller is explicitly responsible for authorizing the business object before issuing a token (client ownership, intervention ownership, share-token validity, suspension and expiry checks).
 - `private-storage.server.ts` now also supports async-iterable streaming uploads, enforces bucket limits while consuming chunks, computes SHA-256 incrementally and atomically installs the completed object without buffering the whole upload in memory.
 - A streaming-upload regression test covers byte count, hash parity and size-limit enforcement.
