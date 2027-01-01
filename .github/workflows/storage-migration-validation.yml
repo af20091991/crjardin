@@ -8,6 +8,7 @@ on:
       - "scripts/storage-migration/**"
       - "src/lib/private-storage.server.ts"
       - "src/lib/__tests__/private-storage.test.ts"
+      - "tsconfig.json"
       - ".github/workflows/storage-migration-validation.yml"
   workflow_dispatch:
 
