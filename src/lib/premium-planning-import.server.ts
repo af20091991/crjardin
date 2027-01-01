@@ -78,7 +78,9 @@ export async function importPremiumPlanning(
   }
 
   if (!storedPrivately) {
-    const file = new Blob([fileBytes], { type: "application/pdf" });
+    const blobBytes = new Uint8Array(fileBytes.byteLength);
+    blobBytes.set(fileBytes);
+    const file = new Blob([blobBytes.buffer as ArrayBuffer], { type: "application/pdf" });
     const { error: uploadError } = await db.storage
       .from("client-premium")
       .upload(storagePath, file, { contentType: "application/pdf", upsert: false });
