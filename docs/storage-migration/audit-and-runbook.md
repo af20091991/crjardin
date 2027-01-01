@@ -361,3 +361,23 @@ Le code de sortie est 0 seulement si tous les objets du projet sélectionné son
 ## Permissions privées renforcées
 
 Le script de copie refuse désormais une racine ou un répertoire de stockage dont les permissions ne sont pas strictement `0700`. Le provider applicatif vérifie aussi que les fichiers ne sont pas lisibles par le groupe ou les autres utilisateurs. En cas de permissions trop ouvertes, il refuse lecture, vérification ou suppression ; le transfert met en quarantaine une cible locale non conforme avant de la recopier. Ces contrôles complètent les protections contre les symlinks et les chemins hors racine.
+
+
+## Script de finalisation en une commande
+
+Pour éviter de devoir vérifier le PID, télécharger l'utilitaire, relancer les lots et contrôler le manifeste séparément, un script `finish-production-transfer.sh` a été ajouté. Après que le processus de reprise initial a cessé, il :
+1. refuse de démarrer si un processus `migrate-storage.mjs` est encore actif ;
+2. télécharge la dernière version validée de l'utilitaire et vérifie sa syntaxe ;
+3. lance `--verify-local` ;
+4. si des objets manquent ou ne sont plus à jour, reprend la copie par lots de 200 (26 lots maximum) ;
+5. relance la vérification finale et conserve le journal dans `~/pp-private-storage/logs/`.
+
+Commande cPanel :
+
+```bash
+curl --fail --location --silent --show-error \
+  https://raw.githubusercontent.com/af20091991/crjardin/feat/o2switch-private-storage-latest-main/scripts/storage-migration/finish-production-transfer.sh \
+  -o "$HOME/pp-storage-finalize.sh" && bash "$HOME/pp-storage-finalize.sh"
+```
+
+Aucune suppression ou modification Supabase n'est réalisée. Si le transfert est déjà complet, le script ne recopie rien : il vérifie et s'arrête avec succès.
