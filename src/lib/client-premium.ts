@@ -313,11 +313,11 @@ export async function deletePremiumDocument(id: string, storagePath: string): Pr
 }
 
 export async function signedPremiumDocumentUrl(storagePath: string): Promise<string> {
-  const { data, error } = await supabase.storage
-    .from(DOCS_BUCKET)
-    .createSignedUrl(storagePath, 60 * 60);
-  if (error) throw error;
-  return data.signedUrl;
+  const { getAuthenticatedPrivateFileUrl } = await import("@/lib/private-file.functions");
+  const { url } = await getAuthenticatedPrivateFileUrl({
+    data: { bucket: DOCS_BUCKET, path: storagePath },
+  });
+  return url;
 }
 
 /** Photos d'interventions du client, candidates pour la couverture de son espace Premium. */
