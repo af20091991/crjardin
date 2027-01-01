@@ -301,3 +301,10 @@ Les sauvegardes quotidiennes complètes existent dans `pp-backups` et doivent ê
 - Références DB migrées : **non**.
 - Déploiement production : **non**.
 - Suppression d'objets Supabase : **aucune**.
+
+
+## Mise à jour du transfert — 1er janvier 2027, 07:45 UTC
+
+Le dernier lot de production a terminé avec 2 460 objets inventoriés sur 7 056 (34,86 %), 2 260 objets déjà présents et vérifiés, 200 nouveaux objets copiés, zéro erreur signalée. Le total de 1 200 106 857 octets correspond à l'inventaire parcouru jusqu'à ce point, pas au volume total final.
+
+Un processus de reprise autonome a ensuite été lancé sur o2switch (PID 1988289), avec 26 lots maximum de 200 nouveaux objets, journal dans `/home/foan8002/pp-private-storage/logs/migration-production-reprise.log`. Son lancement est confirmé, mais son achèvement doit être vérifié dans le journal. Ne pas considérer les 26 lots comme terminés sans preuve.
