@@ -55,14 +55,13 @@ fi
 
 mkdir -p "$STORAGE" "$TOOLS" "$STORAGE/objects" "$STORAGE/staging" "$STORAGE/quarantine" "$STORAGE/manifests" "$STORAGE/logs" "$HOME_DIR/.config"
 chmod 700 "$STORAGE" "$TOOLS" "$STORAGE/objects" "$STORAGE/staging" "$STORAGE/quarantine" "$STORAGE/manifests" "$STORAGE/logs" "$HOME_DIR/.config"
-exec 3>&1
-exec >> "$LOG" 2>&1
-trap 'status=$?; trap - EXIT; printf "\\n=== FIN DU JOURNAL (code %s) ===\\n" "$status" >&3; cat "$LOG" >&3; exit "$status"' EXIT
+# Keep all progress visible in the interactive cPanel terminal.
+# The migration utility writes its own manifest; no output redirection is used.
 
 echo "=== Pilot Pro — préparation de la copie privée ==="
 echo "Node : $("$NODE" --version)"
 echo "Stockage : $STORAGE"
-echo "Journal : $LOG"
+echo "Journal de manifeste : $STORAGE/manifests"
 
 if [[ -f "$CONFIG" ]]; then
   if grep -qF "https://wdygsbmivqxvgkgpbrqc.supabase.co" "$CONFIG" &&
@@ -74,9 +73,9 @@ if [[ -f "$CONFIG" ]]; then
     exit 2
   fi
 else
-  printf "%s" "Clé Supabase service_role de production (saisie masquée) : " >&3
+  printf "%s" "Clé Supabase service_role de production (saisie masquée) : "
   if [[ -r /dev/tty ]]; then read -r -s SERVICE_ROLE_KEY </dev/tty; else echo "Terminal interactif requis pour saisir la clé." >&2; exit 2; fi
-  printf "\\n" >&3
+  printf "\\n"
   if [[ -z "$SERVICE_ROLE_KEY" ]]; then
     echo "Clé vide : arrêt sans transfert." >&2
     exit 2
@@ -91,7 +90,7 @@ fi
 chmod 600 "$CONFIG"
 
 echo "Récupération de l'utilitaire depuis la branche de préparation..."
-curl --fail --location --silent --show-error "$RAW" -o "$SCRIPT"
+curl --fail --location --show-error "$RAW" -o "$SCRIPT"
 chmod 600 "$SCRIPT"
 "$NODE" --check "$SCRIPT"
 "$NODE" "$SCRIPT" --help
