@@ -181,7 +181,7 @@ export async function listPrivateObjects(bucket: string, prefix = "") {
   const results: Array<{path:string;size:number;modifiedAt:string}> = [];
 
   async function walk(current: string, objectParts: string[]): Promise<void> {
-    let info;
+    let info: Awaited<ReturnType<typeof lstat>>;
     try { info = await lstat(current); }
     catch (error) {
       if ((error as NodeJS.ErrnoException).code === "ENOENT") return;
