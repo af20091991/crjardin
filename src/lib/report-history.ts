@@ -107,10 +107,19 @@ export async function archiveInterventionReport(
   const stamp = new Date().toISOString().replace(/[:.]/g, "-");
   const storagePath = `${user_id}/${data.intervention.id}/${stamp}.pdf`;
 
-  const { error: upErr } = await supabase.storage
-    .from("intervention-reports")
-    .upload(storagePath, blob, { contentType: "application/pdf", upsert: false });
-  if (upErr) throw upErr;
+  const { tryUploadPrivateFile } = await import("@/lib/private-file-client");
+  const storedPrivately = await tryUploadPrivateFile(
+    "intervention-reports",
+    storagePath,
+    blob,
+    filename,
+  );
+  if (!storedPrivately) {
+    const { error: upErr } = await supabase.storage
+      .from("intervention-reports")
+      .upload(storagePath, blob, { contentType: "application/pdf", upsert: false });
+    if (upErr) throw upErr;
+  }
 
   const wasGeneratedBefore = !!data.intervention.report_generated_at;
 
@@ -128,12 +137,8 @@ export async function archiveInterventionReport(
     metadata: { filename },
   });
 
-  const { data: signed, error: signErr } = await supabase.storage
-    .from("intervention-reports")
-    .createSignedUrl(storagePath, 60 * 60);
-  if (signErr) throw signErr;
-
-  return { storagePath, signedUrl: signed.signedUrl, filename };
+  const signedUrl = await signedReportUrl(storagePath);
+  return { storagePath, signedUrl, filename };
 }
 
 export async function signedReportUrl(storagePath: string): Promise<string> {
