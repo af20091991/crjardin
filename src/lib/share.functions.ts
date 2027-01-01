@@ -1276,6 +1276,9 @@ export const finalizeSharedPremiumDocumentUpload = createServerFn({ method: "POS
     (data: { token: string; path: string; filename: string; size: number; title: string }) => {
       if (!data?.token) throw new Error("Lien invalide");
       if (!data.path) throw new Error("Chemin invalide");
+      if (!Number.isFinite(data.size) || data.size <= 0 || data.size > PREMIUM_DOC_MAX_BYTES) {
+        throw new Error("Le fichier ne doit pas dépasser 15 Mo");
+      }
       if (!data.title || data.title.trim().length === 0) throw new Error("Titre requis");
       return { ...data, title: data.title.trim().slice(0, 200) };
     },
@@ -1288,11 +1291,13 @@ export const finalizeSharedPremiumDocumentUpload = createServerFn({ method: "POS
       throw new Error("Chemin de fichier invalide");
     }
     const filename = pathParts[1];
+    let actualSize = data.size;
     let privateExists = false;
     try {
       const { openPrivateObject } = await import("@/lib/private-storage.server");
       const local = await openPrivateObject(PREMIUM_BUCKET, data.path);
       local.stream.destroy();
+      actualSize = local.size;
       privateExists = true;
     } catch {
       // Supabase fallback while this object has not been moved.
@@ -1301,9 +1306,15 @@ export const finalizeSharedPremiumDocumentUpload = createServerFn({ method: "POS
       const { data: listed, error: listError } = await supabaseAdmin.storage
         .from(PREMIUM_BUCKET)
         .list(client.id, { search: filename, limit: 1 });
-      if (listError || !listed?.some((f) => f.name === filename)) {
+      const stored = listed?.find((f) => f.name === filename);
+      if (listError || !stored) {
         throw new Error("Le fichier n'a pas été reçu par le stockage");
       }
+      actualSize = Number(stored.metadata?.size ?? data.size);
+    }
+
+    if (!Number.isFinite(actualSize) || actualSize <= 0 || actualSize > PREMIUM_DOC_MAX_BYTES || actualSize !== data.size) {
+      throw new Error("La taille du fichier reçu ne correspond pas à celle annoncée");
     }
 
     const { error } = await (
@@ -1313,10 +1324,15 @@ export const finalizeSharedPremiumDocumentUpload = createServerFn({ method: "POS
       p_title: data.title,
       p_filename: data.filename,
       p_storage_path: data.path,
-      p_size_bytes: data.size,
+      p_size_bytes: actualSize,
     });
     if (error) {
-      await supabaseAdmin.storage.from(PREMIUM_BUCKET).remove([data.path]);
+      if (privateExists) {
+        const { removePrivateObject } = await import("@/lib/private-storage.server");
+        await removePrivateObject(PREMIUM_BUCKET, data.path).catch(() => undefined);
+      } else {
+        await supabaseAdmin.storage.from(PREMIUM_BUCKET).remove([data.path]);
+      }
       throw error;
     }
 
