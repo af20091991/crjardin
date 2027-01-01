@@ -314,11 +314,16 @@ Un processus de reprise autonome a ensuite été lancé sur o2switch (PID 198828
 
 Un premier module serveur privé a été ajouté sur la branche isolée : `src/lib/private-storage.server.ts`. Il contrôle les chemins, les symlinks, la racine hors webroot, les extensions/MIME déclarés et les limites de taille ; il écrit sans écrasement atomique, et expose stat, lecture en flux et suppression internes. Les tests couvrent également les liens symboliques et le refus du webroot.
 
-Les runs GitHub Actions 53109829411 et 53109893734 ont réussi. Le run 53111087373 a échoué sur un problème de placement du test ; ce défaut a été corrigé et le run 53111105578 a réussi. Le durcissement suivant du provider (vérification de la racine réelle et des composants parents lors de la lecture) est en cours de validation dans le run 53111969769.
+Les runs GitHub Actions 53109829411 et 53109893734 ont réussi. Le run 53111087373 a échoué sur un problème de placement du test ; ce défaut a été corrigé et le run 53111105578 a réussi. Le durcissement suivant du provider (vérification de la racine réelle et des composants parents lors de la lecture) a réussi dans le run 53111969769.
 
 Ce module ne remplace encore aucun appel Storage existant. Le passage applicatif reste bloqué tant que le contrat de jetons d'accès révocables, les contrôles d'autorisation par rôle/client, les liens d'emails longue durée et les consommateurs directs côté navigateur ne sont pas intégrés et testés. Aucun déploiement ni changement de données n'a été effectué.
 
 
 ## Revue de sécurité complémentaire — 1er janvier 2027
 
-La revue du provider a détecté puis corrigé trois points : double contrôle inutile dans `statPrivateObject`, absence de contrôle des parents symlinkés dans `openPrivateObject`, et absence de contrôle de la racine réelle contre un webroot atteint via résolution de chemin. Le run CI 53111969769 couvre cette dernière correction ; attendre sa conclusion avant de considérer le provider prototype validé sur ce dernier commit.
+La revue du provider a détecté puis corrigé trois points : double contrôle inutile dans `statPrivateObject`, absence de contrôle des parents symlinkés dans `openPrivateObject`, et absence de contrôle de la racine réelle contre un webroot atteint via résolution de chemin. Le run CI 53111969769 a validé cette dernière correction : installation des dépendances, tests unitaires du provider, syntaxe de l'outil, aide CLI et garde-fous d'isolation sont tous réussis.
+
+
+## Dernier contrôle CI — 1er janvier 2027
+
+Le run GitHub Actions **53111969769** est terminé avec succès sur le commit `edbefb3556d45b332c1e4cfa69c0c3af0f34b78c`. Toutes les étapes sont vertes : installation, tests unitaires du provider, syntaxe Node/Bash, aide CLI et contrôles d'isolation des projets. Les mises à jour documentaires qui suivent ne changent pas le code testé.
