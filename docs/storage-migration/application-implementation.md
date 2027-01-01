@@ -160,7 +160,7 @@ The private provider now checks leading file signatures for common image, PDF, Z
 
 ## Progressive application integration — 1 January 2027
 
-The migration now has a guarded dual-read/dual-write path for a first set of application flows. It activates private writes only when both the private storage root and the token registry are available; otherwise the existing Supabase upload/read path remains the fallback.
+The migration now has a guarded dual-read/dual-write path for a first set of application flows. Private writes require all three conditions: the private storage root is available, the token registry exists, and `PP_PRIVATE_STORAGE_WRITES_ENABLED=true`. Otherwise the existing Supabase upload/read path remains the fallback. The write switch is deliberately off by default so the app cannot start writing private files before the full source transfer is verified.
 
 ### Authenticated user flows moved behind the private bridge
 
