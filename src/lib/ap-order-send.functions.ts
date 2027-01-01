@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { createServerFn } from "@tanstack/react-start";
 // prettier-ignore
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
@@ -68,23 +69,65 @@ export const sendApSupplierOrder = createServerFn({ method: "POST" })
     let pdfPath: string | null = null;
     try {
       const bytes = decodePdf(data.pdfBase64);
-      pdfPath = `${context.userId}/${attempt}-${supplier.id}.pdf`;
+      const contentHash = createHash("sha256").update(bytes).digest("hex").slice(0, 16);
+      pdfPath = `${context.userId}/${attempt}-${supplier.id}-${contentHash}.pdf`;
 
       const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-      const { error: uploadError } = await supabaseAdmin.storage
-        .from("ap-orders")
-        .upload(pdfPath, bytes, { contentType: "application/pdf", upsert: true });
-      if (uploadError) throw uploadError;
+      let pdfUrl: string | null = null;
+      const { error: tokenTableError } = await supabaseAdmin
+        .from("private_file_access_tokens")
+        .select("id")
+        .limit(1);
+      if (!tokenTableError) {
+        try {
+          const { putPrivateObject, statPrivateObject } = await import("@/lib/private-storage.server");
+          try {
+            await putPrivateObject("ap-orders", pdfPath, bytes, "application/pdf");
+          } catch (error) {
+            if (!(error instanceof Error) || !error.message.includes("EEXIST")) throw error;
+            const existing = await statPrivateObject("ap-orders", pdfPath);
+            const fullHash = createHash("sha256").update(bytes).digest("hex");
+            if (existing.sha256 !== fullHash) throw new Error("Le PDF privé existant ne correspond pas au nouveau contenu.");
+          }
 
-      const { data: signed, error: signError } = await supabaseAdmin.storage
-        .from("ap-orders")
-        .createSignedUrl(pdfPath, SIGNED_URL_SECONDS);
-      if (signError || !signed?.signedUrl) throw signError ?? new Error("Lien PDF indisponible.");
+          const { tryCreatePrivateFileUrl } = await import("@/lib/private-file-access.server");
+          const privateUrl = await tryCreatePrivateFileUrl({
+            bucket: "ap-orders",
+            objectPath: pdfPath,
+            ownerUserId: context.userId,
+            audience: "email",
+            purpose: "bon de commande fournisseur",
+            expiresInSeconds: SIGNED_URL_SECONDS,
+            createdBy: context.userId,
+          });
+          if (privateUrl) {
+            const baseUrl = process.env.APP_BASE_URL || process.env.PUBLIC_APP_URL || "https://pp.delagraineaujardin.com";
+            pdfUrl = new URL(privateUrl, baseUrl).toString();
+          } else {
+            const { removePrivateObject } = await import("@/lib/private-storage.server");
+            await removePrivateObject("ap-orders", pdfPath).catch(() => undefined);
+          }
+        } catch (error) {
+          if (!(error instanceof Error) || !error.message.includes("PP_PRIVATE_STORAGE_ROOT")) throw error;
+        }
+      }
+
+      if (!pdfUrl) {
+        const { error: uploadError } = await supabaseAdmin.storage
+          .from("ap-orders")
+          .upload(pdfPath, bytes, { contentType: "application/pdf", upsert: true });
+        if (uploadError) throw uploadError;
+        const { data: signed, error: signError } = await supabaseAdmin.storage
+          .from("ap-orders")
+          .createSignedUrl(pdfPath, SIGNED_URL_SECONDS);
+        if (signError || !signed?.signedUrl) throw signError ?? new Error("Lien PDF indisponible.");
+        pdfUrl = signed.signedUrl;
+      }
 
       const { sendApOrderEmail } = await import("@/lib/ap-order-mailer.server");
       const result = await sendApOrderEmail({
         to,
-        pdfUrl: signed.signedUrl,
+        pdfUrl,
         idempotencyKey: `ap-order-${attempt}-${supplier.id}`,
       });
       await writeTrace({
