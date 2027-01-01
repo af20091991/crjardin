@@ -30,7 +30,12 @@ describe("private filesystem storage", () => {
   test("writes atomically and returns matching SHA-256 metadata", async () => {
     const storage = await setup();
     const bytes = new TextEncoder().encode("%PDF-1.7 test");
-    const result = await storage.putPrivateObject("client-plannings", "client-a/plan.pdf", bytes, "application/pdf");
+    const result = await storage.putPrivateObject(
+      "client-plannings",
+      "client-a/plan.pdf",
+      bytes,
+      "application/pdf",
+    );
     expect(result.size).toBe(bytes.byteLength);
     expect(result.sha256).toBe("eddc31937fbdaf708e866af0d20b9fb8c79dd001881c8a11e4c617f2882e779f");
     const stat = await storage.statPrivateObject("client-plannings", "client-a/plan.pdf");
@@ -42,9 +47,15 @@ describe("private filesystem storage", () => {
     const storage = await setup();
     const bytes = new Uint8Array([0xff, 0xd8, 0xff, 0xd9]);
     await storage.putPrivateObject("chantier-photos", "photo.jpg", bytes, "image/jpeg");
-    await expect(storage.putPrivateObject("chantier-photos", "photo.jpg", bytes, "image/jpeg")).rejects.toThrow();
-    await expect(storage.putPrivateObject("chantier-photos", "../escape.jpg", bytes, "image/jpeg")).rejects.toThrow();
-    await expect(storage.putPrivateObject("chantier-photos", "folder\\escape.jpg", bytes, "image/jpeg")).rejects.toThrow();
+    await expect(
+      storage.putPrivateObject("chantier-photos", "photo.jpg", bytes, "image/jpeg"),
+    ).rejects.toThrow();
+    await expect(
+      storage.putPrivateObject("chantier-photos", "../escape.jpg", bytes, "image/jpeg"),
+    ).rejects.toThrow();
+    await expect(
+      storage.putPrivateObject("chantier-photos", "folder\\escape.jpg", bytes, "image/jpeg"),
+    ).rejects.toThrow();
   });
 
   test("accepts existing XLSX backup objects with the Office MIME type", async () => {
@@ -56,19 +67,37 @@ describe("private filesystem storage", () => {
       xlsxHeader,
       "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
     );
-    expect(result.contentType).toBe("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
+    expect(result.contentType).toBe(
+      "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+    );
   });
 
   test("rejects a file whose signature does not match its extension", async () => {
     const storage = await setup();
-    await expect(storage.putPrivateObject("chantier-photos", "fake.jpg", new TextEncoder().encode("not an image"), "image/jpeg")).rejects.toThrow("signature");
+    await expect(
+      storage.putPrivateObject(
+        "chantier-photos",
+        "fake.jpg",
+        new TextEncoder().encode("not an image"),
+        "image/jpeg",
+      ),
+    ).rejects.toThrow("signature");
   });
 
   test("enforces content type and bucket size limits", async () => {
     const storage = await setup();
     const pdf = new Uint8Array(1);
-    await expect(storage.putPrivateObject("client-plannings", "plan.pdf", pdf, "image/jpeg")).rejects.toThrow();
-    await expect(storage.putPrivateObject("client-plannings", "plan.pdf", new Uint8Array(15 * 1024 * 1024 + 1), "application/pdf")).rejects.toThrow();
+    await expect(
+      storage.putPrivateObject("client-plannings", "plan.pdf", pdf, "image/jpeg"),
+    ).rejects.toThrow();
+    await expect(
+      storage.putPrivateObject(
+        "client-plannings",
+        "plan.pdf",
+        new Uint8Array(15 * 1024 * 1024 + 1),
+        "application/pdf",
+      ),
+    ).rejects.toThrow();
   });
 
   test("lists private objects by validated bucket and prefix", async () => {
@@ -98,10 +127,12 @@ describe("private filesystem storage", () => {
   test("rejects private directories with group or world permissions", async () => {
     const storage = await setup();
     const bucketRoot = path.join(testRoot, "chantier-photos");
-    await mkdir(bucketRoot, {recursive:true, mode:0o700});
+    await mkdir(bucketRoot, { recursive: true, mode: 0o700 });
     await chmod(bucketRoot, 0o755);
     const bytes = new Uint8Array([0xff, 0xd8, 0xff, 0xd9]);
-    await expect(storage.putPrivateObject("chantier-photos", "photo.jpg", bytes, "image/jpeg")).rejects.toThrow("permissions");
+    await expect(
+      storage.putPrivateObject("chantier-photos", "photo.jpg", bytes, "image/jpeg"),
+    ).rejects.toThrow("permissions");
   });
 
   test("rejects stored objects with group or world read permissions", async () => {
@@ -109,9 +140,15 @@ describe("private filesystem storage", () => {
     const bytes = new Uint8Array([0xff, 0xd8, 0xff, 0xd9]);
     await storage.putPrivateObject("chantier-photos", "photo.jpg", bytes, "image/jpeg");
     await chmod(path.join(testRoot, "chantier-photos", "photo.jpg"), 0o644);
-    await expect(storage.statPrivateObject("chantier-photos", "photo.jpg")).rejects.toThrow("permissions");
-    await expect(storage.openPrivateObject("chantier-photos", "photo.jpg")).rejects.toThrow("permissions");
-    await expect(storage.removePrivateObject("chantier-photos", "photo.jpg")).rejects.toThrow("Invalid stored object");
+    await expect(storage.statPrivateObject("chantier-photos", "photo.jpg")).rejects.toThrow(
+      "permissions",
+    );
+    await expect(storage.openPrivateObject("chantier-photos", "photo.jpg")).rejects.toThrow(
+      "permissions",
+    );
+    await expect(storage.removePrivateObject("chantier-photos", "photo.jpg")).rejects.toThrow(
+      "Invalid stored object",
+    );
   });
 
   test("rejects symlinked parent directories and public webroot roots", async () => {
@@ -121,10 +158,14 @@ describe("private filesystem storage", () => {
       await mkdir(path.join(testRoot, "chantier-photos"), { recursive: true });
       await symlink(outside, path.join(testRoot, "chantier-photos", "linked"));
       const bytes = new Uint8Array([0xff, 0xd8, 0xff, 0xd9]);
-      await expect(storage.putPrivateObject("chantier-photos", "linked/escape.jpg", bytes, "image/jpeg")).rejects.toThrow();
+      await expect(
+        storage.putPrivateObject("chantier-photos", "linked/escape.jpg", bytes, "image/jpeg"),
+      ).rejects.toThrow();
       const publicRoot = path.join(process.cwd(), "public", "pp-private-storage-test");
       process.env.PP_PRIVATE_STORAGE_ROOT = publicRoot;
-      await expect(storage.putPrivateObject("chantier-photos", "blocked.jpg", bytes, "image/jpeg")).rejects.toThrow();
+      await expect(
+        storage.putPrivateObject("chantier-photos", "blocked.jpg", bytes, "image/jpeg"),
+      ).rejects.toThrow();
     } finally {
       await rm(outside, { recursive: true, force: true });
     }
