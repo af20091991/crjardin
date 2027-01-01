@@ -33,6 +33,7 @@ export async function tryUploadPrivateFile(
   });
   const result = (await response.json().catch(() => ({}))) as { error?: string };
   if (response.status === 503 && result.error === "private_storage_unavailable") return false;
+  if (response.status === 415 && result.error === "unsupported_file_type") return false;
   if (!response.ok) {
     throw new Error(
       result.error === "object_already_exists"
