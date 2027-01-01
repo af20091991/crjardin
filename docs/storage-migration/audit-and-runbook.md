@@ -393,3 +393,14 @@ Aucune suppression ou modification Supabase n'est réalisée. Si le transfert es
 - `finish-production-transfer.sh` met à jour l'outil sur l'hôte, refuse de concurrencer un processus de transfert actif, reprend les lots manquants et exécute la vérification finale. Il n'effectue aucune suppression ou modification Supabase.
 
 Les limites d'exécution restent inchangées : la copie finale sur o2switch n'est pas vérifiable depuis cette session, et aucun consommateur applicatif n'a encore été basculé. Aucun déploiement, changement SQL ou effacement source n'a été effectué.
+
+
+## Première intégration des sauvegardes applicatives
+
+Deux producteurs de fichiers ont été adaptés en mode conditionnel :
+- `pp-ca-backup.server.ts` : écrit le XLSX CA dans le stockage privé si `PP_PRIVATE_STORAGE_ROOT` est défini, liste les fichiers privés et Supabase pendant la transition, et n'effectue la rotation que sur les copies privées. Les sources Supabase ne sont pas supprimées.
+- `pp-full-backup.server.ts` : écrit les JSON de sauvegarde complète dans le stockage privé et applique la rétention de 60 jours uniquement aux fichiers privés. Sans la variable d'environnement, les deux fonctions conservent leur comportement Supabase historique.
+
+Le téléchargement des XLSX CA utilise maintenant une route serveur dédiée : bearer Supabase validé, rôle admin vérifié, fichier privé streamé avec en-têtes `no-store` et `nosniff`. Si le fichier local est absent pendant la transition, la route redirige vers une URL Supabase signée de 60 secondes après la même vérification admin.
+
+Cette intégration est en attente de déploiement contrôlé et de configuration de `PP_PRIVATE_STORAGE_ROOT` sur o2switch. Elle ne bascule pas encore les photos, documents Premium, plannings, pièces jointes, rapports, albums ni liens email. Aucun fichier source Supabase n'a été supprimé.
