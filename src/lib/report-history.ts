@@ -137,9 +137,9 @@ export async function archiveInterventionReport(
 }
 
 export async function signedReportUrl(storagePath: string): Promise<string> {
-  const { data, error } = await supabase.storage
-    .from("intervention-reports")
-    .createSignedUrl(storagePath, 60 * 60);
-  if (error) throw error;
-  return data.signedUrl;
+  const { getAuthenticatedPrivateFileUrl } = await import("@/lib/private-file.functions");
+  const { url } = await getAuthenticatedPrivateFileUrl({
+    data: { bucket: "intervention-reports", path: storagePath },
+  });
+  return url;
 }
