@@ -187,6 +187,145 @@ export type Database = {
         };
         Relationships: [];
       };
+      ejumpy_observations: {
+        Row: {
+          created_at: string;
+          id: string;
+          metric: string;
+          observed_at: string;
+          provenance: string;
+          received_at: string;
+          source: string;
+          unit: string;
+          user_id: string;
+          value: number | null;
+          vehicle_id: string;
+        };
+        Insert: {
+          created_at?: string;
+          id?: string;
+          metric: string;
+          observed_at: string;
+          provenance: string;
+          received_at?: string;
+          source: string;
+          unit: string;
+          user_id?: string;
+          value?: number | null;
+          vehicle_id: string;
+        };
+        Update: {
+          created_at?: string;
+          id?: string;
+          metric?: string;
+          observed_at?: string;
+          provenance?: string;
+          received_at?: string;
+          source?: string;
+          unit?: string;
+          user_id?: string;
+          value?: number | null;
+          vehicle_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "ejumpy_observations_vehicle_id_fkey";
+            columns: ["vehicle_id"];
+            isOneToOne: false;
+            referencedRelation: "ejumpy_vehicles";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      ejumpy_parameters: {
+        Row: {
+          id: string;
+          key: string;
+          provenance: string;
+          recorded_at: string;
+          source: string;
+          unit: string;
+          user_id: string;
+          value: number;
+          vehicle_id: string;
+        };
+        Insert: {
+          id?: string;
+          key: string;
+          provenance: string;
+          recorded_at?: string;
+          source: string;
+          unit: string;
+          user_id?: string;
+          value: number;
+          vehicle_id: string;
+        };
+        Update: {
+          id?: string;
+          key?: string;
+          provenance?: string;
+          recorded_at?: string;
+          source?: string;
+          unit?: string;
+          user_id?: string;
+          value?: number;
+          vehicle_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "ejumpy_parameters_vehicle_id_fkey";
+            columns: ["vehicle_id"];
+            isOneToOne: false;
+            referencedRelation: "ejumpy_vehicles";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      ejumpy_vehicles: {
+        Row: {
+          created_at: string;
+          gps_tracking_enabled: boolean;
+          id: string;
+          label: string;
+          model: string;
+          nominal_battery_kwh: number | null;
+          safety_reserve_pct: number;
+          updated_at: string;
+          usable_battery_kwh: number | null;
+          usable_battery_source: string | null;
+          usable_battery_status: string;
+          user_id: string;
+        };
+        Insert: {
+          created_at?: string;
+          gps_tracking_enabled?: boolean;
+          id?: string;
+          label: string;
+          model?: string;
+          nominal_battery_kwh?: number | null;
+          safety_reserve_pct?: number;
+          updated_at?: string;
+          usable_battery_kwh?: number | null;
+          usable_battery_source?: string | null;
+          usable_battery_status?: string;
+          user_id?: string;
+        };
+        Update: {
+          created_at?: string;
+          gps_tracking_enabled?: boolean;
+          id?: string;
+          label?: string;
+          model?: string;
+          nominal_battery_kwh?: number | null;
+          safety_reserve_pct?: number;
+          updated_at?: string;
+          usable_battery_kwh?: number | null;
+          usable_battery_source?: string | null;
+          usable_battery_status?: string;
+          user_id?: string;
+        };
+        Relationships: [];
+      };
       sst_availability_calendar: {
         Row: {
           comment: string | null;

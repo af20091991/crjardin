@@ -1,0 +1,87 @@
+// E-Jumpy — accès aux données du véhicule (table ejumpy_vehicles).
+// Toutes les requêtes passent par le client Supabase de l'utilisateur connecté :
+// la sécurité repose sur les règles RLS (propriétaire uniquement).
+
+import { supabase } from "@/integrations/supabase/client";
+
+export interface EjumpyVehicle {
+  id: string;
+  label: string;
+  model: string;
+  nominalBatteryKwh: number | null;
+  usableBatteryKwh: number | null;
+  usableBatteryStatus: "non_confirmee" | "confirmee";
+  usableBatterySource: string | null;
+  safetyReservePct: number;
+}
+
+interface VehicleRow {
+  id: string;
+  label: string;
+  model: string;
+  nominal_battery_kwh: number | null;
+  usable_battery_kwh: number | null;
+  usable_battery_status: string;
+  usable_battery_source: string | null;
+  safety_reserve_pct: number;
+}
+
+function toVehicle(row: VehicleRow): EjumpyVehicle {
+  return {
+    id: row.id,
+    label: row.label,
+    model: row.model,
+    nominalBatteryKwh: row.nominal_battery_kwh,
+    usableBatteryKwh: row.usable_battery_kwh,
+    usableBatteryStatus: row.usable_battery_status === "confirmee" ? "confirmee" : "non_confirmee",
+    usableBatterySource: row.usable_battery_source,
+    safetyReservePct: row.safety_reserve_pct,
+  };
+}
+
+/** Renvoie le premier véhicule E-Jumpy de l'utilisateur, ou null s'il n'en a pas encore. */
+export async function getMyEjumpyVehicle(): Promise<EjumpyVehicle | null> {
+  const { data, error } = await supabase
+    .from("ejumpy_vehicles")
+    .select(
+      "id, label, model, nominal_battery_kwh, usable_battery_kwh, usable_battery_status, usable_battery_source, safety_reserve_pct",
+    )
+    .order("created_at", { ascending: true })
+    .limit(1)
+    .maybeSingle();
+  if (error) throw new Error(error.message);
+  return data ? toVehicle(data as VehicleRow) : null;
+}
+
+export interface CreateVehicleInput {
+  label: string;
+  nominalBatteryKwh: number | null;
+  /** Capacité utile confirmée par l'utilisateur. null = non confirmée. */
+  usableBatteryKwh: number | null;
+  /** Source de la confirmation (obligatoire si usableBatteryKwh est renseignée). */
+  usableBatterySource: string | null;
+}
+
+/** Crée le véhicule. La capacité n'est marquée « confirmée » que si une valeur et une source sont fournies. */
+export async function createEjumpyVehicle(input: CreateVehicleInput): Promise<EjumpyVehicle> {
+  const confirmed =
+    input.usableBatteryKwh !== null &&
+    input.usableBatteryKwh > 0 &&
+    input.usableBatterySource !== null &&
+    input.usableBatterySource.trim() !== "";
+  const { data, error } = await supabase
+    .from("ejumpy_vehicles")
+    .insert({
+      label: input.label.trim(),
+      nominal_battery_kwh: input.nominalBatteryKwh,
+      usable_battery_kwh: confirmed ? input.usableBatteryKwh : null,
+      usable_battery_status: confirmed ? "confirmee" : "non_confirmee",
+      usable_battery_source: confirmed ? input.usableBatterySource!.trim() : null,
+    })
+    .select(
+      "id, label, model, nominal_battery_kwh, usable_battery_kwh, usable_battery_status, usable_battery_source, safety_reserve_pct",
+    )
+    .single();
+  if (error) throw new Error(error.message);
+  return toVehicle(data as VehicleRow);
+}
