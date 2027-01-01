@@ -18,8 +18,9 @@ if [[ -z "$NODE" || ! -x "$NODE" ]]; then
   echo "Node.js introuvable. Aucun transfert lancé." >&2
   exit 1
 fi
-if [[ ! -f "$HOME_DIR/.config/pp-storage-migration.env" ]]; then
-  echo "Configuration production absente : $HOME_DIR/.config/pp-storage-migration.env" >&2
+CONFIG="$HOME_DIR/.config/pp-storage-migration.env"
+if [[ -L "$CONFIG" || ! -f "$CONFIG" ]]; then
+  echo "Configuration production absente ou lien symbolique : $CONFIG" >&2
   exit 1
 fi
 if ! command -v curl >/dev/null 2>&1 || ! command -v pgrep >/dev/null 2>&1; then
@@ -27,7 +28,20 @@ if ! command -v curl >/dev/null 2>&1 || ! command -v pgrep >/dev/null 2>&1; then
   exit 1
 fi
 
+if [[ -L "$STORAGE" ]]; then
+  echo "Le répertoire de stockage privé est un lien symbolique : $STORAGE" >&2
+  exit 2
+fi
+mkdir -p "$STORAGE"
+if [[ -L "$TOOLS" || -L "$LOG_DIR" ]]; then
+  echo "Un répertoire tools/logs est un lien symbolique. Arrêt sans écriture." >&2
+  exit 2
+fi
 mkdir -p "$TOOLS" "$LOG_DIR"
+if [[ -L "$SCRIPT" ]]; then
+  echo "L'utilitaire local est un lien symbolique. Arrêt sans écriture." >&2
+  exit 2
+fi
 chmod 700 "$STORAGE" "$TOOLS" "$LOG_DIR"
 exec > >(tee -a "$LOG") 2>&1
 if pgrep -af '[m]igrate-storage\.mjs' >/dev/null; then
