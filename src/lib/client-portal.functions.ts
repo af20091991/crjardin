@@ -82,7 +82,12 @@ export const createOrUpdateClient = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const { admin } = await import("./client-portal.server");
     const db = admin();
-    if (data.mode === "update") await assertClientAccess(db, data.id!, context.userId);
+    if (data.mode === "update") {
+      await assertClientAccess(db, data.id!, context.userId);
+      if ("user_id" in data.payload && data.payload.user_id !== context.userId && !(await hasAdminRole(db, context.userId))) {
+        throw new Error("Modification du propriétaire réservée à l’administrateur");
+      }
+    }
     if (data.mode === "create" && data.userId && data.userId !== context.userId && !(await hasAdminRole(db, context.userId))) {
       throw new Error("Accès refusé pour créer un client sur un autre compte");
     }
@@ -138,7 +143,10 @@ export const finalizeCeevPlanningUpload = createServerFn({ method: "POST" })
       throw new Error("Le calendrier doit être un PDF");
     if (!Number.isFinite(data.size) || data.size <= 0 || data.size > MAX_BYTES)
       throw new Error("PDF invalide ou supérieur à 15 Mo");
-    if (!data.path.startsWith(`${data.clientId}/`)) throw new Error("Chemin de fichier invalide");
+    const pathParts = data.path.split("/");
+    if (pathParts.length !== 2 || pathParts[0] !== data.clientId || !/^planning-\\d+\\.pdf$/i.test(pathParts[1])) {
+      throw new Error("Chemin de fichier invalide");
+    }
     return data;
   })
   .handler(async ({ data, context }) => {
