@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, test } from "bun:test";
-import { mkdtemp, mkdir, rm, symlink } from "node:fs/promises";
+import { chmod, mkdtemp, mkdir, rm, symlink } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 
@@ -74,6 +74,15 @@ describe("private filesystem storage", () => {
     expect(Buffer.concat(chunks).equals(Buffer.from(bytes))).toBe(true);
     await storage.removePrivateObject("chantier-photos", "photo.jpg");
     await expect(storage.statPrivateObject("chantier-photos", "photo.jpg")).rejects.toThrow();
+  });
+
+  test("rejects private directories with group or world permissions", async () => {
+    const storage = await setup();
+    const bucketRoot = path.join(testRoot, "chantier-photos");
+    await mkdir(bucketRoot, {recursive:true, mode:0o700});
+    await chmod(bucketRoot, 0o755);
+    const bytes = new Uint8Array([0xff, 0xd8, 0xff, 0xd9]);
+    await expect(storage.putPrivateObject("chantier-photos", "photo.jpg", bytes, "image/jpeg")).rejects.toThrow("permissions");
   });
 
   test("rejects symlinked parent directories and public webroot roots", async () => {
