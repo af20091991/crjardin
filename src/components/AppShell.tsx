@@ -572,6 +572,8 @@ export function AppShell({ children, title }: { children: ReactNode; title?: str
           label: "Autonomie",
           short: "Autonomie",
           icon: BatteryCharging,
+          exact: false,
+          primary: false,
         },
       ],
     },
