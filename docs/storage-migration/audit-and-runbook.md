@@ -120,6 +120,14 @@ Ces usages comprennent upload direct, upload par URL signée, téléchargement p
 
 **Conclusion de sécurité :** aucune bascule de l'application ni suppression des objets Supabase ne peut être autorisée à ce stade. Le transfert physique des fichiers est une phase de sauvegarde/copie, pas encore une migration fonctionnelle de l'application.
 
+### Contrôle complémentaire des gardes d'authentification
+
+Le mécanisme applicatif actuel repose sur `requireSupabaseAuth` (middleware TanStack Start) : il exige un bearer token, valide ses claims avec Supabase et fournit `userId` ainsi qu'un client Supabase authentifié. Les fonctions de stockage de remplacement doivent conserver ce contexte ou une vérification par jeton public strictement limitée à une ressource.
+
+Une vérification du fichier `src/lib/client-portal.functions.ts` sur `main` a relevé plusieurs fonctions serveur utilisant le client admin/service_role sans middleware `requireSupabaseAuth` visible : `createCeevPlanningUpload`, `finalizeCeevPlanningUpload`, `uploadCeevPlanning` et `deleteCeevPlanning`. `createOrUpdateClient` présente aussi cette absence, hors stockage direct. `getCeevPlanningUrl` est une fonction de partage par jeton et doit être auditée comme flux public à jeton ; `getCeevPlanningUrlByClientId` utilise le middleware d'authentification.
+
+Ce constat ne prouve pas à lui seul une exploitation ni ne permet de déduire les protections UI. Il impose toutefois un contrôle serveur explicite des rôles et de la propriété du client avant d'exposer le nouveau stockage : un appel direct à une server function ne doit jamais pouvoir uploader, remplacer, lire ou supprimer un fichier en se contentant de fournir un `clientId`. Les fonctions publiques par jeton doivent vérifier la validité, la révocation, la suspension du compte client et la ressource exacte avant de délivrer un accès temporaire. Aucune correction de ces fonctions n'a été appliquée sur `main` ni sur la branche de migration.
+
 ## Projet secondaire `pp-secours` — audit distinct
 
 Projet `twvtczjoepbufltsqzzm`, vérifié en lecture seule le 1er janvier 2027. Cinq buckets contiennent des objets, pour **1 574 objets et 1 142 834 825 octets** (environ 1,064 Gio) :
