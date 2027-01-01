@@ -5,6 +5,7 @@ import { randomUUID } from "node:crypto";
 import path from "node:path";
 
 const originalRoot = process.env.PP_PRIVATE_STORAGE_ROOT;
+const originalWritesEnabled = process.env.PP_PRIVATE_STORAGE_WRITES_ENABLED;
 let testRoot = "";
 
 afterEach(async () => {
@@ -12,15 +13,27 @@ afterEach(async () => {
   testRoot = "";
   if (originalRoot === undefined) delete process.env.PP_PRIVATE_STORAGE_ROOT;
   else process.env.PP_PRIVATE_STORAGE_ROOT = originalRoot;
+  if (originalWritesEnabled === undefined) delete process.env.PP_PRIVATE_STORAGE_WRITES_ENABLED;
+  else process.env.PP_PRIVATE_STORAGE_WRITES_ENABLED = originalWritesEnabled;
 });
 
 async function setup() {
   testRoot = await mkdtemp(path.join(tmpdir(), "pp-private-storage-"));
   process.env.PP_PRIVATE_STORAGE_ROOT = testRoot;
+  process.env.PP_PRIVATE_STORAGE_WRITES_ENABLED = "true";
   return await import("../private-storage.server");
 }
 
 describe("private filesystem storage", () => {
+  test("keeps private writes disabled unless explicitly enabled", async () => {
+    const storage = await setup();
+    process.env.PP_PRIVATE_STORAGE_WRITES_ENABLED = "false";
+    const bytes = new TextEncoder().encode("%PDF-1.7 test");
+    await expect(
+      storage.putPrivateObject("client-plannings", "client-a/plan.pdf", bytes, "application/pdf"),
+    ).rejects.toThrow("PP_PRIVATE_STORAGE_WRITES_DISABLED");
+  });
+
   test("writes atomically and returns matching SHA-256 metadata", async () => {
     const storage = await setup();
     const bytes = new TextEncoder().encode("%PDF-1.7 test");
