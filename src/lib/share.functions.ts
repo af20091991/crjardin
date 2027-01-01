@@ -320,7 +320,15 @@ export const addClientMessage = createServerFn({ method: "POST" })
     }
     const discardFile = async () => {
       if (premium && attachment) {
-        await premium.supabaseAdmin.storage.from(PREMIUM_BUCKET).remove([attachment.path]);
+        const { tryRemoveSharedPrivateFile } = await import("@/lib/private-file-client");
+        const removedPrivately = await tryRemoveSharedPrivateFile(
+          data.token,
+          "client-premium",
+          attachment.path,
+        ).catch(() => false);
+        if (!removedPrivately) {
+          await premium.supabaseAdmin.storage.from(PREMIUM_BUCKET).remove([attachment.path]);
+        }
       }
     };
 
