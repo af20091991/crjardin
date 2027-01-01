@@ -58,6 +58,24 @@ jobs:
             echo "Mismatched project URL unexpectedly accepted"
             exit 1
           fi
+          tmp_home="$(mktemp -d)"
+          trap 'rm -rf "$tmp_home" "$cfg"' EXIT
+          mkdir -p "$tmp_home/.config" "$tmp_home/outside"
+          printf '%s\n' \
+            'SUPABASE_URL=https://wdygsbmivqxvgkgpbrqc.supabase.co' \
+            'SUPABASE_SERVICE_ROLE_KEY=ci-dummy-not-a-secret' > "$tmp_home/.config/pp-storage-migration.env"
+          ln -s "$tmp_home/outside" "$tmp_home/pp-private-storage"
+          if HOME="$tmp_home" node scripts/storage-migration/migrate-storage.mjs --project=production; then
+            echo "Symlinked private storage root unexpectedly accepted"
+            exit 1
+          fi
+          rm "$tmp_home/pp-private-storage"
+          mkdir "$tmp_home/pp-private-storage"
+          chmod 755 "$tmp_home/pp-private-storage"
+          if HOME="$tmp_home" node scripts/storage-migration/migrate-storage.mjs --project=production; then
+            echo "World-readable private storage root unexpectedly accepted"
+            exit 1
+          fi
       - name: TypeScript validation
         run: bun run typecheck
       - name: ESLint validation
