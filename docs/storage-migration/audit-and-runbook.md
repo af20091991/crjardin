@@ -78,6 +78,38 @@ Contrôle complémentaire exécuté en lecture seule le 1er janvier 2027 : les 1
 Références de sauvegarde : `pp_backup_runs.file_path` = 13 lignes / 11 chemins distincts ; 2 chemins (semaines S51 et S52) correspondent encore à un objet du bucket `pp-backups`, les 9 chemins plus anciens ne sont plus présents. `pp_full_backup_runs.folder` = 44 exécutions `success` ; 22 dossiers ont encore des objets dans `pp-backups` (du 23 novembre 2026 au 1er janvier 2027) et 22 dossiers plus anciens n'en ont plus. Cela paraît cohérent avec une rétention, mais sa règle exacte reste à confirmer. Les dossiers correspondent à des sauvegardes complètes structurées : ne pas les traiter comme des objets isolés orphelins. L'inventaire des champs JSON, emails, journaux et métadonnées reste à terminer.
 
 
+
+## Paramètres des buckets et dépendances applicatives
+
+### Paramètres des buckets vérifiés
+
+Tous les buckets de production et du projet secondaire sont privés. Les limites de taille et types MIME ne sont toutefois pas identiques :
+
+| Bucket | Production | Projet secondaire |
+|---|---|---|
+| `ap-orders` | PDF, 5 Mio max | aucune limite/MIME configuré |
+| `client-plannings` | PDF, 15 Mio max | aucune limite/MIME configuré |
+| `client-premium` | 25 Mio max | aucune limite/MIME configuré |
+| `pp-backups` | 200 Mio max | absent |
+| `chantier-photos` | pas de limite définie | pas de limite définie |
+| `intervention-reports` | pas de limite définie | pas de limite définie |
+
+Le projet secondaire contient aussi les buckets vides `cha`, `chan`, `clien` et `in`, probablement créés par erreur ; ils ne sont pas inclus dans le périmètre de copie. Ne pas les supprimer pendant ce chantier. Les limites de la production doivent être conservées à l'identique si les buckets sont recréés ailleurs.
+
+### Consommateurs Storage repérés dans le code applicatif
+
+Le dépôt `main` contient des accès Storage directs depuis le client et depuis les fonctions serveur. Une simple copie vers o2switch ne bascule donc pas l'application. Les principaux points d'entrée identifiés :
+
+- Photos et pièces jointes : `src/lib/storage.ts`, `src/lib/worksite.ts`, `src/lib/interventions.ts`, `src/lib/subcontractors.ts`.
+- Compte-rendus PDF et liens signés : `src/lib/report-history.ts`, `src/lib/ap-order-send.functions.ts`.
+- Espace client / documents et plannings Premium : `src/lib/client-portal.functions.ts`, `src/lib/client-premium.ts`, `src/lib/share.functions.ts`, `src/components/ClientCalendarPanel.tsx`, `src/components/share/PremiumHome.tsx`, `src/components/share/ShareMessages.tsx`, `src/components/share/PremiumPhotos.tsx`.
+- Albums et liens de partage : `src/lib/album-share.functions.ts`, `src/lib/share.functions.ts`.
+- Sauvegardes CA et sauvegardes complètes : `src/lib/pp-ca-backup.server.ts`, `src/lib/pp-ca-backup.functions.ts`, `src/lib/pp-full-backup.server.ts`.
+
+Ces usages comprennent upload direct, upload par URL signée, téléchargement par URL signée, suppression d'objets, listing et purge de sauvegardes. Ils doivent tous être couverts par une couche de stockage privée compatible (autorisations serveur, URLs temporaires, upload streaming, suppression, quotas, sauvegardes) avant une bascule. Les URLs signées existantes et leurs durées de validité ne sont pas transférables comme telles : elles devront être régénérées depuis le nouveau fournisseur. Les sauvegardes applicatives `pp-backups` doivent être migrées en préservant leur arborescence et leur mécanisme de rétention.
+
+**Conclusion de sécurité :** aucune bascule de l'application ni suppression des objets Supabase ne peut être autorisée à ce stade. Le transfert physique des fichiers est une phase de sauvegarde/copie, pas encore une migration fonctionnelle de l'application.
+
 ## Projet secondaire `pp-secours` — audit distinct
 
 Projet `twvtczjoepbufltsqzzm`, vérifié en lecture seule le 1er janvier 2027. Cinq buckets contiennent des objets, pour **1 574 objets et 1 142 834 825 octets** (environ 1,064 Gio) :
