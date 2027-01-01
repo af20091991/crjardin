@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, test } from "bun:test";
-import { mkdtemp, mkdir, rm, symlink } from "node:fs/promises";
+import { mkdtemp, mkdir, readdir, rm, symlink } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 
@@ -11,9 +11,6 @@ afterEach(async () => {
   testRoot = "";
   if (originalRoot === undefined) delete process.env.PP_PRIVATE_STORAGE_ROOT;
   else process.env.PP_PRIVATE_STORAGE_ROOT = originalRoot;
-
-
-
 });
 
 async function setup() {
@@ -57,7 +54,8 @@ describe("private filesystem storage", () => {
       await mkdir(path.join(testRoot, "chantier-photos"), { recursive: true });
       await symlink(outside, path.join(testRoot, "chantier-photos", "linked"));
       const bytes = new TextEncoder().encode("image");
-      await expect(storage.putPrivateObject("chantier-photos", "linked/nested/escape.jpg", bytes, "image/jpeg")).rejects.toThrow();\n      expect(await (await import("node:fs/promises")).readdir(outside)).toEqual([]);
+      await expect(storage.putPrivateObject("chantier-photos", "linked/nested/escape.jpg", bytes, "image/jpeg")).rejects.toThrow();
+      expect(await readdir(outside)).toEqual([]);
       const publicRoot = path.join(process.cwd(), "public", "pp-private-storage-test");
       process.env.PP_PRIVATE_STORAGE_ROOT = publicRoot;
       await expect(storage.putPrivateObject("chantier-photos", "blocked.jpg", bytes, "image/jpeg")).rejects.toThrow();
