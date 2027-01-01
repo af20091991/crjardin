@@ -178,13 +178,13 @@ The migration now has a guarded dual-read/dual-write path for a first set of app
 - Every shared download revalidates the live client/album share token and suspension state. Premium documents and Premium attachments additionally recheck that Premium is still enabled on every download.
 - Capability issuance prunes expired tokens opportunistically. Raw tokens are never stored; only SHA-256 digests are persisted.
 
-### Still on Supabase / not yet cut over
+### Remaining work before full cutover
 
-The following paths still require dedicated integration and validation before the storage migration can be considered complete:
-- AP supplier-order PDFs and their long-lived email links;
-- worksite-method/SST PDFs sent by email;
-- full and CA backup generation, listing, restore and retention/purge;
-- any remaining direct browser/server Storage calls not yet routed through the bridge;
-- production migration-table application, host environment configuration, full object parity verification and end-to-end testing on o2switch.
+- Full-backup generation and 60-day retention now write to the private filesystem when it is active; a full restore drill and verification of every backup-consumer path are still required.
+- CA backup generation, merged listing, two-file rotation and admin download now support private storage with Supabase fallback.
+- AP supplier-order PDFs now use hashed, revocable email capabilities when private storage is active; the existing Supabase signed-URL path remains the fallback.
+- Worksite method/SST PDFs now use private storage and seven-day email capabilities when available, with Supabase fallback.
+- A final inventory and migration of any remaining direct Storage consumers is still required, followed by full regression tests.
+- The token-table migration must be applied to the production database, the private root configured in the live Passenger environment, and the complete 7,056-object transfer verified against source hashes before production cutover.
 
 No production data has been deleted, no Supabase Storage bucket has been changed, and no deployment or branch merge has been performed.
