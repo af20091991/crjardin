@@ -17,6 +17,7 @@ const PAGE = 500, MIN_FREE = 2 * 1024 ** 3;
 const argv = process.argv.slice(2);
 const projectArg = argv.find(x => x.startsWith("--project="))?.slice(10) || "production";
 const copyMode = argv.includes("--copy");
+const verifyMode = argv.includes("--verify-local");
 const bucketArg = argv.find(x => x.startsWith("--bucket="))?.slice(9);
 const maxNewArg = argv.find(x => x.startsWith("--max-new="))?.slice(10);
 const maxNew = maxNewArg === undefined ? 0 : Number(maxNewArg);
@@ -202,10 +203,12 @@ async function copyOne(base,key,item,manifestPath) {
 
 async function main() {
   if(argv.includes("--help")) {
-    console.log("Usage: node scripts/storage-migration/migrate-storage.mjs [--project=production|pp-secours] [--copy] [--bucket=NAME] [--max-new=N]\nSans --copy : inventaire uniquement. --copy : copie + SHA-256 avec reprise vérifiée. --max-new limite les nouveaux transferts. pp-secours utilise une configuration et un namespace séparés. Aucune suppression Supabase.");
+    console.log("Usage: node scripts/storage-migration/migrate-storage.mjs [--project=production|pp-secours] [--copy|--verify-local] [--bucket=NAME] [--max-new=N]\nSans option : inventaire uniquement. --copy : copie + SHA-256 avec reprise vérifiée. --verify-local : compare chaque objet source au fichier privé et au manifeste sans télécharger. --max-new limite les nouveaux transferts. pp-secours utilise une configuration et un namespace séparés. Aucune suppression Supabase.");
     return;
   }
   if(!project) fail("--project doit être production ou pp-secours.");
+  if(copyMode && verifyMode) fail("Choisir --copy ou --verify-local, pas les deux.");
+  if(verifyMode && maxNewArg !== undefined) fail("--max-new ne s’utilise pas avec --verify-local.");
   if(bucketArg && !project.buckets.includes(bucketArg)) fail("Bucket inconnu pour "+projectArg+": "+bucketArg);
   if(maxNewArg !== undefined && (!Number.isSafeInteger(maxNew) || maxNew < 1)) fail("--max-new doit être un entier positif.");
   const {url,key}=await config();
@@ -220,8 +223,8 @@ async function main() {
   const stamp=new Date().toISOString().replace(/[:.]/g,"-");
   const manifestPath=join(root,"manifests",manifestPrefix+stamp+".jsonl");
   const handle=copyMode?await open(manifestPath,"a",0o600):null;
-  const resumeIndex=copyMode?await loadResumeIndex():new Map();
-  let total=0,totalBytes=0,copied=0,identical=0,resumed=0,errors=0,newObjects=0;
+  const resumeIndex=(copyMode || verifyMode)?await loadResumeIndex():new Map();
+  let total=0,totalBytes=0,copied=0,identical=0,resumed=0,errors=0,newObjects=0,missing=0,mismatches=0;
   try {
     bucketLoop: for(const bucket of buckets) {
       log("Début bucket "+bucket); let count=0,size=0;
@@ -229,6 +232,25 @@ async function main() {
         if(copyMode && maxNew && newObjects>=maxNew) break bucketLoop;
         count++; total++;
         const n=Number(item.metadata.size)||0; size+=n; totalBytes+=n;
+        if(verifyMode) {
+          const prior=resumeIndex.get(bucket+"/"+item.key);
+          const target=join(objectRoot,bucket,...safeParts(item.key));
+          if(!prior || (prior.updated_at||null)!==(item.updatedAt||null) || !/^[a-f0-9]{64}$/.test(prior.sha256||"")) {
+            missing++;
+          } else {
+            try {
+              await assertNoSymlink(target);
+              const guarded=await assertNoSymlink(target);
+              const info=await lstat(guarded.target);
+              if(info.isSymbolicLink() || !info.isFile() || info.size!==Number(prior.bytes) ||
+                 (Number.isFinite(Number(item.metadata.size)) && Number(item.metadata.size)!==info.size) ||
+                 await hashFile(guarded.target)!==prior.sha256) mismatches++;
+              else resumed++;
+            } catch { missing++; }
+          }
+          if(total%100===0) log("Vérification "+total+" objets; conformes "+resumed+"; absents/non à jour "+missing+"; incohérents "+mismatches);
+          continue;
+        }
         if(!copyMode) continue;
         try {
           const prior=resumeIndex.get(bucket+"/"+item.key);
@@ -250,7 +272,8 @@ async function main() {
   } finally { await handle?.close(); }
   log("TOTAL "+total+" objets, "+totalBytes+" octets; copiés "+copied+"; déjà identiques "+identical+"; repris/vérifiés "+resumed+"; erreurs "+errors);
   if(copyMode) log("Manifeste "+manifestPath);
+  else if(verifyMode) log("VERIFICATION LOCALE : conformes "+resumed+"; absents/non à jour "+missing+"; incohérents "+mismatches);
   else log("Inventaire terminé, aucune copie réalisée. Ajouter --copy pour lancer la copie.");
-  if(errors) process.exitCode=2;
+  if(errors || missing || mismatches) process.exitCode=2;
 }
 main().catch(e=>fail(e?.stack||String(e)));
