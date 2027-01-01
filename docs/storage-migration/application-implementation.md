@@ -99,3 +99,10 @@ A server-only filesystem provider now exists at `src/lib/private-storage.server.
 Focused Bun tests were added in `src/lib/__tests__/private-storage.test.ts` for SHA-256, write/read metadata, duplicate prevention, traversal, MIME mismatch and size limits. GitHub Actions run 53109829411 completed successfully: dependency installation, private storage unit tests, migration utility syntax, CLI smoke test and project-isolation guards all passed. A subsequent run (53109893734), including the public-webroot guard, also completed successfully; dependency installation, private storage tests, syntax validation, CLI smoke test and project-isolation guards all passed.
 
 This is deliberately a provider prototype, not an application cutover. No existing browser or server Storage consumer has been switched to it. Authorization, opaque download-token issuance, signed-link compatibility and consumer-by-consumer migration remain mandatory before it can be used by production.
+
+
+## Vérification de durcissement — 1er janvier 2027
+
+Après revue du prototype, deux oublis ont été corrigés : la vérification de la racine réelle hors webroot est maintenant appliquée à chaque opération, et les lectures vérifient également les composants parents contre les liens symboliques. Le double contrôle redondant de `statPrivateObject` a été supprimé.
+
+La suite CI 53111105578 a réussi les tests du provider, la syntaxe du script de migration, l'aide CLI et les garde-fous d'isolation. Une correction supplémentaire a ensuite été poussée dans le provider ; sa validation CI est en cours au moment de cette mise à jour. Aucun consommateur applicatif n'a été basculé.
