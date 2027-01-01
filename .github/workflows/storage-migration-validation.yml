@@ -97,12 +97,12 @@ jobs:
       - name: TypeScript validation
         run: bun run typecheck
       - name: Format changed storage TypeScript files
-        run: bunx prettier --write src/lib/private-storage.server.ts src/lib/__tests__/private-storage.test.ts
+        run: bunx prettier --write src/lib/private-storage.server.ts src/lib/__tests__/private-storage.test.ts src/lib/pp-ca-backup.server.ts src/lib/pp-full-backup.server.ts src/lib/pp-ca-backup.functions.ts src/components/admin/CaBackupCard.tsx src/routes/api/private-storage/ca-backup.ts
       - name: Commit Prettier formatting on the isolated branch
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add src/lib/private-storage.server.ts src/lib/__tests__/private-storage.test.ts
+          git add src/lib/private-storage.server.ts src/lib/__tests__/private-storage.test.ts src/lib/pp-ca-backup.server.ts src/lib/pp-full-backup.server.ts src/lib/pp-ca-backup.functions.ts src/components/admin/CaBackupCard.tsx src/routes/api/private-storage/ca-backup.ts
           if ! git diff --cached --quiet; then
             git commit -m "style(storage): format private storage provider and tests"
             git fetch origin "${GITHUB_REF_NAME}"
@@ -117,6 +117,6 @@ jobs:
             src/lib/private-storage.server.ts
             src/lib/__tests__/private-storage.test.ts
       - name: ESLint validation for changed TypeScript files
-        run: bunx eslint src/lib/private-storage.server.ts src/lib/__tests__/private-storage.test.ts
+        run: bunx eslint src/lib/private-storage.server.ts src/lib/__tests__/private-storage.test.ts src/lib/pp-ca-backup.server.ts src/lib/pp-full-backup.server.ts src/lib/pp-ca-backup.functions.ts src/components/admin/CaBackupCard.tsx src/routes/api/private-storage/ca-backup.ts
       - name: Production build
         run: bun run build
