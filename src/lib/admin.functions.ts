@@ -27,17 +27,23 @@ export const deleteUserAccount = createServerFn({ method: "POST" })
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
 
     // 1. Inventory all storage references before deleting the user's database rows.
-    const [{ data: photos }, { data: sheets }, { data: clients }, { data: premiumDocs }, { data: orders }] =
+    const [{ data: photos }, { data: sheets }, { data: clients }, { data: premiumDocs }, { data: orders }, { data: missionPhotos }, { data: interventions }, { data: reportHistory }] =
       await Promise.all([
         supabaseAdmin.from("intervention_photos").select("storage_path").eq("user_id", data.userId),
         supabaseAdmin.from("worksite_sheets").select("photos").eq("user_id", data.userId),
         supabaseAdmin.from("clients").select("id,ceev_planning_path").eq("user_id", data.userId),
         supabaseAdmin.from("client_premium_documents").select("storage_path").eq("user_id", data.userId),
         supabaseAdmin.from("ap_order_sends").select("pdf_path").eq("sent_by", data.userId),
+        supabaseAdmin.from("subcontractor_mission_photos").select("storage_path").eq("user_id", data.userId),
+        supabaseAdmin.from("interventions").select("pdf_storage_path").eq("user_id", data.userId),
+        supabaseAdmin.from("intervention_report_history").select("pdf_storage_path").eq("user_id", data.userId),
       ]);
     const clientIds = (clients ?? []).map((client) => client.id as string);
     const legacyPhotoPaths = new Set<string>(
-      (photos ?? []).map((photo) => photo.storage_path).filter((value): value is string => Boolean(value)),
+      [
+        ...(photos ?? []).map((photo) => photo.storage_path),
+        ...(missionPhotos ?? []).map((photo) => photo.storage_path),
+      ].filter((value): value is string => Boolean(value)),
     );
     for (const sheet of sheets ?? []) {
       if (Array.isArray(sheet.photos)) {
@@ -50,6 +56,10 @@ export const deleteUserAccount = createServerFn({ method: "POST" })
       "client-premium": new Set((premiumDocs ?? []).map((doc) => doc.storage_path).filter((value): value is string => Boolean(value))),
       "client-plannings": new Set((clients ?? []).map((client) => client.ceev_planning_path).filter((value): value is string => Boolean(value))),
       "ap-orders": new Set((orders ?? []).map((order) => order.pdf_path).filter((value): value is string => Boolean(value))),
+      "intervention-reports": new Set([
+        ...(interventions ?? []).map((row) => row.pdf_storage_path),
+        ...(reportHistory ?? []).map((row) => row.pdf_storage_path),
+      ].filter((value): value is string => Boolean(value))),
     };
 
     const { listPrivateObjects, removePrivateObject } = await import("@/lib/private-storage.server");
@@ -86,6 +96,7 @@ export const deleteUserAccount = createServerFn({ method: "POST" })
       "client-premium": [...referenced["client-premium"]],
       "client-plannings": [...referenced["client-plannings"]],
       "ap-orders": [...referenced["ap-orders"]],
+      "intervention-reports": [...referenced["intervention-reports"]],
     };
     for (const [bucket, paths] of Object.entries(legacyByBucket)) {
       for (let offset = 0; offset < paths.length; offset += 100) {
