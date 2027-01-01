@@ -118,3 +118,8 @@ The successful CI runs validate the isolated provider prototype and migration ut
 A further review found that recursive directory creation could follow a pre-existing symlink before the later path check. The write path now creates each directory component separately and validates it immediately; the configured storage root and its existing ancestors are also checked for symlinks before directory creation. The regression test confirms that rejected symlink paths leave the outside directory untouched, and that a symlinked root is rejected.
 
 GitHub Actions run **53116829107** on commit `05878ccc2ab568ff6bbf27a20d3c9724331cfa32` passed all steps: dependency installation, private storage tests, Node/Bash syntax checks, CLI help and project-isolation guards. This validates the prototype only; the application consumers and authenticated access layer remain unmigrated.
+
+
+## Validation TypeScript applicative — 1er janvier 2027
+
+Le workflow CI a été étendu avec `bunx tsc --noEmit`. Le premier passage a révélé que le projet TypeScript incluait les fichiers de tests Bun, dont le module de test n'est pas déclaré dans le projet de types applicatif. Le dossier `src/lib/__tests__` est maintenant exclu de la compilation applicative ; les tests restent exécutés séparément par Bun. Le run **53117218536** a réussi : tests Bun (4/4), TypeScript, syntaxe Node/Bash, aide CLI et garde-fous d'isolation.
