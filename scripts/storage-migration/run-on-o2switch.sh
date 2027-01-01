@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Bootstrap one-shot for the Pilot Pro o2switch storage copy.
-# Downloads the reviewed Node utility from the isolated preparation branch,
+# Downloads the reviewed Node utility from the current isolated implementation branch,
 # reuses a matching private config or prompts once for the service-role key,
 # runs an inventory, then performs one bounded, resumable batch. Supabase source objects are never deleted.
 set -Eeuo pipefail
@@ -31,7 +31,7 @@ do
     break
   fi
 done
-RAW="https://raw.githubusercontent.com/af20091991/crjardin/chore/storage-migration-preparation/scripts/storage-migration/migrate-storage.mjs"
+RAW="https://raw.githubusercontent.com/af20091991/crjardin/feat/o2switch-private-storage-current/scripts/storage-migration/migrate-storage.mjs"
 SCRIPT="$TOOLS/migrate-storage.mjs"
 LOG="$STORAGE/logs/storage-migration-bootstrap-$(date +%Y%m%d-%H%M%S).log"
 COPY_LIMIT="${PP_STORAGE_MAX_NEW:-200}"
@@ -57,8 +57,8 @@ fi
 
 mkdir -p "$STORAGE" "$TOOLS" "$STORAGE/objects" "$STORAGE/staging" "$STORAGE/quarantine" "$STORAGE/manifests" "$STORAGE/logs" "$HOME_DIR/.config"
 chmod 700 "$STORAGE" "$TOOLS" "$STORAGE/objects" "$STORAGE/staging" "$STORAGE/quarantine" "$STORAGE/manifests" "$STORAGE/logs" "$HOME_DIR/.config"
-# Keep all progress visible in the interactive cPanel terminal.
-# The migration utility writes its own manifest; no output redirection is used.
+# Keep progress visible in the cPanel terminal and persist a complete log.
+exec > >(tee -a "$LOG") 2>&1
 
 echo "=== Pilot Pro — préparation de la copie privée ==="
 echo "Node : $("$NODE" --version)"
@@ -91,7 +91,7 @@ else
 fi
 chmod 600 "$CONFIG"
 
-echo "Récupération de l'utilitaire depuis la branche de préparation..."
+echo "Récupération de l'utilitaire depuis la branche d'implémentation actuelle..."
 curl --fail --location --show-error "$RAW" -o "$SCRIPT"
 chmod 600 "$SCRIPT"
 "$NODE" --check "$SCRIPT"
