@@ -1,0 +1,1 @@
+Le bootstrap force les permissions 600 sur le fichier de configuration existant comme nouvellement créé, afin de protéger la clé de service.
