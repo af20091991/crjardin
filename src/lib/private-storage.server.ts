@@ -113,22 +113,27 @@ export async function putPrivateObject(bucket: string, key: string, bytes: Uint8
 
 export async function statPrivateObject(bucket: string, key: string) {
   const target = safePath(bucket,key);
-  const root = await realpath(rootDir());
+  const root = await getPrivateRoot();
   await assertOutsideWebroot(root);
   await assertNoSymlink(root, target);
   const info = await lstat(target);
   if (info.isSymbolicLink() || !info.isFile()) throw new Error("Stored object not found");
   const resolved = await realpath(target);
   if (!resolved.startsWith(root + path.sep)) throw new Error("Storage path escapes private root");
-  const hash = createHash("sha256");
-  for await (const chunk of createReadStream(resolved)) hash.update(chunk as Buffer);
-  return {size:info.size, sha256:hash.digest("hex")};
+  const handle = await open(resolved, constants.O_RDONLY | constants.O_NOFOLLOW);
+  try {
+    const openedInfo = await handle.stat();
+    if (!openedInfo.isFile()) throw new Error("Stored object not found");
+    const hash = createHash("sha256");
+    for await (const chunk of handle.createReadStream({autoClose:false})) hash.update(chunk as Buffer);
+    return {size:openedInfo.size, sha256:hash.digest("hex")};
+  } finally { await handle.close(); }
 }
 
 /** Caller must authorize the user/token before opening this stream. */
 export async function openPrivateObject(bucket: string, key: string) {
   const target = safePath(bucket,key);
-  const root = await realpath(rootDir());
+  const root = await getPrivateRoot();
   await assertOutsideWebroot(root);
   await assertNoSymlink(root, target);
   const info = await lstat(target);
@@ -144,7 +149,7 @@ export async function openPrivateObject(bucket: string, key: string) {
 /** Caller must check that no live database reference remains before removal. */
 export async function removePrivateObject(bucket: string, key: string): Promise<void> {
   const target = safePath(bucket,key);
-  const root = await realpath(rootDir());
+  const root = await getPrivateRoot();
   await assertOutsideWebroot(root);
   await assertNoSymlink(root, target);
   const info = await lstat(target);
