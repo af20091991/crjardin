@@ -114,6 +114,18 @@ async function assertNoSymlinkInPath(targetPath: string): Promise<void> {
   }
 }
 
+async function resolvePrivateRoot(): Promise<string> {
+  const configured = rootDir();
+  await assertNoSymlinkInPath(configured);
+  const info = await lstat(configured);
+  if (info.isSymbolicLink() || !info.isDirectory()) {
+    throw new Error("Private storage root must be a real directory");
+  }
+  const resolved = await realpath(configured);
+  await assertOutsideWebroot(resolved);
+  return resolved;
+}
+
 async function ensureSafeParent(root: string, bucket: string, key: string): Promise<string> {
   // Create one path component at a time. Never use recursive mkdir on an
   // untrusted path: it could follow a pre-existing symlink before we inspect it.
@@ -182,8 +194,7 @@ export async function putPrivateObject(bucket: string, key: string, bytes: Uint8
 
 export async function statPrivateObject(bucket: string, key: string) {
   const target = safePath(bucket,key);
-  const root = await realpath(rootDir());
-  await assertOutsideWebroot(root);
+  const root = await resolvePrivateRoot();
   await assertNoSymlink(root, target);
   const info = await lstat(target);
   if (info.isSymbolicLink() || !info.isFile()) throw new Error("Stored object not found");
@@ -308,15 +319,13 @@ export async function listPrivateObjects(bucket: string, prefix = "") {
   ) {
     throw new Error("Invalid storage prefix");
   }
-  const rootPath = rootDir();
   let root: string;
   try {
-    root = await realpath(rootPath);
+    root = await resolvePrivateRoot();
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code === "ENOENT") return [];
     throw error;
   }
-  await assertOutsideWebroot(root);
   const bucketRoot = path.join(root, bucket);
   const target = prefix ? path.join(bucketRoot, ...prefix.split("/").filter(Boolean)) : bucketRoot;
   await assertNoSymlink(root, target);
