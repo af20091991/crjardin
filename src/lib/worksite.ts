@@ -358,6 +358,12 @@ export async function updateWorksitePlanning(
 }
 
 export async function deleteWorksiteSheet(id: string): Promise<void> {
+  const { data: sheet } = await supabase.from("worksite_sheets").select("photos").eq("id", id).maybeSingle();
+  const { tryRemovePrivateFile } = await import("@/lib/private-file-client");
+  for (const storagePath of sheet?.photos ?? []) {
+    await tryRemovePrivateFile("chantier-photos", storagePath).catch(() => false);
+    await supabase.storage.from("chantier-photos").remove([storagePath]);
+  }
   const { error } = await supabase.from("worksite_sheets").delete().eq("id", id);
   if (error) throw error;
   signalSstCalendarWrite();
