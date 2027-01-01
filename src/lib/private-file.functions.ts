@@ -158,7 +158,7 @@ export const getPrivateWorksiteEmailUrl = createServerFn({ method: "POST" })
       parts[0] !== context.userId ||
       parts[1] !== "sst-mail" ||
       !/^[0-9a-f-]{36}$/i.test(parts[2]) ||
-      !/^fiche-methode-\\d+\\.pdf$/i.test(parts[3])
+      !/^fiche-methode-\\d+\.pdf$/i.test(parts[3])
     ) {
       throw new Error("Chemin de fiche méthode invalide");
     }
@@ -197,7 +197,7 @@ export const getPrivateReportPhotoEmailUrl = createServerFn({ method: "POST" })
   })
   .handler(async ({ data, context }): Promise<{ url: string } | null> => {
     const prefix = `${context.userId}/rapport-chantier/`;
-    if (!data.path.startsWith(prefix) || data.path.split("/").length !== 3 || !/\\.(?:jpe?g|png|webp|gif|heic|heif)$/i.test(data.path)) {
+    if (!data.path.startsWith(prefix) || data.path.split("/").length !== 3 || !/\.(?:jpe?g|png|webp|gif|heic|heif)$/i.test(data.path)) {
       throw new Error("Chemin de photo non autorisé");
     }
     const { tryCreatePrivateFileUrl } = await import("@/lib/private-file-access.server");
