@@ -243,7 +243,7 @@ export const uploadCeevPlanning = createServerFn({ method: "POST" })
         await putPrivateObject(BUCKET, path, bytes, "application/pdf");
         storedPrivately = true;
       } catch (error) {
-        if (!(error instanceof Error) || !error.message.includes("PP_PRIVATE_STORAGE_ROOT")) throw error;
+        if (!(error instanceof Error) || !(error.message.includes("PP_PRIVATE_STORAGE_ROOT") || error.message.includes("PP_PRIVATE_STORAGE_WRITES_DISABLED"))) throw error;
       }
     }
     if (!storedPrivately) {
