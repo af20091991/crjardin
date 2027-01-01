@@ -13,6 +13,7 @@ const BUCKETS = new Set([
 type DbQuery = {
   eq: (column: string, value: string) => DbQuery;
   contains: (column: string, value: unknown) => DbQuery;
+  limit: (count: number) => DbQuery;
   maybeSingle: () => PromiseLike<{ data: Record<string, unknown> | null; error: unknown }>;
 };
 type AdminDb = {
@@ -28,7 +29,7 @@ type AdminDb = {
 };
 
 async function exists(query: DbQuery): Promise<boolean> {
-  const { data, error } = await query.maybeSingle();
+  const { data, error } = await query.limit(1).maybeSingle();
   return !error && Boolean(data);
 }
 
