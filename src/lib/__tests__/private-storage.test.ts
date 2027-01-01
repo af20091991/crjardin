@@ -124,6 +124,10 @@ describe("private filesystem storage", () => {
       await symlink(outside, rootAlias);
       process.env.PP_PRIVATE_STORAGE_ROOT = rootAlias;
       await expect(storage.putPrivateObject("chantier-photos", "blocked.jpg", bytes, "image/jpeg")).rejects.toThrow();
+      await expect(storage.statPrivateObject("chantier-photos", "blocked.jpg")).rejects.toThrow();
+      await expect(storage.openPrivateObject("chantier-photos", "blocked.jpg")).rejects.toThrow();
+      await expect(storage.removePrivateObject("chantier-photos", "blocked.jpg")).rejects.toThrow();
+      await expect(storage.listPrivateObjects("chantier-photos")).rejects.toThrow();
       expect(await readdir(outside)).toEqual([]);
       const publicRoot = path.join(process.cwd(), "public", "pp-private-storage-test");
       process.env.PP_PRIVATE_STORAGE_ROOT = publicRoot;
