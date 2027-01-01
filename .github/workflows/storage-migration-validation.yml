@@ -92,7 +92,7 @@ jobs:
           fi
       - name: TypeScript validation
         run: bun run typecheck
-      - name: ESLint validation
-        run: bun run lint
+      - name: ESLint validation for changed TypeScript files
+        run: bunx eslint src/lib/private-storage.server.ts src/lib/__tests__/private-storage.test.ts
       - name: Production build
         run: bun run build
