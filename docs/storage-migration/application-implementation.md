@@ -147,3 +147,12 @@ Shared-link capabilities now carry a resource binding:
 - each download rechecks that the resource still exists, the token has not been rotated/revoked, and the client space is not suspended.
 
 This closes the gap where a previously issued file URL could otherwise outlive a suspended client or revoked share link. Authenticated and email capabilities remain revocable through the token registry; issuance and revocation still need to be wired into each business workflow.
+
+
+### First progressive consumer: shared photo albums
+
+`getSharedAlbum` now prefers a private-file capability URL for each photo when its local copy is present. If the private root is not configured, the file has not yet been copied, or the token registry is not deployed, it falls back to the existing one-hour Supabase signed URL. Album links are revalidated on every private download, including client suspension and album-token rotation/revocation. This is intentionally a read-side, per-file transition; uploads and all other consumers still use Supabase.
+
+### Content validation and format compatibility
+
+The private provider now checks leading file signatures for common image, PDF, ZIP/Office and legacy Office formats instead of trusting the extension or browser MIME header alone. The extension allowlist includes the existing PP CA `.xlsx` backups and common Premium document formats. Streaming uploads enforce size limits as chunks arrive and hash incrementally. JSON/text formats receive conservative header checks; full semantic document validation remains the responsibility of the calling workflow.
