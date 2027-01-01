@@ -15,7 +15,7 @@ function rootDir(): string {
 }
 function safePath(bucket: string, key: string): string {
   if (!BUCKETS.has(bucket)) throw new Error("Unsupported private storage bucket");
-  if (!key || key.includes("\\0") || key.includes("\\\\") || key.startsWith("/") || /^[a-zA-Z]:/.test(key)) throw new Error("Invalid storage path");
+  if (!key || key.includes("\0") || key.includes("\\") || key.startsWith("/") || /^[a-zA-Z]:/.test(key)) throw new Error("Invalid storage path");
   const parts = key.split("/");
   if (parts.some((part) => !part || part === "." || part === "..")) throw new Error("Invalid storage path");
   const ext = path.extname(key).toLowerCase();
