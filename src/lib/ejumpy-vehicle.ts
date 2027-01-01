@@ -3,6 +3,7 @@
 // la sécurité repose sur les règles RLS (propriétaire uniquement).
 
 import { supabase } from "@/integrations/supabase/client";
+import { createEquipment } from "@/lib/parc-materiel";
 
 export interface EjumpyVehicle {
   id: string;
@@ -83,5 +84,20 @@ export async function createEjumpyVehicle(input: CreateVehicleInput): Promise<Ej
     )
     .single();
   if (error) throw new Error(error.message);
-  return toVehicle(data as VehicleRow);
+  const vehicle = toVehicle(data as VehicleRow);
+
+  // Le véhicule apparaît aussi dans le Parc matériel (lien par ejumpy_vehicle_id).
+  try {
+    await createEquipment({
+      name: vehicle.label,
+      category: "vehicule",
+      status: "en_service",
+      ejumpy_vehicle_id: vehicle.id,
+    });
+  } catch (linkError) {
+    // Pas de véhicule orphelin : on annule la création E-Jumpy si le Parc échoue.
+    await supabase.from("ejumpy_vehicles").delete().eq("id", vehicle.id);
+    throw linkError instanceof Error ? linkError : new Error("Création dans le Parc impossible.");
+  }
+  return vehicle;
 }

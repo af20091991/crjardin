@@ -1686,6 +1686,7 @@ export type Database = {
           created_at: string;
           custom_category: string | null;
           equipment_type_id: string | null;
+          ejumpy_vehicle_id: string | null;
           id: string;
           name: string;
           notes: string | null;
@@ -1701,6 +1702,7 @@ export type Database = {
           created_at?: string;
           custom_category?: string | null;
           equipment_type_id?: string | null;
+          ejumpy_vehicle_id?: string | null;
           id?: string;
           name: string;
           notes?: string | null;
@@ -1716,6 +1718,7 @@ export type Database = {
           created_at?: string;
           custom_category?: string | null;
           equipment_type_id?: string | null;
+          ejumpy_vehicle_id?: string | null;
           id?: string;
           name?: string;
           notes?: string | null;
