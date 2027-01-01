@@ -290,7 +290,12 @@ export async function addMissionPhoto(
     })
     .select()
     .single();
-  if (error) throw error;
+  if (error) {
+    const { tryRemovePrivateFile } = await import("@/lib/private-file-client");
+    await tryRemovePrivateFile("chantier-photos", path);
+    await supabase.storage.from("chantier-photos").remove([path]);
+    throw error;
+  }
   return data as MissionPhoto;
 }
 
