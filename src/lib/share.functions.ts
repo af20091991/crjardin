@@ -942,7 +942,17 @@ export const getSharedInterventionPdfUrl = createServerFn({ method: "POST" })
     const path = (payload as { pdf_storage_path?: string } | null)?.pdf_storage_path;
     if (!path) throw new Error("Aucun PDF disponible");
 
-    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { supabaseAdmin, client } = await requireSharedClientByToken(data.token);
+    const { tryCreatePrivateFileUrl } = await import("@/lib/private-file-access.server");
+    const privateUrl = await tryCreatePrivateFileUrl({
+      bucket: "intervention-reports",
+      objectPath: path,
+      audience: "share-token",
+      resource: { type: "client", id: client.id, token: data.token },
+      purpose: "espace client — compte-rendu PDF",
+      expiresInSeconds: 60 * 60,
+    });
+    if (privateUrl) return { url: privateUrl };
     const { data: signed, error: signErr } = await supabaseAdmin.storage
       .from("intervention-reports")
       .createSignedUrl(path, 60 * 60);
