@@ -8,6 +8,7 @@ on:
       - "scripts/storage-migration/**"
       - "src/lib/private-storage.server.ts"
       - "src/lib/private-file-access.server.ts"
+      - "src/routes/api/private-file.ts"
       - "supabase/migrations/**"
       - "docs/storage-migration/**"
       - "src/lib/__tests__/private-storage.test.ts"
