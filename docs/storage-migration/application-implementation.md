@@ -10,7 +10,7 @@ The migration must be reversible. No Supabase object is deleted during developme
 
 This implementation branch is based on the current `main` branch, not the older preparation branch. The previous preparation branch had diverged from `main` (58 commits ahead and 4 behind at branch creation), so its migration-only files were copied onto a fresh branch to avoid basing application work on stale application code.
 
-Branch: `feat/o2switch-private-storage-current` (recreated from the latest `main` so the branch has no commits missing from the current application baseline).
+Branch: `feat/o2switch-private-storage-latest-main` (recreated from the latest `main` so the branch has no commits missing from the current application baseline).
 
 ## Direct Storage consumers found in current main
 
@@ -116,7 +116,7 @@ The successful CI runs validate the isolated provider prototype and migration ut
 
 ## Latest branch validation
 
-The implementation work has been carried onto `feat/o2switch-private-storage-current`, based on the latest `main` commit `f93c6fc8206035f1ac21ae7782ba09c04eaf5ad1`. The branch is currently 22 commits ahead and zero behind `main`; no PR or merge has been created.
+The implementation work has been carried onto `feat/o2switch-private-storage-latest-main`, based on the latest `main` commit `f93c6fc8206035f1ac21ae7782ba09c04eaf5ad1`. The branch is currently 22 commits ahead and zero behind `main`; no PR or merge has been created.
 
 Run 53114100073 passed all existing focused checks after adding XLSX support: dependency installation, private-storage tests, migration script syntax, shell syntax, CLI help and project-isolation guards. The workflow was then extended to include the repository TypeScript check, ESLint and production build; run 53114193869 is validating those additional checks.
 
