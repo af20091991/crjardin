@@ -12,15 +12,30 @@ export async function uploadPhoto(file: File): Promise<UploadedPhoto> {
   // Compression côté client avant envoi (allège le réseau sur mobile)
   const blob = await compressImage(file);
   const compressed = blob !== file;
+  const { data: auth } = await supabase.auth.getUser();
+  if (!auth.user) throw new Error("Non authentifié");
   const ext = compressed ? "jpg" : file.name.split(".").pop() || "jpg";
-  const path = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${ext}`;
+  const path = `${auth.user.id}/rapport-chantier/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${ext}`;
+  const { tryUploadPrivateFile } = await import("@/lib/private-file-client");
+  const storedPrivately = await tryUploadPrivateFile(
+    BUCKET,
+    path,
+    blob,
+    compressed ? "photo.jpg" : file.name,
+  );
+  if (storedPrivately) {
+    const { getPrivateReportPhotoEmailUrl } = await import("@/lib/private-file.functions");
+    const privateLink = await getPrivateReportPhotoEmailUrl({ data: { path } });
+    if (privateLink?.url) return { path, url: privateLink.url, name: file.name };
+  }
+
+  // Supabase remains the fallback while private storage or its token registry is unavailable.
   const { error } = await supabase.storage.from(BUCKET).upload(path, blob, {
     cacheControl: "3600",
     upsert: false,
     contentType: compressed ? "image/jpeg" : file.type || undefined,
   });
   if (error) throw error;
-  // URL signée longue durée (1 an) pour intégration dans l'email
   const { data, error: signErr } = await supabase.storage
     .from(BUCKET)
     .createSignedUrl(path, 60 * 60 * 24 * 365);
