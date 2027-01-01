@@ -17,6 +17,7 @@ type TokenRow = {
   object_path: string;
   owner_user_id: string | null;
   audience: "authenticated" | "share-token" | "email";
+  requires_premium: boolean;
   resource_type: "client" | "album" | null;
   resource_id: string | null;
   resource_token_hash: string | null;
@@ -74,6 +75,7 @@ export interface IssuePrivateFileTokenInput {
   expiresInSeconds: number;
   createdBy?: string | null;
   resource?: { type: "client" | "album"; id: string; token: string };
+  requiresPremium?: boolean;
 }
 
 /**
@@ -112,6 +114,7 @@ export async function issuePrivateFileToken(input: IssuePrivateFileTokenInput) {
     object_path: input.objectPath,
     owner_user_id: input.ownerUserId ?? null,
     audience: input.audience,
+    requires_premium: input.requiresPremium ?? false,
     resource_type: input.resource?.type ?? null,
     resource_id: input.resource?.id ?? null,
     resource_token_hash: input.resource ? digest(input.resource.token) : null,
@@ -127,7 +130,7 @@ export async function issuePrivateFileToken(input: IssuePrivateFileTokenInput) {
 export async function resolvePrivateFileToken(token: string): Promise<TokenRow> {
   if (!/^[A-Za-z0-9_-]{40,64}$/.test(token)) throw new Error("Lien de fichier invalide");
   const { data, error } = await table()
-    .select("id,bucket,object_path,owner_user_id,audience,resource_type,resource_id,resource_token_hash,purpose,expires_at,revoked_at")
+    .select("id,bucket,object_path,owner_user_id,audience,requires_premium,resource_type,resource_id,resource_token_hash,purpose,expires_at,revoked_at")
     .eq("token_hash", digest(token))
     .maybeSingle();
   if (error) throw new Error(`Vérification du lien privé impossible : ${error.message}`);
@@ -174,6 +177,16 @@ async function assertShareCapabilityActive(capability: TokenRow): Promise<void> 
       digest(client.share_token) !== capability.resource_token_hash
     ) {
       throw new Error("Lien de partage expiré ou révoqué");
+    }
+    if (capability.requires_premium) {
+      const { data: premium, error: premiumError } = await db
+        .from("client_premium")
+        .select("enabled")
+        .eq("client_id", capability.resource_id)
+        .maybeSingle();
+      if (premiumError || premium?.enabled !== true) {
+        throw new Error("Espace Premium désactivé");
+      }
     }
     return;
   }
