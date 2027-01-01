@@ -42,12 +42,9 @@ jobs:
             echo "::error::Configure repository variable SUPABASE_PROJECT_REF and secret SUPABASE_DB_URL."
             exit 1
           fi
-          # Source de vérité : l'URL Supabase de l'application (fichier .env, généré par Lovable).
-          APP_REF="$(sed -n 's#^VITE_SUPABASE_URL="https://\([a-z0-9]*\)\.supabase\.co".*#\1#p' .env | head -1)"
-          if [[ -z "${APP_REF}" ]]; then
-            echo "::error::Impossible de lire la référence du projet dans .env (VITE_SUPABASE_URL)."
-            exit 1
-          fi
+          # Source de vérité : projet Supabase de production, identique à celui du build de déploiement
+          # (deploy-o2switch.yml). Ne dépend plus du fichier .env, qui reste en dehors de cette PR.
+          APP_REF="wdygsbmivqxvgkgpbrqc"
           if [[ "${SUPABASE_PROJECT_REF}" != "${APP_REF}" ]]; then
             echo "::error::La variable SUPABASE_PROJECT_REF (${SUPABASE_PROJECT_REF}) ne correspond pas au projet de l'application (${APP_REF})."
             exit 1
