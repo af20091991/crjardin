@@ -185,6 +185,11 @@ export function ClientForm({
       qc.invalidateQueries({ queryKey: ["client", client.id] });
       toast.success("Calendrier ajouté au portail client");
     } catch (err) {
+      if (targetPath && !finalized) {
+        const { tryRemovePrivateFile } = await import("@/lib/private-file-client");
+        const removedPrivately = await tryRemovePrivateFile("client-plannings", targetPath).catch(() => false);
+        if (!removedPrivately) await supabase.storage.from("client-plannings").remove([targetPath]).catch(() => undefined);
+      }
       toast.error(err instanceof Error ? err.message : "Impossible d'ajouter le calendrier");
     } finally {
       setPlanningBusy(false);
