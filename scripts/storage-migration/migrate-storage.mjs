@@ -105,7 +105,7 @@ async function copyOne(base,key,item,manifestPath) {
   const meter=new Transform({transform(chunk,_e,cb){bytes+=chunk.length;h.update(chunk);cb(null,chunk);}});
   try {
     await pipeline(Readable.fromWeb(r.body),meter,createWriteStream(tmp,{flags:"wx",mode:0o600}));
-    const digest=h.digest("hex"), expected=Number(item.metadata.size);
+    const digest=h.digest("hex"), expected=item.metadata.size == null ? Number.NaN : Number(item.metadata.size);
     if(Number.isFinite(expected) && expected>=0 && expected!==bytes) throw Error("Taille incohérente: attendu "+expected+", reçu "+bytes);
     let status="copied";
     try {
