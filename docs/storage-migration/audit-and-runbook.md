@@ -97,13 +97,25 @@ Fichiers ajoutés sur la branche `chore/storage-migration-preparation` :
 - `scripts/storage-migration/migrate-storage.mjs`
 - `scripts/storage-migration/README.md`
 - `scripts/storage-migration/VALIDATION.md
-- `scripts/storage-migration/INTEGRITY.md``
+- `scripts/storage-migration/INTEGRITY.md`
+- `scripts/storage-migration/run-on-o2switch.sh` et `BOOTSTRAP.md` (lancement en une commande, saisie masquée de la clé si nécessaire)
+- `scripts/storage-migration/SAFETY.md` et `BOOTSTRAP-CHECK.md``
 - `scripts/storage-migration/audit-references.sql` (requêtes en lecture seule)
 - `.github/workflows/storage-migration-validation.yml`
 
 Le script utilise uniquement les API Storage Supabase et les modules natifs Node. Par défaut, il inventorie. Avec `--copy`, il copie tous les buckets connus dans `~/pp-private-storage/objects/<bucket>/<chemin>`, vérifie la taille et SHA-256, journalise chaque objet dans un manifeste JSONL, et met en quarantaine une éventuelle cible locale différente. Il ne supprime ni ne modifie les sources Supabase.
 
 Configuration attendue sur le serveur : `~/.config/pp-storage-migration.env`, mode 600, contenant `SUPABASE_URL` et `SUPABASE_SERVICE_ROLE_KEY`. La clé service role ne doit jamais être committée ou envoyée dans le chat.
+
+Bootstrap unique prévu pour le Terminal cPanel :
+
+```bash
+curl --fail --location --silent --show-error \\
+  https://raw.githubusercontent.com/af20091991/crjardin/chore/storage-migration-preparation/scripts/storage-migration/run-on-o2switch.sh \\
+  -o "$HOME/pp-storage-migration-bootstrap.sh" && bash "$HOME/pp-storage-migration-bootstrap.sh"
+```
+
+Il réutilise une configuration production déjà conforme ou demande la clé service_role une seule fois en saisie masquée, puis réalise inventaire et copie. Il n'y a pas de déploiement, de mise à jour DB ou de suppression source.
 
 Commande d'inventaire :
 ```bash
