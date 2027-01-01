@@ -334,3 +334,8 @@ Le run GitHub Actions **53111969769** est terminé avec succès sur le commit `e
 La revue a détecté un risque de suivi de lien symbolique pendant la création des répertoires : une création récursive pouvait toucher une cible externe avant le contrôle ultérieur. Le provider a été corrigé pour créer et vérifier chaque composant séparément et refuser les symlinks dans les ancêtres existants de la racine configurée. Les tests de non-effet extérieur et de racine symlinkée sont désormais inclus.
 
 Le run CI **53116829107**, sur le commit `05878ccc2ab568ff6bbf27a20d3c9724331cfa32`, est réussi : tests du provider, syntaxe de l'outil, aide CLI et contrôles d'isolation sont tous verts. Ce résultat valide uniquement le prototype serveur et l'utilitaire ; il ne valide ni le transfert complet sur o2switch ni une bascule de l'application.
+
+
+## Validation complète de la branche — 1er janvier 2027
+
+Le workflow de validation inclut maintenant une compilation de types applicative avec `bunx tsc --noEmit`, en excluant les tests Bun du projet TypeScript applicatif (ils sont exécutés séparément). Le run **53117218536** sur le commit `46714389d04fe6ff104bd381443464d1be2df594` a réussi intégralement : tests provider, validation TypeScript, syntaxe Node/Bash, aide CLI et garde-fous d'isolation. Cette validation ne couvre toujours pas le déploiement o2switch ni l'intégration des consommateurs Storage.
