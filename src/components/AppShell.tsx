@@ -50,6 +50,7 @@ import {
   Truck,
   Calculator,
   Crown,
+  BatteryCharging,
 } from "lucide-react";
 import {
   Sheet,
@@ -95,6 +96,7 @@ export const NAV_GROUP_LABELS = [
   "Financier",
   "Client",
   "Activité",
+  "E-Jumpy",
   "Configuration",
 ] as const;
 
@@ -104,7 +106,14 @@ export const NAV_GROUP_LABELS = [
  */
 export function orderGroupsForRole<T extends { label: string }>(groups: T[], role: string): T[] {
   if (role !== "prestataire") return groups;
-  const order: string[] = ["Activité", "Client", "Entreprise", "Financier", "Configuration"];
+  const order: string[] = [
+    "Activité",
+    "E-Jumpy",
+    "Client",
+    "Entreprise",
+    "Financier",
+    "Configuration",
+  ];
   const rank = (label: string) => {
     const i = order.indexOf(label);
     return i === -1 ? order.length : i;
@@ -552,6 +561,17 @@ export function AppShell({ children, title }: { children: ReactNode; title?: str
           icon: CalendarDays,
           exact: false,
           primary: true,
+        },
+      ],
+    },
+    {
+      label: "E-Jumpy",
+      items: [
+        {
+          to: "/ejumpy-autonomie",
+          label: "Autonomie",
+          short: "Autonomie",
+          icon: BatteryCharging,
         },
       ],
     },
