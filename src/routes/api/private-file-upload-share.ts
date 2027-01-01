@@ -26,6 +26,9 @@ export const Route = createFileRoute("/api/private-file-upload-share")({
         if (file.size <= 0 || file.size > 15 * 1024 * 1024) {
           return Response.json({ error: "file_size_invalid" }, { status: 413 });
         }
+        if (bucket === "chantier-photos" && !file.type.startsWith("image/")) {
+          return Response.json({ error: "photo_type_invalid" }, { status: 415 });
+        }
 
         const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
         const { data: client, error: clientError } = await supabaseAdmin
