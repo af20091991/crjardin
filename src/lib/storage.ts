@@ -9,13 +9,19 @@ export interface UploadedPhoto {
 }
 
 export async function uploadPhoto(file: File): Promise<UploadedPhoto> {
+  const rawExt = file.name.split(".").pop()?.toLowerCase() ?? "jpg";
+  if (
+    (file.type && !file.type.startsWith("image/")) ||
+    !["jpg", "jpeg", "png", "webp", "gif", "heic", "heif"].includes(rawExt)
+  ) {
+    throw new Error("Format de photo non pris en charge.");
+  }
   // Compression côté client avant envoi (allège le réseau sur mobile)
   const blob = await compressImage(file);
   const compressed = blob !== file;
   const { data: auth } = await supabase.auth.getUser();
   if (!auth.user) throw new Error("Non authentifié");
-  const rawExt = file.name.split(".").pop()?.toLowerCase() ?? "jpg";
-  const ext = compressed ? "jpg" : /^[a-z0-9]{2,8}$/.test(rawExt) ? rawExt : "jpg";
+  const ext = compressed ? "jpg" : rawExt;
   const path = `${auth.user.id}/rapport-chantier/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${ext}`;
   const { tryUploadPrivateFile } = await import("@/lib/private-file-client");
   const storedPrivately = await tryUploadPrivateFile(
