@@ -64,3 +64,52 @@ from paths;
 select status,count(*) as runs,min(created_at) as first_run,max(created_at) as last_run
 from public.pp_full_backup_runs
 group by status order by status;
+
+-- client-plannings: the 12 current client references must be checked in this bucket.
+select count(*) as reference_rows,
+       count(distinct c.ceev_planning_path) as distinct_paths,
+       count(distinct c.ceev_planning_path) filter (
+         where exists (
+           select 1 from storage.objects o
+           where o.bucket_id='client-plannings' and o.name=c.ceev_planning_path
+         )
+       ) as matching_objects,
+       count(distinct c.ceev_planning_path) filter (
+         where not exists (
+           select 1 from storage.objects o
+           where o.bucket_id='client-plannings' and o.name=c.ceev_planning_path
+         )
+       ) as unmatched_paths
+from public.clients c
+where c.ceev_planning_path is not null;
+
+-- Diagnostic détaillé des références cassées (ne rien supprimer automatiquement).
+select 'intervention_photos' as source, p.id::text as row_id, p.storage_path as path
+from public.intervention_photos p
+where p.storage_path is not null
+  and not exists (
+    select 1 from storage.objects o
+    where o.bucket_id='chantier-photos' and o.name=p.storage_path
+  )
+union all
+select 'client-plannings', c.id::text, c.ceev_planning_path
+from public.clients c
+where c.ceev_planning_path is not null
+  and not exists (
+    select 1 from storage.objects o
+    where o.bucket_id='client-plannings' and o.name=c.ceev_planning_path
+  )
+order by 1,2;
+
+-- Sauvegardes : rapprochement indicatif des chemins référencés avec pp-backups.
+select 'pp_backup_runs.file_path' as source,
+       count(*) as reference_rows,
+       count(distinct b.file_path) as distinct_paths,
+       count(distinct b.file_path) filter (
+         where exists (
+           select 1 from storage.objects o
+           where o.bucket_id='pp-backups' and o.name=b.file_path
+         )
+       ) as matching_objects
+from public.pp_backup_runs b
+where b.file_path is not null;
