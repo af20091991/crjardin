@@ -1,0 +1,49 @@
+import { afterEach, describe, expect, test } from "bun:test";
+import { mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import path from "node:path";
+
+const originalRoot = process.env.PP_PRIVATE_STORAGE_ROOT;
+let testRoot = "";
+
+afterEach(async () => {
+  if (testRoot) await rm(testRoot, { recursive: true, force: true });
+  testRoot = "";
+  if (originalRoot === undefined) delete process.env.PP_PRIVATE_STORAGE_ROOT;
+  else process.env.PP_PRIVATE_STORAGE_ROOT = originalRoot;
+});
+
+async function setup() {
+  testRoot = await mkdtemp(path.join(tmpdir(), "pp-private-storage-"));
+  process.env.PP_PRIVATE_STORAGE_ROOT = testRoot;
+  return await import("../private-storage.server");
+}
+
+describe("private filesystem storage", () => {
+  test("writes atomically and returns matching SHA-256 metadata", async () => {
+    const storage = await setup();
+    const bytes = new TextEncoder().encode("%PDF-1.7 test");
+    const result = await storage.putPrivateObject("client-plannings", "client-a/plan.pdf", bytes, "application/pdf");
+    expect(result.size).toBe(bytes.byteLength);
+    expect(result.sha256).toBe("5e5e3d3f0b2f3d9b8a2c2d5a5a2c4b8f");
+    const stat = await storage.statPrivateObject("client-plannings", "client-a/plan.pdf");
+    expect(stat.size).toBe(bytes.byteLength);
+    expect(stat.sha256).toBe(result.sha256);
+  });
+
+  test("refuses overwrites and path traversal", async () => {
+    const storage = await setup();
+    const bytes = new TextEncoder().encode("image");
+    await storage.putPrivateObject("chantier-photos", "photo.jpg", bytes, "image/jpeg");
+    await expect(storage.putPrivateObject("chantier-photos", "photo.jpg", bytes, "image/jpeg")).rejects.toThrow();
+    await expect(storage.putPrivateObject("chantier-photos", "../escape.jpg", bytes, "image/jpeg")).rejects.toThrow();
+    await expect(storage.putPrivateObject("chantier-photos", "folder\\escape.jpg", bytes, "image/jpeg")).rejects.toThrow();
+  });
+
+  test("enforces content type and bucket size limits", async () => {
+    const storage = await setup();
+    const pdf = new Uint8Array(1);
+    await expect(storage.putPrivateObject("client-plannings", "plan.pdf", pdf, "image/jpeg")).rejects.toThrow();
+    await expect(storage.putPrivateObject("client-plannings", "plan.pdf", new Uint8Array(15 * 1024 * 1024 + 1), "application/pdf")).rejects.toThrow();
+  });
+});
