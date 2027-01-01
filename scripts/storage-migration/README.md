@@ -114,3 +114,18 @@ node "$HOME/pp-private-storage/tools/migrate-storage.mjs" --verify-local
 ```
 
 Ce mode relit l'inventaire Supabase, puis vérifie pour chaque objet le manifeste de copie, la date source `updated_at`, la taille locale et le SHA-256 du fichier privé. Il ne télécharge rien, ne modifie aucun fichier ni aucune donnée Supabase. Le code de sortie est 0 uniquement si tous les objets inventoriés ont un fichier local correspondant ; sinon il retourne 2 et compte les absents/non à jour et les fichiers incohérents.
+
+
+## Finalisation automatique de la copie production
+
+Après la fin du processus de copie déjà lancé, le script `finish-production-transfer.sh` met à jour l'utilitaire sur le serveur, vérifie d'abord tous les objets puis relance automatiquement des lots de 200 jusqu'à obtenir une vérification complète (26 lots maximum). Il refuse de démarrer si un autre processus de migration est encore actif et conserve un journal horodaté dans `~/pp-private-storage/logs/`.
+
+Depuis le Terminal cPanel :
+
+```bash
+curl --fail --location --silent --show-error \
+  https://raw.githubusercontent.com/af20091991/crjardin/feat/o2switch-private-storage-latest-main/scripts/storage-migration/finish-production-transfer.sh \
+  -o "$HOME/pp-storage-finalize.sh" && bash "$HOME/pp-storage-finalize.sh"
+```
+
+Le script ne modifie ni les objets Supabase, ni les références SQL, et ne déploie pas l'application. Si un objet ne peut pas être copié ou vérifié, il s'arrête avec un code non nul et laisse les sources intactes.
