@@ -67,3 +67,39 @@ Les buckets connus sont : `ap-orders`, `chantier-photos`, `chat-attachments`, `c
 Chaque ligne de manifeste est indépendante et contient bucket, clé logique, taille, SHA-256, date source disponible et statut. Les erreurs sont consignées objet par objet ; le code de sortie est 2 si au moins une copie a échoué. Une relance est possible sans toucher aux objets Supabase.
 
 **Ne pas mettre en production le nouveau stockage et ne pas supprimer Supabase après cette copie seule.** Il reste à développer et tester l'API privée Pilot Pro, recenser toutes les références métier indirectes, basculer lectures et écritures, valider les partages/permissions, et seulement ensuite envisager une rétention des sources.
+
+
+## Projet secondaire `pp-secours` (namespace isolé)
+
+L'outil accepte désormais `--project=pp-secours`. Ce mode :
+- utilise exclusivement `~/.config/pp-storage-migration-secondary.env` (ou le chemin fourni par `PP_STORAGE_MIGRATION_ENV`) ;
+- refuse de démarrer si l'hôte de l'URL ne correspond pas au projet secondaire attendu ;
+- copie dans `~/pp-private-storage/objects/pp-secours/<bucket>/<chemin>` ;
+- écrit des manifestes `storage-migration-pp-secours-*.jsonl` et ne lit que ces manifestes pour la reprise ;
+- exclut `pp-backups`, qui n'existe pas dans ce projet, et ignore les buckets vides hors périmètre.
+
+Créer la configuration secondaire séparément, directement dans le Terminal cPanel (ne jamais transmettre la clé dans une conversation) :
+
+```bash
+umask 077
+mkdir -p "$HOME/.config"
+cat > "$HOME/.config/pp-storage-migration-secondary.env" <<'EOF'
+SUPABASE_URL=https://twvtczjoepbufltsqzzm.supabase.co
+SUPABASE_SERVICE_ROLE_KEY=COLLER_ICI_LA_CLE_SERVICE_ROLE_DU_PROJET_SECONDAIRE
+EOF
+chmod 600 "$HOME/.config/pp-storage-migration-secondary.env"
+```
+
+Inventaire sans copie :
+
+```bash
+node scripts/storage-migration/migrate-storage.mjs --project=pp-secours
+```
+
+Copie par lots après contrôle de l'inventaire :
+
+```bash
+node scripts/storage-migration/migrate-storage.mjs --project=pp-secours --copy --max-new=200
+```
+
+**Important :** ne pas définir `PP_STORAGE_MIGRATION_ENV` vers la configuration production lors d'une exécution secondaire. Le contrôle d'hôte arrêtera le script avant tout transfert si la mauvaise configuration est utilisée. Le mode production conserve son chemin historique `objects/<bucket>/` et ses manifestes existants.
