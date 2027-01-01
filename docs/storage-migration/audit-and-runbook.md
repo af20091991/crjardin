@@ -67,13 +67,13 @@ La politique de lecture authentifiée sur `chantier-photos` est large dans la co
 | interventions.sent_pdf_storage_path | 27 | 27 |
 | intervention_report_history.pdf_storage_path | 88 | 32 |
 | ap_order_sends.pdf_path | 8 | 8 |
-| clients.ceev_planning_path | 12 | 12 |
+| clients.ceev_planning_path (bucket `client-plannings`) | 12 | 12 |
 | subcontractor_mission_photos.storage_path | 0 | 0 |
 | client_messages.attachment_path | 1 | 1 |
 | client_message_attachments.storage_path | 0 | 0 |
 | worksite_sheets.photos (JSON array de chaînes) | 19 lignes / 171 chemins | 171 objets distincts, tous retrouvés dans chantier-photos |
 
-Les références ne se résument pas à une correspondance univoque : les rapports historiques peuvent réutiliser les mêmes PDF, les photos sont aussi incluses dans les fonctions RPC de partage, et les chemins JSON doivent être inspectés. Les objets non rapprochés par ces colonnes ne sont pas déclarés orphelins.
+Contrôle complémentaire exécuté en lecture seule le 1er janvier 2027 : les 12 chemins `clients.ceev_planning_path` correspondent tous à des objets du bucket `client-plannings` (12/12). Les 171 chemins du tableau JSON correspondent à 171 objets `chantier-photos`. En revanche, une référence de `intervention_photos` ne retrouve aucun objet : ligne `68c98800-f0a2-41ea-bee8-7d25c840cf9f`, chemin `interventions/1794986575889-4ppa8a.jpg`. C'est une référence cassée à investiguer, pas une autorisation de supprimer quoi que ce soit. Les 1 022 chemins `intervention_photos` ont 1 021 correspondances exactes ; les rapports historiques peuvent réutiliser les mêmes PDF. Les objets non rapprochés par ces colonnes ne sont pas déclarés orphelins.
 
 Références de sauvegarde : `pp_backup_runs.file_path` = 13 lignes / 11 chemins distincts ; `pp_full_backup_runs.folder` = 44 dossiers distincts, avec 44 exécutions `success` observées du 1er novembre 2026 au 1er janvier 2027. Ces dossiers correspondent à des sauvegardes complètes structurées, et ne doivent pas être traités comme des objets isolés orphelins. L'inventaire des champs JSON, emails, journaux et métadonnées reste à terminer.
 
@@ -103,7 +103,7 @@ Fichiers ajoutés sur la branche `chore/storage-migration-preparation` :
 - `scripts/storage-migration/audit-references.sql` (requêtes en lecture seule)
 - `.github/workflows/storage-migration-validation.yml`
 
-Le script utilise uniquement les API Storage Supabase et les modules natifs Node. Par défaut, il inventorie. Avec `--copy`, il copie tous les buckets connus dans `~/pp-private-storage/objects/<bucket>/<chemin>`, vérifie la taille et SHA-256, journalise chaque objet dans un manifeste JSONL, et met en quarantaine une éventuelle cible locale différente. Il ne supprime ni ne modifie les sources Supabase.
+Le script utilise uniquement les API Storage Supabase et les modules natifs Node. Par défaut, il inventorie. Avec `--copy`, il copie tous les buckets connus dans `~/pp-private-storage/objects/<bucket>/<chemin>`, vérifie la taille et SHA-256, journalise chaque objet dans un manifeste JSONL, et met en quarantaine une éventuelle cible locale différente. La version actuelle reprend les manifests précédents en recalculant le SHA-256 local et en vérifiant `updated_at` ; `--max-new=N` borne le nombre de nouveaux transferts par exécution. Il ne supprime ni ne modifie les sources Supabase.
 
 Configuration attendue sur le serveur : `~/.config/pp-storage-migration.env`, mode 600, contenant `SUPABASE_URL` et `SUPABASE_SERVICE_ROLE_KEY`. La clé service role ne doit jamais être committée ou envoyée dans le chat.
 
@@ -127,7 +127,7 @@ Commande de copie après contrôle de l'inventaire :
 node scripts/storage-migration/migrate-storage.mjs --copy
 ```
 
-L'outil n'a pas encore été exécuté sur le serveur : le dépôt source n'est pas directement monté dans le Terminal o2switch et aucun canal SSH/FTP distant n'est accessible à l'assistant dans cette session. Le script doit encore passer son contrôle Node 24 sur l'hôte avant transfert complet.
+L'outil a été exécuté sur o2switch le 1er janvier 2027, mais la première session s'est interrompue sans résumé final : le manifeste contient 1 260 objets traités, dont 1 116 `copied`, 144 `already-identical`, zéro erreur enregistrée. Un contrôle séparé a confirmé 1 260 fichiers locaux. La cause de l'arrêt n'est pas établie. La version reprenable avec `--max-new` est publiée sur la branche isolée ; son contrôle `node --check` sur l'hôte et les lots suivants restent à confirmer par l'utilisateur dans le Terminal, car aucun accès shell distant n'est disponible à l'assistant.
 
 ## Sauvegardes
 
