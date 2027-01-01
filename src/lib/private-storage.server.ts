@@ -34,7 +34,7 @@ async function assertOutsideWebroot(root: string): Promise<void> {
 async function getPrivateRoot(): Promise<string> {
   const configured = rootDir();
   const info = await lstat(configured);
-  if (info.isSymbolicLink() || !info.isDirectory()) throw new Error("Private storage root must be a real directory");
+  if (info.isSymbolicLink() || !info.isDirectory() || (info.mode & 0o077) !== 0) throw new Error("Private storage root must be a real directory with mode 0700");
   const root = await realpath(configured);
   await assertOutsideWebroot(root);
   return root;
@@ -72,10 +72,14 @@ function hasExpectedSignature(ext: string, bytes: Uint8Array): boolean {
 async function assertNoSymlink(root: string, target: string): Promise<void> {
   const rel = path.relative(root, target);
   if (rel.startsWith("..") || path.isAbsolute(rel)) throw new Error("Storage path escapes private root");
+  const rootInfo = await lstat(root);
+  if (rootInfo.isSymbolicLink() || !rootInfo.isDirectory() || (rootInfo.mode & 0o077) !== 0) {
+    throw new Error("Private storage directories must not be accessible by group or others");
+  }
   let cursor = root;
   for (const part of rel.split(path.sep).slice(0, -1)) {
     cursor = path.join(cursor, part);
-    try { const info = await lstat(cursor); if (info.isSymbolicLink()) throw new Error("Symlinks are forbidden"); }
+    try { const info = await lstat(cursor); if (info.isSymbolicLink() || !info.isDirectory() || (info.mode & 0o077) !== 0) throw new Error("Unsafe private storage directory permissions or type"); }
     catch (error) { if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error; }
   }
 }
@@ -91,7 +95,7 @@ export async function putPrivateObject(bucket: string, key: string, bytes: Uint8
   const configuredRoot = rootDir();
   await mkdir(configuredRoot, {recursive:true, mode:0o700});
   const rootInfo = await lstat(configuredRoot);
-  if (rootInfo.isSymbolicLink() || !rootInfo.isDirectory()) throw new Error("Private storage root must be a real directory");
+  if (rootInfo.isSymbolicLink() || !rootInfo.isDirectory() || (rootInfo.mode & 0o077) !== 0) throw new Error("Private storage root must be a real directory with mode 0700");
   const root = await realpath(configuredRoot);
   await assertOutsideWebroot(root);
   const safeTarget = path.join(root, bucket, ...key.split("/"));
