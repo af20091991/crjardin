@@ -1101,22 +1101,43 @@ export const finalizeSharedPremiumPhotoUpload = createServerFn({ method: "POST" 
   .handler(async ({ data }) => {
     assertNotApercu();
     const { supabaseAdmin, client } = await requireSharedClientByToken(data.token);
-    if (!data.path.startsWith(`${client.id}/client-`)) {
+    const pathParts = data.path.split("/");
+    if (pathParts.length !== 2 || pathParts[0] !== client.id || !/^client-[a-z0-9-]+\\.[a-z0-9]{2,8}$/i.test(pathParts[1])) {
       throw new Error("Chemin de fichier invalide");
     }
-    const filename = data.path.split("/").pop()!;
-    const { data: listed, error: listError } = await supabaseAdmin.storage
-      .from("chantier-photos")
-      .list(client.id, { search: filename, limit: 1 });
-    const stored = listed?.find((file) => file.name === filename);
-    if (listError || !stored) throw new Error("La photo n'a pas été reçue par le stockage");
-    const actualSize = Number(stored.metadata?.size ?? data.size);
+    const filename = pathParts[1];
+    let actualSize = data.size;
+    let mime = "";
+    let privateExists = false;
+    try {
+      const { openPrivateObject } = await import("@/lib/private-storage.server");
+      const local = await openPrivateObject("chantier-photos", data.path);
+      local.stream.destroy();
+      actualSize = local.size;
+      mime = local.contentType ?? "";
+      privateExists = true;
+    } catch {
+      // Supabase fallback while this object has not been moved.
+    }
+    if (!privateExists) {
+      const { data: listed, error: listError } = await supabaseAdmin.storage
+        .from("chantier-photos")
+        .list(client.id, { search: filename, limit: 1 });
+      const stored = listed?.find((file) => file.name === filename);
+      if (listError || !stored) throw new Error("La photo n'a pas été reçue par le stockage");
+      actualSize = Number(stored.metadata?.size ?? data.size);
+      mime = String(stored.metadata?.mimetype ?? "");
+    }
     if (!Number.isFinite(actualSize) || actualSize <= 0) {
       throw new Error("La photo enregistrée est invalide");
     }
-    const mime = String(stored.metadata?.mimetype ?? "");
     if (mime && !mime.startsWith("image/")) {
-      await supabaseAdmin.storage.from("chantier-photos").remove([data.path]);
+      if (privateExists) {
+        const { removePrivateObject } = await import("@/lib/private-storage.server");
+        await removePrivateObject("chantier-photos", data.path).catch(() => undefined);
+      } else {
+        await supabaseAdmin.storage.from("chantier-photos").remove([data.path]);
+      }
       throw new Error("Le fichier envoyé n'est pas une image.");
     }
 
@@ -1262,13 +1283,27 @@ export const finalizeSharedPremiumDocumentUpload = createServerFn({ method: "POS
   .handler(async ({ data }) => {
     assertNotApercu();
     const { supabaseAdmin, client } = await requireEnabledPremiumClient(data.token);
-    if (!data.path.startsWith(`${client.id}/`)) throw new Error("Chemin de fichier invalide");
-    const filename = data.path.split("/").pop()!;
-    const { data: listed, error: listError } = await supabaseAdmin.storage
-      .from(PREMIUM_BUCKET)
-      .list(client.id, { search: filename, limit: 1 });
-    if (listError || !listed?.some((f) => f.name === filename)) {
-      throw new Error("Le fichier n'a pas été reçu par le stockage");
+    const pathParts = data.path.split("/");
+    if (pathParts.length !== 2 || pathParts[0] !== client.id || !/^client-[a-z0-9-]+\\.[a-z0-9]{2,8}$/i.test(pathParts[1])) {
+      throw new Error("Chemin de fichier invalide");
+    }
+    const filename = pathParts[1];
+    let privateExists = false;
+    try {
+      const { openPrivateObject } = await import("@/lib/private-storage.server");
+      const local = await openPrivateObject(PREMIUM_BUCKET, data.path);
+      local.stream.destroy();
+      privateExists = true;
+    } catch {
+      // Supabase fallback while this object has not been moved.
+    }
+    if (!privateExists) {
+      const { data: listed, error: listError } = await supabaseAdmin.storage
+        .from(PREMIUM_BUCKET)
+        .list(client.id, { search: filename, limit: 1 });
+      if (listError || !listed?.some((f) => f.name === filename)) {
+        throw new Error("Le fichier n'a pas été reçu par le stockage");
+      }
     }
 
     const { error } = await (
