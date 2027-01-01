@@ -59,6 +59,13 @@ export function PremiumDocumentUpload({
       toast.success("Document envoyé à votre jardinier");
       onUploaded();
     } catch (err) {
+      if (targetPath) {
+        const { tryRemoveSharedPrivateFile } = await import("@/lib/private-file-client");
+        const removedPrivately = await tryRemoveSharedPrivateFile(token, "client-premium", targetPath).catch(() => false);
+        if (!removedPrivately) {
+          await supabase.storage.from("client-premium").remove([targetPath]).catch(() => undefined);
+        }
+      }
       toast.error(err instanceof Error ? err.message : "Échec de l'envoi");
     } finally {
       setBusy(false);
