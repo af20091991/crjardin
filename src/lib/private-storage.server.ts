@@ -31,6 +31,15 @@ async function assertOutsideWebroot(root: string): Promise<void> {
   }
 }
 
+async function getPrivateRoot(): Promise<string> {
+  const configured = rootDir();
+  const info = await lstat(configured);
+  if (info.isSymbolicLink() || !info.isDirectory()) throw new Error("Private storage root must be a real directory");
+  const root = await realpath(configured);
+  await assertOutsideWebroot(root);
+  return root;
+}
+
 function safePath(bucket: string, key: string): string {
   if (!BUCKETS.has(bucket)) throw new Error("Unsupported private storage bucket");
   if (!key || key.includes("\0") || key.includes("\\") || key.startsWith("/") || /^[a-zA-Z]:/.test(key)) throw new Error("Invalid storage path");
