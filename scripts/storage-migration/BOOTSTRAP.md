@@ -4,7 +4,7 @@ Depuis le Terminal cPanel, télécharger puis lancer ce bootstrap :
 
 ```bash
 curl --fail --location --silent --show-error \
-  https://raw.githubusercontent.com/af20091991/crjardin/feat/o2switch-private-storage-current/scripts/storage-migration/run-on-o2switch.sh \
+  https://raw.githubusercontent.com/af20091991/crjardin/feat/o2switch-private-storage-latest-main/scripts/storage-migration/run-on-o2switch.sh \
   -o "$HOME/pp-storage-migration-bootstrap.sh" &&
 bash "$HOME/pp-storage-migration-bootstrap.sh"
 ```
