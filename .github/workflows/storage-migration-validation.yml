@@ -6,9 +6,9 @@ on:
       - feat/o2switch-private-storage
     paths:
       - "scripts/storage-migration/**"
-      - "src/lib/private-storage.server.ts"
+      - "src/lib/**"
       - "src/lib/private-file-access.server.ts"
-      - "src/routes/api/private-file.ts"
+      - "src/routes/api/**"
       - "supabase/migrations/**"
       - "docs/storage-migration/**"
       - "src/lib/__tests__/private-storage.test.ts"
