@@ -105,6 +105,8 @@ jobs:
           git add src/lib/private-storage.server.ts src/lib/__tests__/private-storage.test.ts
           if ! git diff --cached --quiet; then
             git commit -m "style(storage): format private storage provider and tests"
+            git fetch origin "${GITHUB_REF_NAME}"
+            git rebase "origin/${GITHUB_REF_NAME}"
             git push origin "HEAD:${GITHUB_REF_NAME}"
           fi
       - name: Upload formatted storage source
