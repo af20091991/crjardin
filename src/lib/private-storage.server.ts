@@ -195,7 +195,7 @@ export async function openPrivateObject(bucket: string, key: string) {
   if (info.isSymbolicLink() || !info.isFile()) throw new Error("Stored object not found");
   const resolved = await realpath(target);
   if (!resolved.startsWith(root + path.sep)) throw new Error("Storage path escapes private root");
-  return {stream:createReadStream(resolved), size:info.size};
+  return {stream:createReadStream(resolved), size:info.size, contentType:TYPES[path.extname(key).toLowerCase()]};
 }
 
 /** Caller must check that no live database reference remains before removal. */
