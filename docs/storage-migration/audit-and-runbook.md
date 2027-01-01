@@ -158,10 +158,10 @@ Les sauvegardes quotidiennes complètes existent dans `pp-backups` et doivent ê
 
 ## Étapes restant à réaliser
 
-1. Faire parvenir les scripts de cette branche au Terminal o2switch sans déployer l'application.
-2. Valider syntaxe et exécution d'inventaire sur Node 24.
-3. Copier les 7 056 objets (environ 1,47 Go), puis rapprocher manifeste, tailles et SHA-256.
-4. Compléter l'inventaire des références indirectes, notamment JSON, messages, historique, partages, exports et sauvegardes.
+1. Télécharger la version reprenable actuelle dans le stockage privé o2switch et confirmer `node --check` sur Node 24.
+2. Reprendre la copie production par lots bornés de 200 objets jusqu'aux 7 056 objets, puis rapprocher manifestes, inventaire source, tailles et SHA-256.
+3. Investiguer la référence photo cassée, sans effacer les métadonnées ni les objets.
+4. Compléter l'inventaire des références indirectes restantes : fonctions RPC, messages, albums, exports, emails et structures de sauvegarde.
 5. Développer un service serveur privé : upload, lecture/stream, URL temporaire ou jeton révocable, suppression contrôlée, quotas et journalisation.
 6. Adapter chaque consommateur et producteur de fichiers, avec compatibilité de lecture Supabase pendant la transition.
 7. Tests automatiques et fonctionnels couvrant les rôles, clients, liens de partage, SST, Premium, emails, rapports, PDF, photos et sauvegardes.
@@ -176,11 +176,10 @@ Les sauvegardes quotidiennes complètes existent dans `pp-backups` et doivent ê
 - Le diff de préparation ajoute uniquement des outils et documents ; aucun fichier applicatif ni workflow de déploiement de production n'est modifié.
 - Utilitaire de copie et bootstrap en une commande créés sur branche isolée : **oui**.
 - Contrôles automatisés d'un commit antérieur : **réussis** (run 53088972086) ; cela ne valide pas les derniers changements.
-- GitHub Actions du commit courant : **lancé, résultat à confirmer**.
+- GitHub Actions du commit contenant les modifications du script (`21a5d3451cf4d33d1b8d4a5407a0e434a36ed4c0`, run 53105343922) : **réussi** ; validation `node --check`, `bash -n` et test `--help` exécutés sous Node 24. Les commits documentaires ultérieurs ne modifient pas le code testé.
 - Exécution sur l'hôte o2switch : **oui, première session partielle** ; manifeste initial avec 1 260 objets traités, dont 1 116 copiés et 144 déjà identiques, sans erreur enregistrée ; 1 260 fichiers locaux confirmés.
 - Copie physique complète des 7 056 objets : **non confirmée**.
 - Contrôle Node 24 de la nouvelle version reprenable sur o2switch : **en attente de résultat du Terminal**.
-- CI du commit courant : **en cours / non encore confirmée**.
 - Service privé intégré à l'application : **non**.
 - Références DB migrées : **non**.
 - Déploiement production : **non**.
