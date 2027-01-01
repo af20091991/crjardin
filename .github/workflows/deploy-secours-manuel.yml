@@ -69,7 +69,7 @@ jobs:
           (cd .output && find . -type f -print0 | sort -z | xargs -0 sha256sum) > new-manifest.txt
           echo "Fichiers dans le build : $(wc -l < new-manifest.txt)"
 
-          LFTP_OPTS="set ftp:ssl-force true; set ftp:ssl-protect-data true; set ssl:verify-certificate no; set ftp:passive-mode true; set net:timeout 60; set net:max-retries 10; set net:reconnect-interval-base 5; set net:reconnect-interval-multiplier 1;"
+          LFTP_OPTS="set ftp:ssl-force true; set ftp:ssl-protect-data true; set ssl:verify-certificate yes; set ftp:passive-mode true; set net:timeout 60; set net:max-retries 10; set net:reconnect-interval-base 5; set net:reconnect-interval-multiplier 1;"
           OPEN="open -u '$FTP_USER','$FTP_PASSWORD' ftp://$FTP_HOST:21;"
 
           rm -f old-manifest.txt
