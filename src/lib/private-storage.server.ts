@@ -92,14 +92,10 @@ export async function putPrivateObject(bucket: string, key: string, bytes: Uint8
   if (!bytes.byteLength) throw new Error("Empty files are not accepted");
   if (LIMITS[bucket] && bytes.byteLength > LIMITS[bucket]) throw new Error("File exceeds bucket size limit");
   const root = rootDir();
-  await mkdir(root, {recursive:true, mode:0o700});
-  await mkdir(path.dirname(target), {recursive:true, mode:0o700});
+  const parentReal = await ensureSafeParent(root, bucket, key);
   const rootReal = await realpath(root);
-  await assertOutsideWebroot(rootReal);
-  const parentReal = await realpath(path.dirname(target));
-  await assertNoSymlink(rootReal, path.join(rootReal, bucket, ...key.split("/")));
-  if (parentReal !== rootReal && !parentReal.startsWith(rootReal + path.sep)) throw new Error("Storage path escapes private root");
-  const safeTarget = path.join(parentReal, path.basename(target));\n  const temp = path.join(parentReal, "." + path.basename(target) + "." + randomUUID() + ".tmp");
+  const safeTarget = path.join(parentReal, path.basename(target));
+  const temp = path.join(parentReal, "." + path.basename(target) + "." + randomUUID() + ".tmp");
   const hash = createHash("sha256").update(bytes).digest("hex");
   try {
     const handle = await open(temp, "wx", 0o600);
