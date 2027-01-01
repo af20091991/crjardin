@@ -153,7 +153,8 @@ Les sauvegardes quotidiennes complètes existent dans `pp-backups` et doivent ê
 - Stockage privé o2switch préparé : **oui**.
 - Audit Storage/RLS et références : **étendu** ; 171 chemins JSON de fiches chantier ont été rapprochés avec succès de 171 objets `chantier-photos`.
 - Le diff de préparation ajoute uniquement des outils et documents ; aucun fichier applicatif ni workflow de déploiement de production n'est modifié.
-- Utilitaire de copie créé sur branche isolée : **oui**.
+- Utilitaire de copie et bootstrap en une commande créés sur branche isolée : **oui**.
+- Contrôles automatisés Node 24 + Bash : **réussis** (run 53088972086).
 - Tests syntaxe et CLI sur GitHub Actions Node 24 : **réussis**.
 - Exécution/inventaire sur l'hôte o2switch : **non**.
 - Copie physique des objets : **non**.
