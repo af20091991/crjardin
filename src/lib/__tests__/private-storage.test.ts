@@ -100,6 +100,23 @@ describe("private filesystem storage", () => {
     ).rejects.toThrow();
   });
 
+  test("replaces an existing object only through the explicit atomic API", async () => {
+    const storage = await setup();
+    const first = new Uint8Array([0xff, 0xd8, 0xff, 0xd9]);
+    const second = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 0x01]);
+    await storage.putPrivateObject("chantier-photos", "replace.jpg", first, "image/jpeg");
+    const result = await storage.replacePrivateObject(
+      "chantier-photos",
+      "replace.jpg",
+      second,
+      "image/jpeg",
+    );
+    expect(result.size).toBe(second.byteLength);
+    expect((await storage.statPrivateObject("chantier-photos", "replace.jpg")).sha256).toBe(
+      result.sha256,
+    );
+  });
+
   test("lists private objects by validated bucket and prefix", async () => {
     const storage = await setup();
     const bytes = new Uint8Array([0xff, 0xd8, 0xff, 0xd9]);
