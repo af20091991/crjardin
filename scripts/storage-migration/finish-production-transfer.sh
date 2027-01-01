@@ -7,6 +7,8 @@ umask 077
 HOME_DIR="${HOME:?HOME absent}"
 STORAGE="$HOME_DIR/pp-private-storage"
 TOOLS="$STORAGE/tools"
+LOG_DIR="$STORAGE/logs"
+LOG="$LOG_DIR/storage-migration-finalize-$(date +%Y%m%d-%H%M%S).log"
 SCRIPT="$TOOLS/migrate-storage.mjs"
 RAW="https://raw.githubusercontent.com/af20091991/crjardin/feat/o2switch-private-storage-latest-main/scripts/storage-migration/migrate-storage.mjs"
 
@@ -25,14 +27,16 @@ if ! command -v curl >/dev/null 2>&1 || ! command -v pgrep >/dev/null 2>&1; then
   exit 1
 fi
 
-mkdir -p "$TOOLS"
-chmod 700 "$STORAGE" "$TOOLS"
+mkdir -p "$TOOLS" "$LOG_DIR"
+chmod 700 "$STORAGE" "$TOOLS" "$LOG_DIR"
+exec > >(tee -a "$LOG") 2>&1
 if pgrep -af '[m]igrate-storage\.mjs' >/dev/null; then
   echo "Un processus migrate-storage.mjs est encore actif."
   echo "Attendre sa fin, puis relancer ce script. Aucun nouveau transfert lancé."
   exit 3
 fi
 
+echo "Journal : $LOG"
 echo "Mise à jour de l'utilitaire depuis la branche validée..."
 curl --fail --location --silent --show-error "$RAW" -o "$SCRIPT"
 chmod 600 "$SCRIPT"
