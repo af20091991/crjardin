@@ -399,9 +399,13 @@ export async function uploadWorksiteMethodPdf(ficheId: string, blob: Blob): Prom
   const { tryUploadPrivateFile } = await import("@/lib/private-file-client");
   const storedPrivately = await tryUploadPrivateFile("chantier-photos", path, blob, "fiche-methode.pdf");
   if (storedPrivately) {
-    const { getPrivateWorksiteEmailUrl } = await import("@/lib/private-file.functions");
-    const privateLink = await getPrivateWorksiteEmailUrl({ data: { path } });
-    if (privateLink?.url) return privateLink.url;
+    try {
+      const { getPrivateWorksiteEmailUrl } = await import("@/lib/private-file.functions");
+      const privateLink = await getPrivateWorksiteEmailUrl({ data: { path } });
+      if (privateLink?.url) return privateLink.url;
+    } catch {
+      // Preserve the established Supabase email link if the private capability cannot be issued.
+    }
   }
 
   const { error } = await supabase.storage.from("chantier-photos").upload(path, blob, {
