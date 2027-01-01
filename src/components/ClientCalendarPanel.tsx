@@ -37,8 +37,12 @@ export function ClientCalendarPanel({ client, canEdit }: { client: Client; canEd
     setBusy(true);
     try {
       const target = await createCeevPlanningUpload({ data: { clientId: client.id, filename: file.name, size: file.size } });
-      const { error: uploadError } = await supabase.storage.from(BUCKET).uploadToSignedUrl(target.path, target.token, file);
-      if (uploadError) throw new Error(`Import du PDF impossible : ${uploadError.message}`);
+      const { tryUploadPrivateFile } = await import("@/lib/private-file-client");
+      const storedPrivately = await tryUploadPrivateFile(BUCKET, target.path, file, file.name);
+      if (!storedPrivately) {
+        const { error: uploadError } = await supabase.storage.from(BUCKET).uploadToSignedUrl(target.path, target.token, file);
+        if (uploadError) throw new Error(`Import du PDF impossible : ${uploadError.message}`);
+      }
       await finalizeCeevPlanningUpload({ data: { clientId: client.id, path: target.path, filename: file.name, size: file.size } });
       await qc.invalidateQueries({ queryKey: ["client", client.id] });
       await qc.invalidateQueries({ queryKey: ["client-calendar-url", client.id] });
