@@ -157,7 +157,7 @@ Les accès Storage ne sont pas centralisés. Le code comporte notamment :
 - téléchargements déclenchés par albums et jetons de partage ;
 - sauvegarde complète écrite dans `pp-backups`.
 
-Fichiers/appels identifiés à adapter : `src/lib/storage.ts`, `client-premium.ts`, `worksite.ts`, `interventions.ts`, `subcontractors.ts`, `report-history.ts`, `client-portal.functions.ts`, `share.functions.ts`, `album-share.functions.ts`, `ap-order-send.functions.ts`, `ai.functions.ts`, `messages.ts`, `premium-planning-import.server.ts`, `pp-full-backup.server.ts`, `pp-ca-backup.functions.ts`, ainsi que les composants d'upload/affichage correspondants.
+Fichiers/appels identifiés à adapter : `src/lib/storage.ts`, `admin.functions.ts`, `client-premium.ts`, `worksite.ts`, `interventions.ts`, `subcontractors.ts`, `report-history.ts`, `client-portal.functions.ts`, `share.functions.ts`, `album-share.functions.ts`, `ap-order-send.functions.ts`, `ai.functions.ts`, `messages.ts`, `premium-planning-import.server.ts`, `pp-full-backup.server.ts`, `pp-ca-backup.server.ts`, `pp-ca-backup.functions.ts`, ainsi que les composants `ClientCalendarPanel.tsx`, `PremiumHome.tsx`, `ShareMessages.tsx` et `PremiumPhotos.tsx`.
 
 Le middleware `requireSupabaseAuth` vérifie le bearer token Supabase et fournit l'utilisateur authentifié. Les fonctions de partage public par jeton utilisent le service role et valident le jeton côté serveur. Une nouvelle API de fichiers devra intégrer explicitement ces deux modes d'accès ; elle ne doit pas faire confiance à un chemin ou un identifiant client fourni par le navigateur.
 
