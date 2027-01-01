@@ -46,7 +46,7 @@ export async function putPrivateObject(bucket: string, key: string, bytes: Uint8
   await mkdir(path.dirname(target), {recursive:true, mode:0o700});
   const rootReal = await realpath(root);
   const parentReal = await realpath(path.dirname(target));
-  await assertNoSymlink(rootReal, path.join(parentReal, path.basename(target)));
+  await assertNoSymlink(rootReal, path.join(rootReal, bucket, ...key.split("/")));
   if (parentReal !== rootReal && !parentReal.startsWith(rootReal + path.sep)) throw new Error("Storage path escapes private root");
   const temp = path.join(parentReal, "." + path.basename(target) + "." + randomUUID() + ".tmp");
   const hash = createHash("sha256").update(bytes).digest("hex");
