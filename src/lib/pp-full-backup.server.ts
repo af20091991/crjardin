@@ -42,7 +42,7 @@ async function purgeOld(now: Date) {
     for (const file of files) {
       const parts = file.path.split("/");
       const date = parts[1];
-      if (parts.length !== 3 || !date || !/^\\d{4}-\\d{2}-\\d{2}$/.test(date) || date >= limit) {
+      if (parts.length !== 3 || !date || !/^\d{4}-\d{2}-\d{2}$/.test(date) || date >= limit) {
         continue;
       }
       await removePrivateObject(BUCKET, file.path);
@@ -52,7 +52,7 @@ async function purgeOld(now: Date) {
   const { data, error } = await db.storage.from(BUCKET).list(ROOT, { limit: 1000 });
   if (error) throw error;
   for (const f of data ?? []) {
-    if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(f.name) || f.name >= limit) continue;
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(f.name) || f.name >= limit) continue;
     const { data: files } = await db.storage
       .from(BUCKET)
       .list(`${ROOT}/${f.name}`, { limit: 1000 });
