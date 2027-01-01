@@ -138,6 +138,53 @@ export async function statPrivateObject(bucket: string, key: string) {
   return {size:info.size, sha256:hash.digest("hex")};
 }
 
+/**
+ * Stream an upload to disk with bounded memory. The source must be an
+ * async iterable of byte chunks (for example a Node Readable).
+ */
+export async function putPrivateObjectStream(
+  bucket: string,
+  key: string,
+  source: AsyncIterable<Uint8Array>,
+  contentType?: string,
+) {
+  const target = safePath(bucket, key);
+  const detected = TYPES[path.extname(key).toLowerCase()];
+  if (contentType && contentType.toLowerCase() !== detected) {
+    throw new Error("Content type does not match extension");
+  }
+  const root = rootDir();
+  const parentReal = await ensureSafeParent(root, bucket, key);
+  const safeTarget = path.join(parentReal, path.basename(target));
+  const temp = path.join(parentReal, "." + path.basename(target) + "." + randomUUID() + ".tmp");
+  const hash = createHash("sha256");
+  let size = 0;
+  let handle: Awaited<ReturnType<typeof open>> | undefined;
+  try {
+    handle = await open(temp, "wx", 0o600);
+    for await (const chunk of source) {
+      if (!(chunk instanceof Uint8Array)) throw new Error("Upload stream must contain byte chunks");
+      size += chunk.byteLength;
+      if (size > (LIMITS[bucket] ?? Number.MAX_SAFE_INTEGER)) {
+        throw new Error("File exceeds bucket size limit");
+      }
+      hash.update(chunk);
+      await handle.writeFile(chunk);
+    }
+    if (!size) throw new Error("Empty files are not accepted");
+    await handle.sync();
+    await handle.close();
+    handle = undefined;
+    await link(temp, safeTarget);
+    await unlink(temp);
+    return { bucket, path: key, size, sha256: hash.digest("hex"), contentType: detected };
+  } catch (error) {
+    await handle?.close().catch(() => undefined);
+    await rm(temp, { force: true }).catch(() => undefined);
+    throw error;
+  }
+}
+
 /** Caller must authorize the user/token before opening this stream. */
 export async function openPrivateObject(bucket: string, key: string) {
   const target = safePath(bucket,key);
