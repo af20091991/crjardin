@@ -444,6 +444,7 @@ export const getSharedMessageAttachmentUrl = createServerFn({ method: "POST" })
       audience: "share-token",
       resource: { type: "client", id: client.id, token: data.token },
       purpose: "espace client — pièce jointe",
+      requiresPremium: true,
       expiresInSeconds: 60 * 60,
     });
     if (privateUrl) return { url: privateUrl };
@@ -691,6 +692,7 @@ export const getSharedPremium = createServerFn({ method: "GET" })
           audience: "share-token",
           resource: { type: "client", id: client.id, token: data.token },
           purpose: "espace Premium — photo de couverture",
+      requiresPremium: true,
           expiresInSeconds: PREMIUM_URL_SECONDS,
         });
         if (!coverPhotoUrl) {
@@ -723,6 +725,7 @@ export const getSharedPremium = createServerFn({ method: "GET" })
             audience: "share-token",
             resource: { type: "client", id: client.id, token: data.token },
             purpose: "espace Premium — document de couverture",
+      requiresPremium: true,
             expiresInSeconds: PREMIUM_URL_SECONDS,
           });
           if (!coverPhotoUrl) {
@@ -802,6 +805,7 @@ export const getSharedPremium = createServerFn({ method: "GET" })
           audience: "share-token",
           resource: { type: "client", id: client.id, token: data.token },
           purpose: "espace Premium — document",
+      requiresPremium: true,
           expiresInSeconds: PREMIUM_URL_SECONDS,
         });
         if (privateUrl) docUrlMap.set(storagePath, privateUrl);
