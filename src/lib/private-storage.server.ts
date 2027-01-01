@@ -1,0 +1,120 @@
+/** Server-only private filesystem provider. Never import from browser code. */
+import { createHash, randomUUID } from "node:crypto";
+import { createReadStream } from "node:fs";
+import { link, lstat, mkdir, open, realpath, rm, unlink } from "node:fs/promises";
+import path from "node:path";
+
+const BUCKETS = new Set(["ap-orders","chantier-photos","client-plannings","client-premium","intervention-reports","pp-backups"]);
+const LIMITS: Record<string, number> = {"ap-orders":5*1024*1024,"client-plannings":15*1024*1024,"client-premium":25*1024*1024,"pp-backups":200*1024*1024};
+const TYPES: Record<string,string> = {".jpg":"image/jpeg",".jpeg":"image/jpeg",".png":"image/png",".webp":"image/webp",".gif":"image/gif",".heic":"image/heic",".pdf":"application/pdf",".json":"application/json",".zip":"application/zip"};
+
+function rootDir(): string {
+  const value = process.env.PP_PRIVATE_STORAGE_ROOT;
+  if (!value || !path.isAbsolute(value)) throw new Error("PP_PRIVATE_STORAGE_ROOT must be an absolute private directory");
+  const resolved = path.resolve(value);
+  const publicRoot = path.resolve(process.cwd(), "public");
+  const relative = path.relative(publicRoot, resolved);
+  if (relative === "" || (!relative.startsWith("..") && !path.isAbsolute(relative))) {
+    throw new Error("Private storage root must be outside the public webroot");
+  }
+  return resolved;
+}
+async function assertOutsideWebroot(root: string): Promise<void> {
+  const publicPath = path.resolve(process.cwd(), "public");
+  let publicReal = publicPath;
+  try { publicReal = await realpath(publicPath); }
+  catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
+  }
+  if (root === publicReal || root.startsWith(publicReal + path.sep)) {
+    throw new Error("Private storage root must be outside the public webroot");
+  }
+}
+
+function safePath(bucket: string, key: string): string {
+  if (!BUCKETS.has(bucket)) throw new Error("Unsupported private storage bucket");
+  if (!key || key.includes("\0") || key.includes("\\") || key.startsWith("/") || /^[a-zA-Z]:/.test(key)) throw new Error("Invalid storage path");
+  const parts = key.split("/");
+  if (parts.some((part) => !part || part === "." || part === "..")) throw new Error("Invalid storage path");
+  const ext = path.extname(key).toLowerCase();
+  if (!TYPES[ext]) throw new Error("Unsupported file extension");
+  if ((bucket === "ap-orders" || bucket === "client-plannings") && ext !== ".pdf") throw new Error("Only PDF files are allowed");
+  return path.join(rootDir(), bucket, ...parts);
+}
+async function assertNoSymlink(root: string, target: string): Promise<void> {
+  const rel = path.relative(root, target);
+  if (rel.startsWith("..") || path.isAbsolute(rel)) throw new Error("Storage path escapes private root");
+  let cursor = root;
+  for (const part of rel.split(path.sep).slice(0, -1)) {
+    cursor = path.join(cursor, part);
+    try { const info = await lstat(cursor); if (info.isSymbolicLink()) throw new Error("Symlinks are forbidden"); }
+    catch (error) { if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error; }
+  }
+}
+
+export async function putPrivateObject(bucket: string, key: string, bytes: Uint8Array, contentType?: string) {
+  const target = safePath(bucket, key);
+  const ext = path.extname(key).toLowerCase();
+  const detected = TYPES[ext];
+  if (contentType && contentType.toLowerCase() !== detected) throw new Error("Content type does not match extension");
+  if (!bytes.byteLength) throw new Error("Empty files are not accepted");
+  if (LIMITS[bucket] && bytes.byteLength > LIMITS[bucket]) throw new Error("File exceeds bucket size limit");
+  const root = rootDir();
+  await mkdir(root, {recursive:true, mode:0o700});
+  await mkdir(path.dirname(target), {recursive:true, mode:0o700});
+  const rootReal = await realpath(root);
+  await assertOutsideWebroot(rootReal);
+  const parentReal = await realpath(path.dirname(target));
+  await assertNoSymlink(rootReal, path.join(rootReal, bucket, ...key.split("/")));
+  if (parentReal !== rootReal && !parentReal.startsWith(rootReal + path.sep)) throw new Error("Storage path escapes private root");
+  const temp = path.join(parentReal, "." + path.basename(target) + "." + randomUUID() + ".tmp");
+  const hash = createHash("sha256").update(bytes).digest("hex");
+  try {
+    const handle = await open(temp, "wx", 0o600);
+    try { await handle.writeFile(bytes); await handle.sync(); } finally { await handle.close(); }
+    // link() is atomic and exclusive: unlike rename(), it cannot overwrite an existing target.
+    await link(temp, target);
+    await unlink(temp);
+    return {bucket, path:key, size:bytes.byteLength, sha256:hash, contentType:detected};
+  } catch (error) { await rm(temp,{force:true}).catch(()=>undefined); throw error; }
+}
+
+export async function statPrivateObject(bucket: string, key: string) {
+  const target = safePath(bucket,key);
+  const root = await realpath(rootDir());
+  await assertOutsideWebroot(root);
+  await assertNoSymlink(root, target);
+  const info = await lstat(target);
+  if (info.isSymbolicLink() || !info.isFile()) throw new Error("Stored object not found");
+  const resolved = await realpath(target);
+  if (!resolved.startsWith(root + path.sep)) throw new Error("Storage path escapes private root");
+  const hash = createHash("sha256");
+  for await (const chunk of createReadStream(resolved)) hash.update(chunk as Buffer);
+  return {size:info.size, sha256:hash.digest("hex")};
+}
+
+/** Caller must authorize the user/token before opening this stream. */
+export async function openPrivateObject(bucket: string, key: string) {
+  const target = safePath(bucket,key);
+  const root = await realpath(rootDir());
+  await assertOutsideWebroot(root);
+  await assertNoSymlink(root, target);
+  const info = await lstat(target);
+  if (info.isSymbolicLink() || !info.isFile()) throw new Error("Stored object not found");
+  const resolved = await realpath(target);
+  if (!resolved.startsWith(root + path.sep)) throw new Error("Storage path escapes private root");
+  return {stream:createReadStream(resolved), size:info.size};
+}
+
+/** Caller must check that no live database reference remains before removal. */
+export async function removePrivateObject(bucket: string, key: string): Promise<void> {
+  const target = safePath(bucket,key);
+  const root = await realpath(rootDir());
+  await assertOutsideWebroot(root);
+  await assertNoSymlink(root, target);
+  const info = await lstat(target);
+  if (info.isSymbolicLink() || !info.isFile()) throw new Error("Invalid stored object");
+  const resolved = await realpath(target);
+  if (!resolved.startsWith(root + path.sep)) throw new Error("Storage path escapes private root");
+  await rm(resolved,{force:false});
+}
