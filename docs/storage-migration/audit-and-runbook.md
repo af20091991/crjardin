@@ -347,6 +347,7 @@ The private filesystem provider reads the following Passenger environment variab
 
 ```bash
 PP_PRIVATE_STORAGE_ROOT=/home/foan8002/pp-private-storage/objects
+PP_PRIVATE_STORAGE_WRITES_ENABLED=false
 APP_BASE_URL=https://pp.delagraineaujardin.com
 ```
 
