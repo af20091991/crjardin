@@ -1,0 +1,96 @@
+import { Readable } from "node:stream";
+import { createFileRoute } from "@tanstack/react-router";
+
+/** Public share-token upload bridge for client Premium documents and photos. */
+export const Route = createFileRoute("/api/private-file-upload-share")({
+  server: {
+    handlers: {
+      POST: async ({ request }) => {
+        let form: FormData;
+        try {
+          form = await request.formData();
+        } catch {
+          return Response.json({ error: "invalid_multipart" }, { status: 400 });
+        }
+        const token = String(form.get("token") ?? "");
+        const bucket = String(form.get("bucket") ?? "");
+        const objectPath = String(form.get("path") ?? "");
+        const file = form.get("file");
+        if (
+          !/^[0-9a-f-]{36}$/i.test(token) ||
+          !["chantier-photos", "client-premium"].includes(bucket) ||
+          !(file instanceof File)
+        ) {
+          return Response.json({ error: "invalid_upload" }, { status: 400 });
+        }
+        if (file.size <= 0 || file.size > 15 * 1024 * 1024) {
+          return Response.json({ error: "file_size_invalid" }, { status: 413 });
+        }
+
+        const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+        const { data: client, error: clientError } = await supabaseAdmin
+          .from("clients")
+          .select("id,espace_client_suspendu")
+          .eq("share_token", token)
+          .maybeSingle();
+        if (clientError || !client) return Response.json({ error: "invalid_share" }, { status: 404 });
+        if (client.espace_client_suspendu) return Response.json({ error: "share_suspended" }, { status: 403 });
+
+        const parts = objectPath.split("/");
+        if (parts.length !== 2 || parts[0] !== client.id || !/^client-[a-z0-9-]+\.[a-z0-9]{2,8}$/i.test(parts[1])) {
+          return Response.json({ error: "invalid_path" }, { status: 400 });
+        }
+        if (bucket === "client-premium") {
+          const { data: premium } = await supabaseAdmin
+            .from("client_premium")
+            .select("enabled")
+            .eq("client_id", client.id)
+            .maybeSingle();
+          if (!premium?.enabled) return Response.json({ error: "premium_disabled" }, { status: 403 });
+        }
+
+        const tokenDb = supabaseAdmin as unknown as {
+          from: (table: string) => {
+            select: (columns: string) => {
+              limit: (count: number) => PromiseLike<{ error: unknown }>;
+            };
+          };
+        };
+        const { error: tokenTableError } = await tokenDb
+          .from("private_file_access_tokens")
+          .select("id")
+          .limit(1);
+        if (tokenTableError) {
+          return Response.json({ error: "private_storage_unavailable" }, { status: 503 });
+        }
+
+        try {
+          const { putPrivateObjectStream } = await import("@/lib/private-storage.server");
+          const stream = Readable.fromWeb(file.stream() as never);
+          const stored = await putPrivateObjectStream(
+            bucket,
+            objectPath,
+            stream,
+            file.type || undefined,
+          );
+          return Response.json(
+            { path: stored.path, size: stored.size, sha256: stored.sha256 },
+            { status: 201, headers: { "Cache-Control": "no-store" } },
+          );
+        } catch (error) {
+          const message = error instanceof Error ? error.message : "private_storage_error";
+          if (message.includes("PP_PRIVATE_STORAGE_ROOT")) {
+            return Response.json({ error: "private_storage_unavailable" }, { status: 503 });
+          }
+          if (message.includes("Unsupported file extension")) {
+            return Response.json({ error: "unsupported_file_type" }, { status: 415 });
+          }
+          if (message.includes("EEXIST")) {
+            return Response.json({ error: "object_already_exists" }, { status: 409 });
+          }
+          return Response.json({ error: "upload_rejected" }, { status: 400 });
+        }
+      },
+    },
+  },
+});
