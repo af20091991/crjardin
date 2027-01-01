@@ -30,7 +30,7 @@ export const deleteUserAccount = createServerFn({ method: "POST" })
     const [{ data: photos }, { data: sheets }, { data: clients }, { data: premiumDocs }, { data: orders }, { data: missionPhotos }, { data: interventions }, { data: reportHistory }] =
       await Promise.all([
         supabaseAdmin.from("intervention_photos").select("storage_path").eq("user_id", data.userId),
-        supabaseAdmin.from("worksite_sheets").select("photos").eq("user_id", data.userId),
+        supabaseAdmin.from("worksite_sheets").select("id,photos").eq("user_id", data.userId),
         supabaseAdmin.from("clients").select("id,ceev_planning_path").eq("user_id", data.userId),
         supabaseAdmin.from("client_premium_documents").select("storage_path").eq("user_id", data.userId),
         supabaseAdmin.from("ap_order_sends").select("pdf_path").eq("sent_by", data.userId),
@@ -39,6 +39,7 @@ export const deleteUserAccount = createServerFn({ method: "POST" })
         supabaseAdmin.from("intervention_report_history").select("pdf_storage_path").eq("user_id", data.userId),
       ]);
     const clientIds = (clients ?? []).map((client) => client.id as string);
+    const worksiteSheetIds = (sheets ?? []).map((sheet) => sheet.id as string);
     const legacyPhotoPaths = new Set<string>(
       [
         ...(photos ?? []).map((photo) => photo.storage_path),
@@ -74,7 +75,7 @@ export const deleteUserAccount = createServerFn({ method: "POST" })
       }
       const matches = privateFiles.filter((file) => {
         if (bucket === "chantier-photos") {
-          return file.path.startsWith(`${data.userId}/`) || referenced[bucket].has(file.path);
+          return file.path.startsWith(`${data.userId}/`) || worksiteSheetIds.some((id) => file.path.startsWith(`sst-mail/${id}/`)) || referenced[bucket].has(file.path);
         }
         if (bucket === "intervention-reports" || bucket === "ap-orders") {
           return file.path.startsWith(`${data.userId}/`) || referenced[bucket]?.has(file.path);
@@ -89,6 +90,13 @@ export const deleteUserAccount = createServerFn({ method: "POST" })
           if (!(error && typeof error === "object" && "code" in error && error.code === "ENOENT")) throw error;
         }
       }
+    }
+
+    for (const sheetId of worksiteSheetIds) {
+      const { data: files } = await supabaseAdmin.storage
+        .from("chantier-photos")
+        .list(`sst-mail/${sheetId}`, { limit: 100 });
+      for (const file of files ?? []) legacyPhotoPaths.add(`sst-mail/${sheetId}/${file.name}`);
     }
 
     const legacyByBucket: Record<string, string[]> = {
