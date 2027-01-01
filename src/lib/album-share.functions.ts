@@ -43,12 +43,13 @@ export const getSharedAlbum = createServerFn({ method: "GET" })
       .maybeSingle();
     if (!album) return null;
     const row = album as { id: string; name: string; client_id: string };
-    const { data: owner } = await supabaseAdmin
+    const { data: owner, error: ownerError } = await supabaseAdmin
       .from("clients")
-      .select("espace_client_suspendu")
+      .select("id,espace_client_suspendu")
       .eq("id", row.client_id)
       .maybeSingle();
-    if (owner?.espace_client_suspendu) throw new Error("ESPACE_SUSPENDU");
+    if (ownerError || !owner) return null;
+    if (owner.espace_client_suspendu) throw new Error("ESPACE_SUSPENDU");
 
     const { data: photosData } = await db
       .from("intervention_photos")
