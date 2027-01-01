@@ -28,7 +28,7 @@ async function upload(path: string, data: unknown): Promise<number> {
       await replacePrivateObject(BUCKET, path, body, "application/json");
       return body.byteLength;
     } catch (error) {
-      if (!(error instanceof Error) || !error.message.includes("PP_PRIVATE_STORAGE_ROOT")) throw error;
+      if (!(error instanceof Error) || !(error.message.includes("PP_PRIVATE_STORAGE_ROOT") || error.message.includes("PP_PRIVATE_STORAGE_WRITES_DISABLED"))) throw error;
     }
   }
 
