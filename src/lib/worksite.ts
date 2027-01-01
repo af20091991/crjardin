@@ -393,7 +393,17 @@ export async function uploadWorksitePhoto(file: File): Promise<string> {
 }
 
 export async function uploadWorksiteMethodPdf(ficheId: string, blob: Blob): Promise<string> {
-  const path = `sst-mail/${ficheId}/fiche-methode-${Date.now()}.pdf`;
+  const { data: auth } = await supabase.auth.getUser();
+  if (!auth.user) throw new Error("Non authentifié");
+  const path = `${auth.user.id}/sst-mail/${ficheId}/fiche-methode-${Date.now()}.pdf`;
+  const { tryUploadPrivateFile } = await import("@/lib/private-file-client");
+  const storedPrivately = await tryUploadPrivateFile("chantier-photos", path, blob, "fiche-methode.pdf");
+  if (storedPrivately) {
+    const { getPrivateWorksiteEmailUrl } = await import("@/lib/private-file.functions");
+    const privateLink = await getPrivateWorksiteEmailUrl({ data: { path } });
+    if (privateLink?.url) return privateLink.url;
+  }
+
   const { error } = await supabase.storage.from("chantier-photos").upload(path, blob, {
     cacheControl: "604800",
     upsert: false,
