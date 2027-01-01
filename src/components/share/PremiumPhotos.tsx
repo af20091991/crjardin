@@ -217,7 +217,7 @@ export function PremiumPhotos({
         finalized = true;
         added += 1;
       } catch (error) {
-        if (target?.path) {
+        if (target?.path && !finalized) {
           const { tryRemoveSharedPrivateFile } = await import("@/lib/private-file-client");
           const removedPrivately = await tryRemoveSharedPrivateFile(token, "chantier-photos", target.path).catch(() => false);
           if (!removedPrivately) {
