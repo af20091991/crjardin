@@ -12,21 +12,7 @@ afterEach(async () => {
   if (originalRoot === undefined) delete process.env.PP_PRIVATE_STORAGE_ROOT;
   else process.env.PP_PRIVATE_STORAGE_ROOT = originalRoot;
 
-  test("rejects symlinked parent directories and public webroot roots", async () => {
-    const storage = await setup();
-    const outside = await mkdtemp(path.join(tmpdir(), "pp-storage-outside-"));
-    try {
-      await mkdir(path.join(testRoot, "chantier-photos"), { recursive: true });
-      await symlink(outside, path.join(testRoot, "chantier-photos", "linked"));
-      const bytes = new TextEncoder().encode("image");
-      await expect(storage.putPrivateObject("chantier-photos", "linked/escape.jpg", bytes, "image/jpeg")).rejects.toThrow();
-      const publicRoot = path.join(process.cwd(), "public", "pp-private-storage-test");
-      process.env.PP_PRIVATE_STORAGE_ROOT = publicRoot;
-      await expect(storage.putPrivateObject("chantier-photos", "blocked.jpg", bytes, "image/jpeg")).rejects.toThrow();
-    } finally {
-      await rm(outside, { recursive: true, force: true });
-    }
-  });
+
 
 });
 
@@ -62,5 +48,21 @@ describe("private filesystem storage", () => {
     const pdf = new Uint8Array(1);
     await expect(storage.putPrivateObject("client-plannings", "plan.pdf", pdf, "image/jpeg")).rejects.toThrow();
     await expect(storage.putPrivateObject("client-plannings", "plan.pdf", new Uint8Array(15 * 1024 * 1024 + 1), "application/pdf")).rejects.toThrow();
+  });
+
+  test("rejects symlinked parent directories and public webroot roots", async () => {
+    const storage = await setup();
+    const outside = await mkdtemp(path.join(tmpdir(), "pp-storage-outside-"));
+    try {
+      await mkdir(path.join(testRoot, "chantier-photos"), { recursive: true });
+      await symlink(outside, path.join(testRoot, "chantier-photos", "linked"));
+      const bytes = new TextEncoder().encode("image");
+      await expect(storage.putPrivateObject("chantier-photos", "linked/escape.jpg", bytes, "image/jpeg")).rejects.toThrow();
+      const publicRoot = path.join(process.cwd(), "public", "pp-private-storage-test");
+      process.env.PP_PRIVATE_STORAGE_ROOT = publicRoot;
+      await expect(storage.putPrivateObject("chantier-photos", "blocked.jpg", bytes, "image/jpeg")).rejects.toThrow();
+    } finally {
+      await rm(outside, { recursive: true, force: true });
+    }
   });
 });
