@@ -77,6 +77,26 @@ Contrôle complémentaire exécuté en lecture seule le 1er janvier 2027 : les 1
 
 Références de sauvegarde : `pp_backup_runs.file_path` = 13 lignes / 11 chemins distincts ; `pp_full_backup_runs.folder` = 44 dossiers distincts, avec 44 exécutions `success` observées du 1er novembre 2026 au 1er janvier 2027. Ces dossiers correspondent à des sauvegardes complètes structurées, et ne doivent pas être traités comme des objets isolés orphelins. L'inventaire des champs JSON, emails, journaux et métadonnées reste à terminer.
 
+
+## Projet secondaire `pp-secours` — audit distinct
+
+Projet `twvtczjoepbufltsqzzm`, vérifié en lecture seule le 1er janvier 2027. Cinq buckets contiennent des objets, pour **1 574 objets et 1 142 834 825 octets** (environ 1,064 Gio) :
+
+| Bucket | Objets | Octets |
+|---|---:|---:|
+| chantier-photos | 1 468 | 731 667 044 |
+| intervention-reports | 40 | 324 554 428 |
+| client-premium | 42 | 51 530 695 |
+| ap-orders | 8 | 29 225 048 |
+| client-plannings | 16 | 5 857 610 |
+| **Total** | **1 574** | **1 142 834 825** |
+
+Le bucket `pp-backups` n'existe pas dans ce projet. Cinq autres buckets sont présents mais vides (`cha`, `chan`, `clien`, `in`, `chat-attachments`). Tous les buckets observés sont privés. La table `storage.objects` a RLS activé mais aucune policy n'est définie dans ce projet ; son mode d'accès n'est donc pas celui de la production et il ne faut pas présumer que les accès clients/authentifiés sont équivalents.
+
+Le schéma métier possède les principales colonnes de chemins identifiées en production. L'audit exact retrouve les mêmes références et le même incident de photo cassée : 1 021/1 022 chemins `intervention_photos` présents, 171/171 chemins JSON de `worksite_sheets.photos`, 12/12 calendriers clients dans `client-plannings`, 40/40 documents Premium, 8/8 PDF de commandes et tous les rapports référencés retrouvés. Une référence `intervention_photos` est également cassée dans ce projet. Aucun objet ne doit être supprimé sur la base de cet audit.
+
+**Consigne de migration :** traiter ce projet comme une source indépendante. Ne jamais copier ses objets dans `objects/<bucket>/` à côté de la production sans namespace : les noms de buckets et chemins se recouvrent. Avant sa copie, l'utilitaire devra isoler les destinations et les manifestes par identifiant de projet, et sa clé service_role devra rester dans un fichier de configuration distinct, permissions 600. Ne pas réutiliser la configuration de production pour ce projet.
+
 ## Audit du code applicatif
 
 Les accès Storage ne sont pas centralisés. Le code comporte notamment :
