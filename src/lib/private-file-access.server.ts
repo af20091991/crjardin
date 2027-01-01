@@ -27,6 +27,7 @@ type TokenRow = {
 };
 
 type QueryResult<T> = PromiseLike<{ data: T | null; error: { message: string } | null }>;
+type TokenUpdateQuery = QueryResult<unknown> & { eq: (column: string, value: string) => TokenUpdateQuery };
 type TokenTable = {
   insert: (row: Record<string, unknown>) => QueryResult<unknown>;
   select: (columns: string) => {
@@ -34,9 +35,7 @@ type TokenTable = {
       maybeSingle: () => QueryResult<TokenRow>;
     };
   };
-  update: (patch: Record<string, unknown>) => {
-    eq: (column: string, value: string) => QueryResult<unknown>;
-  };
+  update: (patch: Record<string, unknown>) => TokenUpdateQuery;
   delete: () => {
     lt: (column: string, value: string) => QueryResult<unknown>;
   };
@@ -233,6 +232,16 @@ export async function tryCreatePrivateFileUrl(
   } catch {
     return null;
   }
+}
+
+
+/** Revoke every outstanding capability that points at a logical object. */
+export async function revokePrivateFileTokensForObject(bucket: string, objectPath: string): Promise<void> {
+  const { error } = await table()
+    .update({ revoked_at: new Date().toISOString() })
+    .eq("bucket", bucket)
+    .eq("object_path", objectPath);
+  if (error) throw new Error(`Révocation des liens privés impossible : ${error.message}`);
 }
 
 /** Revoke a capability by its raw token; only server-side callers may invoke this. */
