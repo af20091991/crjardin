@@ -27,7 +27,44 @@ async function resyncPremiumCalendar(db: PremiumPlanningDb, clientId: string) {
   }
 }
 
+type ClientAccessQuery = {
+  eq: (column: string, value: string) => ClientAccessQuery;
+  maybeSingle: () => PromiseLike<{
+    data: { id?: string; user_id?: string; role?: string } | null;
+    error: { message: string } | null;
+  }>;
+};
+type ClientAccessDb = {
+  from: (table: string) => {
+    select: (columns: string) => ClientAccessQuery;
+  };
+};
+
+async function hasAdminRole(db: unknown, userId: string): Promise<boolean> {
+  const accessDb = db as ClientAccessDb;
+  const { data, error } = await accessDb
+    .from("user_roles")
+    .select("role")
+    .eq("user_id", userId)
+    .eq("role", "admin")
+    .maybeSingle();
+  return !error && data?.role === "admin";
+}
+
+async function assertClientAccess(db: unknown, clientId: string, userId: string): Promise<void> {
+  const accessDb = db as ClientAccessDb;
+  const { data: client, error } = await accessDb
+    .from("clients")
+    .select("id,user_id")
+    .eq("id", clientId)
+    .maybeSingle();
+  if (error || !client) throw new Error("Client introuvable");
+  if (client.user_id === userId || (await hasAdminRole(db, userId))) return;
+  throw new Error("Accès refusé à ce client");
+}
+
 export const createOrUpdateClient = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
   .inputValidator(
     (data: {
       mode: "create" | "update";
@@ -42,14 +79,18 @@ export const createOrUpdateClient = createServerFn({ method: "POST" })
       return data;
     },
   )
-  .handler(async ({ data }) => {
+  .handler(async ({ data, context }) => {
     const { admin } = await import("./client-portal.server");
     const db = admin();
+    if (data.mode === "update") await assertClientAccess(db, data.id!, context.userId);
+    if (data.mode === "create" && data.userId && data.userId !== context.userId && !(await hasAdminRole(db, context.userId))) {
+      throw new Error("Accès refusé pour créer un client sur un autre compte");
+    }
     const result =
       data.mode === "create"
         ? await db
             .from("clients")
-            .insert({ ...data.payload, id: data.id ?? crypto.randomUUID(), user_id: data.userId })
+            .insert({ ...data.payload, id: data.id ?? crypto.randomUUID(), user_id: data.userId ?? context.userId })
             .select()
             .single()
         : await db.from("clients").update(data.payload).eq("id", data.id!).select().single();
@@ -58,6 +99,7 @@ export const createOrUpdateClient = createServerFn({ method: "POST" })
   });
 
 export const createCeevPlanningUpload = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
   .inputValidator((data: { clientId: string; filename: string; size: number }) => {
     validateId(data.clientId);
     if (!data.filename?.toLowerCase().endsWith(".pdf"))
@@ -66,9 +108,10 @@ export const createCeevPlanningUpload = createServerFn({ method: "POST" })
       throw new Error("Le PDF ne doit pas dépasser 15 Mo");
     return data;
   })
-  .handler(async ({ data }) => {
+  .handler(async ({ data, context }) => {
     const { admin, ensurePlanningBucket, BUCKET } = await import("./client-portal.server");
     const db = admin();
+    await assertClientAccess(db, data.clientId, context.userId);
     const { data: client, error } = await db
       .from("clients")
       .select("id")
@@ -88,6 +131,7 @@ export const createCeevPlanningUpload = createServerFn({ method: "POST" })
   });
 
 export const finalizeCeevPlanningUpload = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
   .inputValidator((data: { clientId: string; path: string; filename: string; size: number }) => {
     validateId(data.clientId);
     if (!data.filename?.toLowerCase().endsWith(".pdf"))
@@ -97,9 +141,10 @@ export const finalizeCeevPlanningUpload = createServerFn({ method: "POST" })
     if (!data.path.startsWith(`${data.clientId}/`)) throw new Error("Chemin de fichier invalide");
     return data;
   })
-  .handler(async ({ data }) => {
+  .handler(async ({ data, context }) => {
     const { admin, BUCKET } = await import("./client-portal.server");
     const db = admin();
+    await assertClientAccess(db, data.clientId, context.userId);
     const { data: client, error } = await db
       .from("clients")
       .select("id,ceev_planning_path")
@@ -132,6 +177,7 @@ export const finalizeCeevPlanningUpload = createServerFn({ method: "POST" })
   });
 
 export const uploadCeevPlanning = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
   .inputValidator((data: { clientId: string; filename: string; contentBase64: string }) => {
     validateId(data.clientId);
     if (!data.filename?.toLowerCase().endsWith(".pdf"))
@@ -139,12 +185,13 @@ export const uploadCeevPlanning = createServerFn({ method: "POST" })
     if (!data.contentBase64) throw new Error("Fichier vide");
     return data;
   })
-  .handler(async ({ data }) => {
+  .handler(async ({ data, context }) => {
     const { admin, ensurePlanningBucket, BUCKET } = await import("./client-portal.server");
     const bytes = Buffer.from(data.contentBase64, "base64");
     if (!bytes.length || bytes.length > MAX_BYTES)
       throw new Error("PDF invalide ou supérieur à 15 Mo");
     const db = admin();
+    await assertClientAccess(db, data.clientId, context.userId);
     const { data: client, error } = await db
       .from("clients")
       .select("id,ceev_planning_path")
@@ -177,13 +224,15 @@ export const uploadCeevPlanning = createServerFn({ method: "POST" })
   });
 
 export const deleteCeevPlanning = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
   .inputValidator((data: { clientId: string }) => {
     validateId(data.clientId);
     return data;
   })
-  .handler(async ({ data }) => {
+  .handler(async ({ data, context }) => {
     const { admin, BUCKET } = await import("./client-portal.server");
     const db = admin();
+    await assertClientAccess(db, data.clientId, context.userId);
     const { data: client, error } = await db
       .from("clients")
       .select("ceev_planning_path")
@@ -214,12 +263,22 @@ export const getCeevPlanningUrl = createServerFn({ method: "POST" })
     const db = admin();
     const { data: client, error } = await db
       .from("clients")
-      .select("ceev_enabled,ceev_planning_path,espace_client_suspendu")
+      .select("id,ceev_enabled,ceev_planning_path,espace_client_suspendu")
       .eq("share_token", data.token)
       .single();
     if (client?.espace_client_suspendu) throw new Error("ESPACE_SUSPENDU");
     if (error || !client?.ceev_enabled || !client.ceev_planning_path)
       throw new Error("Aucun calendrier disponible");
+    const { tryCreatePrivateFileUrl } = await import("@/lib/private-file-access.server");
+    const privateUrl = await tryCreatePrivateFileUrl({
+      bucket: BUCKET,
+      objectPath: client.ceev_planning_path,
+      audience: "share-token",
+      resource: { type: "client", id: client.id, token: data.token },
+      purpose: "espace client — calendrier travaux",
+      expiresInSeconds: 3600,
+    });
+    if (privateUrl) return { url: privateUrl };
     const { data: signed, error: signedError } = await db.storage
       .from(BUCKET)
       .createSignedUrl(client.ceev_planning_path, 3600);
@@ -234,9 +293,10 @@ export const getCeevPlanningUrlByClientId = createServerFn({ method: "POST" })
     validateId(data.clientId);
     return data;
   })
-  .handler(async ({ data }) => {
+  .handler(async ({ data, context }) => {
     const { admin, BUCKET } = await import("./client-portal.server");
     const db = admin();
+    await assertClientAccess(db, data.clientId, context.userId);
     const { data: client, error } = await db
       .from("clients")
       .select("id,ceev_planning_path,ceev_planning_filename")
