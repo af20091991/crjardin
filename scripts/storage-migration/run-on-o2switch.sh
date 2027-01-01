@@ -2,7 +2,7 @@
 # Bootstrap one-shot for the Pilot Pro o2switch storage copy.
 # Downloads the reviewed Node utility from the isolated preparation branch,
 # reuses a matching private config or prompts once for the service-role key,
-# runs an inventory, then copies. Supabase source objects are never deleted.
+# runs an inventory, then performs one bounded, resumable batch. Supabase source objects are never deleted.
 set -Eeuo pipefail
 umask 077
 
@@ -34,6 +34,8 @@ done
 RAW="https://raw.githubusercontent.com/af20091991/crjardin/chore/storage-migration-preparation/scripts/storage-migration/migrate-storage.mjs"
 SCRIPT="$TOOLS/migrate-storage.mjs"
 LOG="$STORAGE/logs/storage-migration-bootstrap-$(date +%Y%m%d-%H%M%S).log"
+COPY_LIMIT="${PP_STORAGE_MAX_NEW:-200}"
+if ! [[ "$COPY_LIMIT" =~ ^[1-9][0-9]*$ ]]; then echo "PP_STORAGE_MAX_NEW doit être un entier positif." >&2; exit 2; fi
 
 if [[ -z "$NODE" ]]; then
   echo "Node.js introuvable dans les emplacements cPanel habituels." >&2
@@ -100,10 +102,10 @@ echo "=== INVENTAIRE SANS COPIE ==="
 "$NODE" "$SCRIPT"
 
 echo
-echo "=== COPIE VERS LE STOCKAGE PRIVÉ (AUCUNE SUPPRESSION SOURCE) ==="
+echo "=== LOT DE COPIE REPRENABLE : maximum $COPY_LIMIT nouveaux objets (aucune suppression source) ==="
 COPY_STARTED="$(date +%s)"
 set +e
-"$NODE" "$SCRIPT" --copy
+"$NODE" "$SCRIPT" --copy --max-new="$COPY_LIMIT"
 COPY_STATUS=$?
 set -e
 
@@ -132,4 +134,5 @@ echo "Statut de copie : $COPY_STATUS"
 echo "Journal complet : $LOG"
 echo "Manifeste : ${MANIFEST:-non créé}"
 echo "Les fichiers source Supabase et les références en base n'ont pas été modifiés."
+echo "Pour continuer, relancer le script : les objets déjà vérifiés seront repris sans nouveau téléchargement."
 exit "$COPY_STATUS"
