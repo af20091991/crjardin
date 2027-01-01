@@ -192,6 +192,30 @@ Relancer pour poursuivre ; les manifestes précédents servent à vérifier loca
 
 L'outil a été exécuté sur o2switch le 1er janvier 2027, mais la première session s'est interrompue sans résumé final : le manifeste contient 1 260 objets traités, dont 1 116 `copied`, 144 `already-identical`, zéro erreur enregistrée. Un contrôle séparé a confirmé 1 260 fichiers locaux. La cause de l'arrêt n'est pas établie. La version reprenable avec `--max-new` est publiée sur la branche isolée ; son contrôle `node --check` sur l'hôte et les lots suivants restent à confirmer par l'utilisateur dans le Terminal, car aucun accès shell distant n'est disponible à l'assistant.
 
+## Extension de l'outil : source secondaire isolée
+
+Le script prend maintenant en charge `--project=production` (défaut) et `--project=pp-secours`. Le mode secondaire possède un fichier de configuration distinct (`~/.config/pp-storage-migration-secondary.env`), une vérification stricte du hostname Supabase attendu, une destination `objects/pp-secours/<bucket>/<chemin>` et des manifestes préfixés `storage-migration-pp-secours-`. L'index de reprise est filtré sur le préfixe du projet : aucune ligne de manifeste production ne peut valider un objet secondaire, et inversement.
+
+Le mode production conserve exactement sa destination historique `objects/<bucket>/<chemin>`, ses manifestes `storage-migration-<date>.jsonl` et sa configuration `~/.config/pp-storage-migration.env`. Le projet secondaire couvre uniquement les six buckets configurés en production sauf `pp-backups` (absent du secondaire) ; le bucket `chat-attachments` peut être vide. Les quatre buckets vides `cha`, `chan`, `clien` et `in` ne sont pas inclus.
+
+Configuration secondaire à saisir dans le Terminal (clé gardée localement, jamais dans Git ou le chat) :
+
+```bash
+umask 077
+mkdir -p "$HOME/.config"
+cat > "$HOME/.config/pp-storage-migration-secondary.env" <<'EOF'
+SUPABASE_URL=https://twvtczjoepbufltsqzzm.supabase.co
+SUPABASE_SERVICE_ROLE_KEY=COLLER_ICI_LA_CLE_SERVICE_ROLE_DU_PROJET_SECONDAIRE
+EOF
+chmod 600 "$HOME/.config/pp-storage-migration-secondary.env"
+```
+
+Contrôle sans copie : `node scripts/storage-migration/migrate-storage.mjs --project=pp-secours`.
+
+Copie secondaire par lot : `node scripts/storage-migration/migrate-storage.mjs --project=pp-secours --copy --max-new=200`.
+
+Le script refuse toute exécution si l'hôte contenu dans la configuration ne correspond pas au projet sélectionné. Ne pas exporter une variable `PP_STORAGE_MIGRATION_ENV` pointant sur la configuration production lors d'une exécution secondaire.
+
 ## Sauvegardes
 
 Le script historique `scripts/o2switch/backup.php` copie mensuellement des objets Storage mais exclut explicitement `pp-backups`. Il applique aussi une rétention de sauvegardes par type. Le script `scripts/backup/pp-backup.sh` effectue des dumps Postgres, mais la documentation demande pg_dump 15+ ; la version observée sur l'hôte est 9.6.22 et ne doit pas être utilisée pour une sauvegarde Supabase moderne avant mise à niveau/validation.
