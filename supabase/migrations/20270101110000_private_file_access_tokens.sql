@@ -20,6 +20,7 @@ create table if not exists public.private_file_access_tokens (
   ),
   owner_user_id uuid null references auth.users(id) on delete cascade,
   audience text not null check (audience in ('authenticated', 'share-token', 'email')),
+  requires_premium boolean not null default false,
   resource_type text null check (resource_type in ('client', 'album')),
   resource_id uuid null,
   resource_token_hash text null
