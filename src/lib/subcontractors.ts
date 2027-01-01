@@ -271,9 +271,13 @@ export async function addMissionPhoto(
 ): Promise<MissionPhoto> {
   const user_id = await uid();
   const ext = file.name.split(".").pop() || "jpg";
-  const path = `sst/${user_id}/${missionId}/${Date.now()}.${ext}`;
-  const up = await supabase.storage.from("chantier-photos").upload(path, file, { upsert: false });
-  if (up.error) throw up.error;
+  const path = `${user_id}/sst/${missionId}/${Date.now()}.${ext}`;
+  const { tryUploadPrivateFile } = await import("@/lib/private-file-client");
+  const storedPrivately = await tryUploadPrivateFile("chantier-photos", path, file);
+  if (!storedPrivately) {
+    const up = await supabase.storage.from("chantier-photos").upload(path, file, { upsert: false });
+    if (up.error) throw up.error;
+  }
   const { data, error } = await supabase
     .from("subcontractor_mission_photos")
     .insert({
