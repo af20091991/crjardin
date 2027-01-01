@@ -263,7 +263,14 @@ export function PremiumExchange({
       await Promise.all([qc.invalidateQueries({ queryKey: ["shared-messages", token] }), qc.invalidateQueries({ queryKey: ["shared-premium", token] })]);
       toast.success("Votre demande a bien été envoyée.");
       setMessage(""); setAttachment(null);
-    } catch (error) { toast.error(error instanceof Error ? error.message : "Impossible d'envoyer la demande."); }
+    } catch (error) {
+      if (uploaded && !messageSaved) {
+        const { tryRemoveSharedPrivateFile } = await import("@/lib/private-file-client");
+        const removedPrivately = await tryRemoveSharedPrivateFile(token, "client-premium", uploaded.path).catch(() => false);
+        if (!removedPrivately) await supabase.storage.from("client-premium").remove([uploaded.path]).catch(() => undefined);
+      }
+      toast.error(error instanceof Error ? error.message : "Impossible d'envoyer la demande.");
+    }
     finally { setSending(false); }
   }
   const generalMessages = messages.filter((m) => !m.intervention_id);
