@@ -37,6 +37,7 @@ export function PremiumDocumentUpload({
       const target = await createSharedPremiumDocumentUpload({
         data: { token, filename: file.name, size: file.size },
       });
+      targetPath = target.path;
       const { tryUploadSharedPrivateFile } = await import("@/lib/private-file-client");
       const storedPrivately = await tryUploadSharedPrivateFile(token, "client-premium", target.path, file);
       if (!storedPrivately) {
