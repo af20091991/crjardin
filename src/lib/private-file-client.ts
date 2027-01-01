@@ -42,3 +42,31 @@ export async function tryUploadPrivateFile(
   }
   return true;
 }
+
+/** Remove an owned private copy if it exists; false means there was no local copy. */
+export async function tryRemovePrivateFile(
+  bucket: "chantier-photos" | "client-premium",
+  path: string,
+): Promise<boolean> {
+  const { data } = await supabase.auth.getSession();
+  const accessToken = data.session?.access_token;
+  if (!accessToken) throw new Error("Non authentifié");
+
+  const response = await fetch("/api/private-file-upload", {
+    method: "DELETE",
+    headers: {
+      Authorization: `Bearer ${accessToken}`,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({ bucket, path }),
+  });
+  const result = (await response.json().catch(() => ({}))) as { error?: string };
+  if (
+    (response.status === 404 && result.error === "not_found") ||
+    (response.status === 503 && result.error === "private_storage_unavailable")
+  ) {
+    return false;
+  }
+  if (!response.ok) throw new Error("Suppression du fichier privé impossible.");
+  return true;
+}
