@@ -71,7 +71,7 @@ export async function importPremiumPlanning(
       await putPrivateObject("client-premium", storagePath, fileBytes, "application/pdf");
       storedPrivately = true;
     } catch (error) {
-      if (!(error instanceof Error) || !error.message.includes("PP_PRIVATE_STORAGE_ROOT")) {
+      if (!(error instanceof Error) || !(error.message.includes("PP_PRIVATE_STORAGE_ROOT") || error.message.includes("PP_PRIVATE_STORAGE_WRITES_DISABLED"))) {
         throw error;
       }
     }
