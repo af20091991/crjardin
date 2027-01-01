@@ -49,6 +49,14 @@ jobs:
             echo "Invalid project unexpectedly accepted"
             exit 1
           fi
+          if node scripts/storage-migration/migrate-storage.mjs --copy --verify-local; then
+            echo "Conflicting copy/verify modes unexpectedly accepted"
+            exit 1
+          fi
+          if node scripts/storage-migration/migrate-storage.mjs --verify-local --max-new=10; then
+            echo "Incompatible verify/max-new options unexpectedly accepted"
+            exit 1
+          fi
           if node scripts/storage-migration/migrate-storage.mjs --project=pp-secours --bucket=pp-backups; then
             echo "Production-only bucket unexpectedly accepted for pp-secours"
             exit 1
