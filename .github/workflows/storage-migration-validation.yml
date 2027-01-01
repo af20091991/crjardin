@@ -107,7 +107,8 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add src/lib/private-storage.server.ts src/lib/__tests__/private-storage.test.ts src/lib/pp-ca-backup.server.ts src/lib/pp-full-backup.server.ts src/lib/pp-ca-backup.functions.ts src/components/admin/CaBackupCard.tsx src/routes/api/private-storage/ca-backup.ts
+          git add -u
+          if [[ -f src/routeTree.gen.ts ]]; then git add src/routeTree.gen.ts; fi
           if ! git diff --cached --quiet; then
             git commit -m "style(storage): format private storage provider and tests"
             git fetch origin "${GITHUB_REF_NAME}"
