@@ -161,6 +161,48 @@ Fichiers/appels identifiés à adapter : `src/lib/storage.ts`, `client-premium.t
 
 Le middleware `requireSupabaseAuth` vérifie le bearer token Supabase et fournit l'utilisateur authentifié. Les fonctions de partage public par jeton utilisent le service role et valident le jeton côté serveur. Une nouvelle API de fichiers devra intégrer explicitement ces deux modes d'accès ; elle ne doit pas faire confiance à un chemin ou un identifiant client fourni par le navigateur.
 
+## Contrat cible du stockage privé applicatif
+
+Cette section fixe les exigences à respecter avant toute modification des consommateurs existants. Elle ne constitue pas encore une implémentation.
+
+### Couche serveur et emplacement
+
+- Le stockage local est exclusivement accessible au processus Node de Pilot Pro, sous `~/pp-private-storage/objects`, hors webroot et sans route statique, symlink public ou exposition de répertoire.
+- Les chemins logiques Supabase déjà enregistrés dans les tables métier restent les identifiants de fichiers. Le bucket est un segment de namespace ; aucun chemin fourni par le navigateur ne peut être concaténé sans validation stricte.
+- La couche serveur doit rejeter les chemins absolus, `..`, séparateurs inattendus, caractères NUL, liens symboliques et toute résolution qui sortirait du répertoire racine.
+- Écriture dans `staging`, contrôle taille/MIME, SHA-256, puis renommage atomique ; suppression contrôlée et journalisée. Les sauvegardes utilisent aussi ce mécanisme, sans purge tant qu'une restauration récente n'a pas été vérifiée.
+- Téléchargement en streaming depuis le serveur, sans encodage Base64 pour les gros fichiers. Les réponses fixent un type MIME validé, un nom de téléchargement contrôlé, `X-Content-Type-Options: nosniff` et une politique de cache privée.
+
+### Autorisation
+
+- Pour les utilisateurs connectés : valider le bearer Supabase côté serveur avec le mécanisme existant, puis vérifier rôle, propriété du client, affectation SST et relation exacte à l'intervention/document demandé. La seule connaissance d'un UUID ou d'un chemin n'est jamais une autorisation.
+- Pour les portails clients et albums partagés : vérifier le jeton, sa révocation, son expiration, le statut suspendu du compte et le périmètre client/album avant de délivrer un accès temporaire.
+- Les URLs signées d'un an actuellement envoyées par email nécessitent une stratégie de compatibilité explicite : jeton aléatoire limité à un document, révocable et stocké sous forme hachée côté DB, ou pièces jointes mail. Ne pas les remplacer par une URL courte d'une heure sans traiter les anciens emails.
+- Les fonctions admin/service_role doivent rester strictement côté serveur. Les fonctions qui utilisent aujourd'hui le client admin sans garde d'authentification doivent être corrigées ou leur caractère public par jeton justifié avant migration.
+
+### Cohérence métier et compatibilité
+
+- Conserver les chemins existants dans les tables métier pendant la phase de transition ; les appels de lecture peuvent avoir un fallback Supabase tant que la copie locale correspondante n'est pas certifiée.
+- Pour un upload : créer une cible temporaire, recevoir le fichier, contrôler son contenu, déplacer atomiquement, puis enregistrer/mettre à jour la référence DB. Si l'écriture DB échoue, nettoyer le nouvel objet sans supprimer l'ancien.
+- Pour un remplacement : ne pas effacer l'ancien objet avant que le nouveau soit vérifié et que la nouvelle référence soit persistée.
+- Pour un delete : vérifier d'abord les références partagées (historique, album, email, export, backup) ; une suppression logique ou mise en quarantaine doit précéder la purge définitive.
+- Conserver les limites métier actuelles : PDF 5 Mio pour `ap-orders`, PDF 15 Mio pour `client-plannings`, 25 Mio pour `client-premium`, 200 Mio pour `pp-backups`. Ajouter des limites explicites aux buckets actuellement sans limite après vérification des tailles réelles, sans rejeter les fichiers existants.
+
+### Matrice d'acceptation obligatoire
+
+| Domaine | Cas à valider avant bascule |
+|---|---|
+| Utilisateurs | admin, éditeur Premium, utilisateur standard, prestataire SST affecté et non affecté |
+| Portail client | jeton valide, révoqué, expiré, client suspendu, tentative d'accès à un autre client |
+| Photos | upload mobile, compression, affichage, album partagé, inclusion/exclusion d'une photo du compte-rendu |
+| Documents | PDF de rapport, commande AP, planning CEEV, document Premium, nom de fichier et type MIME |
+| Emails | lien historique d'un an, nouveau lien, expiration, révocation, pièce jointe si nécessaire |
+| Sauvegardes | backup CA, backup complet quotidien, rétention, téléchargement admin, restauration testée |
+| Résilience | coupure pendant upload, erreur DB après upload, disque insuffisant, fichier absent, hash incohérent, retour arrière |
+| Sécurité | traversal, symlink, UUID d'un autre client, token révoqué, URL partagée après suspension, tentative de listing global |
+
+Aucune bascule ne doit être déclarée réussie tant que tous les consommateurs identifiés ont été adaptés, que cette matrice a été exécutée avec des comptes représentatifs et que le rollback a été testé.
+
 ## Outil de copie préparé
 
 Fichiers ajoutés sur la branche `chore/storage-migration-preparation` :
