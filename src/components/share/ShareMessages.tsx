@@ -56,6 +56,7 @@ export function PremiumDocumentUpload({
           title: title || file.name,
         },
       });
+      finalized = true;
       setTitle("");
       toast.success("Document envoyé à votre jardinier");
       onUploaded();
