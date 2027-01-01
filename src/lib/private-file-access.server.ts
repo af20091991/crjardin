@@ -28,6 +28,8 @@ type TokenRow = {
 
 type QueryResult<T> = PromiseLike<{ data: T | null; error: { message: string } | null }>;
 type TokenUpdateQuery = QueryResult<unknown> & { eq: (column: string, value: string) => TokenUpdateQuery };
+let lastExpiredTokenPruneAt = 0;
+
 type TokenTable = {
   insert: (row: Record<string, unknown>) => QueryResult<unknown>;
   select: (columns: string) => {
@@ -105,8 +107,11 @@ export async function issuePrivateFileToken(input: IssuePrivateFileTokenInput) {
   const token = randomBytes(32).toString("base64url");
   const now = new Date();
   const expiresAt = new Date(now.getTime() + input.expiresInSeconds * 1000).toISOString();
-  // Opportunistically prune expired capabilities so short-lived photo links do not accumulate.
-  await table().delete().lt("expires_at", now.toISOString());
+  // Prune expired capabilities at most once per process per hour.
+  if (now.getTime() - lastExpiredTokenPruneAt >= 60 * 60 * 1000) {
+    await table().delete().lt("expires_at", now.toISOString());
+    lastExpiredTokenPruneAt = now.getTime();
+  }
   const { error } = await table().insert({
     token_hash: digest(token),
     bucket: input.bucket,
