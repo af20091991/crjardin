@@ -233,10 +233,23 @@ export const uploadCeevPlanning = createServerFn({ method: "POST" })
     if (error || !client) throw new Error("Client introuvable");
     await ensurePlanningBucket(db);
     const path = `${data.clientId}/planning-${Date.now()}.pdf`;
-    const { error: uploadError } = await db.storage
-      .from(BUCKET)
-      .upload(path, bytes, { contentType: "application/pdf", upsert: false });
-    if (uploadError) throw new Error(`Import PDF impossible : ${uploadError.message}`);
+    let storedPrivately = false;
+    const { error: tokenTableError } = await db.from("private_file_access_tokens").select("id").limit(1);
+    if (!tokenTableError) {
+      try {
+        const { putPrivateObject } = await import("@/lib/private-storage.server");
+        await putPrivateObject(BUCKET, path, bytes, "application/pdf");
+        storedPrivately = true;
+      } catch (error) {
+        if (!(error instanceof Error) || !error.message.includes("PP_PRIVATE_STORAGE_ROOT")) throw error;
+      }
+    }
+    if (!storedPrivately) {
+      const { error: uploadError } = await db.storage
+        .from(BUCKET)
+        .upload(path, bytes, { contentType: "application/pdf", upsert: false });
+      if (uploadError) throw new Error(`Import PDF impossible : ${uploadError.message}`);
+    }
     const { error: saveError } = await db
       .from("clients")
       .update({
@@ -247,7 +260,12 @@ export const uploadCeevPlanning = createServerFn({ method: "POST" })
       })
       .eq("id", data.clientId);
     if (saveError) {
-      await db.storage.from(BUCKET).remove([path]);
+      if (storedPrivately) {
+        const { removePrivateObject } = await import("@/lib/private-storage.server");
+        await removePrivateObject(BUCKET, path).catch(() => undefined);
+      } else {
+        await db.storage.from(BUCKET).remove([path]);
+      }
       throw new Error(`PDF importé mais association impossible : ${saveError.message}`);
     }
     if (client.ceev_planning_path) {
