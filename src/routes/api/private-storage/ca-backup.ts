@@ -47,7 +47,8 @@ export const Route = createFileRoute("/api/private-storage/ca-backup")({
             ) => PromiseLike<{ data: unknown; error: unknown }>;
           }
         ).rpc("has_role", { _user_id: userId, _role: "admin" });
-        if (roleError) return Response.json({ error: "authorization unavailable" }, { status: 503 });
+        if (roleError)
+          return Response.json({ error: "authorization unavailable" }, { status: 503 });
         if (allowed !== true) return Response.json({ error: "forbidden" }, { status: 403 });
 
         if (!process.env.PP_PRIVATE_STORAGE_ROOT) {

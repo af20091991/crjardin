@@ -76,10 +76,7 @@ async function listCaYears(owner: string): Promise<number[]> {
 
 export async function listBackupFiles() {
   const privateEnabled = Boolean(process.env.PP_PRIVATE_STORAGE_ROOT);
-  const byName = new Map<
-    string,
-    { name: string; createdAt: string | null; size: number }
-  >();
+  const byName = new Map<string, { name: string; createdAt: string | null; size: number }>();
   if (!privateEnabled || process.env.SUPABASE_URL) {
     const { data, error } = await db.storage.from(BUCKET).list(FOLDER, { limit: 100 });
     if (error && !privateEnabled) throw error;
@@ -156,7 +153,8 @@ export async function runCaBackup(trigger: "auto" | "manual", triggeredBy: strin
     // Rotation uniquement après un upload réussi : on garde les 2 plus récents.
     // En mode privé, ne jamais purger les copies source Supabase avant approbation explicite.
     if (process.env.PP_PRIVATE_STORAGE_ROOT) {
-      const { listPrivateObjects, removePrivateObject } = await import("@/lib/private-storage.server");
+      const { listPrivateObjects, removePrivateObject } =
+        await import("@/lib/private-storage.server");
       const local = await listPrivateObjects(BUCKET, FOLDER);
       const localFiles = local
         .filter((f) => /^ca\/Backup_CA_\d{4}-S\d{2}\.xlsx$/.test(f.path))

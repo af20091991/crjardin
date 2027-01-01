@@ -195,7 +195,6 @@ export async function putPrivateObject(
   }
 }
 
-
 /** Explicit atomic replacement for controlled server workflows such as daily backups. */
 export async function replacePrivateObject(
   bucket: string,
@@ -222,11 +221,7 @@ export async function replacePrivateObject(
   const configuredRoot = rootDir();
   await mkdir(configuredRoot, { recursive: true, mode: 0o700 });
   const rootInfo = await lstat(configuredRoot);
-  if (
-    rootInfo.isSymbolicLink() ||
-    !rootInfo.isDirectory() ||
-    (rootInfo.mode & 0o777) !== 0o700
-  ) {
+  if (rootInfo.isSymbolicLink() || !rootInfo.isDirectory() || (rootInfo.mode & 0o777) !== 0o700) {
     throw new Error("Private storage root must be a real directory with mode 0700");
   }
   const root = await realpath(configuredRoot);
@@ -240,10 +235,7 @@ export async function replacePrivateObject(
     throw new Error("Storage path escapes private root");
   }
 
-  const temp = path.join(
-    parentReal,
-    "." + path.basename(safeTarget) + "." + randomUUID() + ".tmp",
-  );
+  const temp = path.join(parentReal, "." + path.basename(safeTarget) + "." + randomUUID() + ".tmp");
   try {
     const handle = await open(temp, "wx", 0o600);
     try {
@@ -254,11 +246,7 @@ export async function replacePrivateObject(
     }
     try {
       const current = await lstat(safeTarget);
-      if (
-        current.isSymbolicLink() ||
-        !current.isFile() ||
-        (current.mode & 0o077) !== 0
-      ) {
+      if (current.isSymbolicLink() || !current.isFile() || (current.mode & 0o077) !== 0) {
         throw new Error("Refusing to replace an unsafe stored object");
       }
     } catch (error) {
