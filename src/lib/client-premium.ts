@@ -307,6 +307,8 @@ export async function replacePremiumDocumentFile(
 }
 
 export async function deletePremiumDocument(id: string, storagePath: string): Promise<void> {
+  const { tryRemovePrivateFile } = await import("@/lib/private-file-client");
+  await tryRemovePrivateFile(DOCS_BUCKET, storagePath);
   const { error: storageError } = await supabase.storage.from(DOCS_BUCKET).remove([storagePath]);
   if (storageError) {
     throw new Error(`Impossible de supprimer le fichier : ${storageError.message}`);
