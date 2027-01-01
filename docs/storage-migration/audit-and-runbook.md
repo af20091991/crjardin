@@ -138,7 +138,8 @@ Les sauvegardes quotidiennes complètes existent dans `pp-backups` et doivent ê
 - Stockage privé o2switch préparé : **oui**.
 - Audit initial Storage/RLS et références : **partiel, élargi**.
 - Utilitaire de copie créé sur branche isolée : **oui**.
-- Tests Node de l'utilitaire sur l'hôte : **non**.
+- Tests syntaxe et CLI sur GitHub Actions Node 24 : **réussis**.
+- Exécution/inventaire sur l'hôte o2switch : **non**.
 - Copie physique des objets : **non**.
 - Service privé intégré à l'application : **non**.
 - Références DB migrées : **non**.
