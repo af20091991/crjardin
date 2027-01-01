@@ -191,6 +191,7 @@ export function PremiumPhotos({
     let added = 0;
     for (const original of selected) {
       let target: { path: string; token: string } | null = null;
+      let finalized = false;
       try {
         const file = await prepareClientPhoto(original);
         target = await createSharedPremiumPhotoUpload({
