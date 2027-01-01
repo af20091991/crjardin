@@ -156,3 +156,35 @@ This closes the gap where a previously issued file URL could otherwise outlive a
 ### Content validation and format compatibility
 
 The private provider now checks leading file signatures for common image, PDF, ZIP/Office and legacy Office formats instead of trusting the extension or browser MIME header alone. The extension allowlist includes the existing PP CA `.xlsx` backups and common Premium document formats. Streaming uploads enforce size limits as chunks arrive and hash incrementally. JSON/text formats receive conservative header checks; full semantic document validation remains the responsibility of the calling workflow.
+
+
+## Progressive application integration — 1 January 2027
+
+The migration now has a guarded dual-read/dual-write path for a first set of application flows. It activates private writes only when both the private storage root and the token registry are available; otherwise the existing Supabase upload/read path remains the fallback.
+
+### Authenticated user flows moved behind the private bridge
+
+- Intervention photos, worksite-sheet photos and subcontractor mission photos can upload to the private filesystem under user-owned path namespaces.
+- Premium documents can upload to the private filesystem after checking the owning client and the caller's user/admin rights.
+- Intervention report PDFs can upload to the private filesystem after checking that the intervention belongs to the authenticated user.
+- Client planning PDFs can upload to the private filesystem after checking client ownership; finalization verifies the actual stored size before updating the database.
+- Authenticated reads of intervention/worksite/subcontractor photos, Premium documents, reports and client planning PDFs now verify the corresponding database ownership before issuing a one-hour capability URL. Uncopied files fall back to Supabase signed URLs.
+- Private deletes are attempted before legacy Supabase cleanup for photos, reports, Premium documents and planning PDFs. Worksite, subcontractor and intervention deletion flows now clean up associated private files while their ownership records still exist.
+
+### Client share-token flows
+
+- Client Premium documents, message attachments and Premium photos can upload through a separate share-token route. It rechecks the current client share token, suspension state and Premium entitlement where required.
+- Shared album photos, client photos, Premium documents, attachments, intervention report PDFs and client planning PDFs prefer private capability URLs, with Supabase signed URLs retained as a migration fallback.
+- Every shared download revalidates the live client/album share token and suspension state. Premium documents and Premium attachments additionally recheck that Premium is still enabled on every download.
+- Capability issuance prunes expired tokens opportunistically. Raw tokens are never stored; only SHA-256 digests are persisted.
+
+### Still on Supabase / not yet cut over
+
+The following paths still require dedicated integration and validation before the storage migration can be considered complete:
+- AP supplier-order PDFs and their long-lived email links;
+- worksite-method/SST PDFs sent by email;
+- full and CA backup generation, listing, restore and retention/purge;
+- any remaining direct browser/server Storage calls not yet routed through the bridge;
+- production migration-table application, host environment configuration, full object parity verification and end-to-end testing on o2switch.
+
+No production data has been deleted, no Supabase Storage bucket has been changed, and no deployment or branch merge has been performed.
