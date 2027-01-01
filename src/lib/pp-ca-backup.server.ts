@@ -141,7 +141,7 @@ export async function runCaBackup(trigger: "auto" | "manual", triggeredBy: strin
         await replacePrivateObject(
           BUCKET,
           path,
-          buffer,
+          backupBytes,
           "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
         );
         storedPrivately = true;
