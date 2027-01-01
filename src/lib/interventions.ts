@@ -460,8 +460,8 @@ export async function deleteIntervention(id: string): Promise<void> {
   ]);
   const { tryRemovePrivateFile } = await import("@/lib/private-file-client");
   for (const photo of photos ?? []) {
-    await tryRemovePrivateFile("chantier-photos", photo.storage_path).catch(() => false);
-    await supabase.storage.from("chantier-photos").remove([photo.storage_path]);
+    const removedPrivately = await tryRemovePrivateFile("chantier-photos", photo.storage_path).catch(() => false);
+    if (!removedPrivately) await supabase.storage.from("chantier-photos").remove([photo.storage_path]);
   }
   if (intervention?.pdf_storage_path) {
     await tryRemovePrivateFile("intervention-reports", intervention.pdf_storage_path).catch(() => false);
