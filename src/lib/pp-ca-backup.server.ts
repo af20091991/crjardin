@@ -91,7 +91,10 @@ export async function listBackupFiles() {
   for (const file of privateFiles) {
     const name = file.path.split("/").pop() ?? "";
     if (!/^Backup_CA_\d{4}-S\d{2}\.xlsx$/.test(name)) continue;
-    byName.set(name, { name, createdAt: file.modifiedAt, size: file.size });
+    const current = byName.get(name);
+    if (!current || Date.parse(file.modifiedAt) >= (current.createdAt ? Date.parse(current.createdAt) : 0)) {
+      byName.set(name, { name, createdAt: file.modifiedAt, size: file.size });
+    }
   }
   return [...byName.values()];
 }
