@@ -55,8 +55,9 @@ fi
 
 mkdir -p "$STORAGE" "$TOOLS" "$STORAGE/objects" "$STORAGE/staging" "$STORAGE/quarantine" "$STORAGE/manifests" "$STORAGE/logs" "$HOME_DIR/.config"
 chmod 700 "$STORAGE" "$TOOLS" "$STORAGE/objects" "$STORAGE/staging" "$STORAGE/quarantine" "$STORAGE/manifests" "$STORAGE/logs" "$HOME_DIR/.config"
+exec 3>&1
 exec >> "$LOG" 2>&1
-trap 'status=$?; trap - EXIT; echo; echo "=== FIN DU JOURNAL (code $status) ==="; cat "$LOG"; exit "$status"' EXIT
+trap 'status=$?; trap - EXIT; printf "\\n=== FIN DU JOURNAL (code %s) ===\\n" "$status" >&3; cat "$LOG" >&3; exit "$status"' EXIT
 
 echo "=== Pilot Pro — préparation de la copie privée ==="
 echo "Node : $("$NODE" --version)"
@@ -73,8 +74,9 @@ if [[ -f "$CONFIG" ]]; then
     exit 2
   fi
 else
-  read -r -s -p "Clé Supabase service_role de production (saisie masquée) : " SERVICE_ROLE_KEY
-  echo
+  printf "%s" "Clé Supabase service_role de production (saisie masquée) : " >&3
+  if [[ -r /dev/tty ]]; then read -r -s SERVICE_ROLE_KEY </dev/tty; else echo "Terminal interactif requis pour saisir la clé." >&2; exit 2; fi
+  printf "\\n" >&3
   if [[ -z "$SERVICE_ROLE_KEY" ]]; then
     echo "Clé vide : arrêt sans transfert." >&2
     exit 2
