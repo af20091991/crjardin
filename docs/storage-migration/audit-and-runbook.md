@@ -96,6 +96,8 @@ Le middleware `requireSupabaseAuth` vérifie le bearer token Supabase et fournit
 Fichiers ajoutés sur la branche `chore/storage-migration-preparation` :
 - `scripts/storage-migration/migrate-storage.mjs`
 - `scripts/storage-migration/README.md`
+- `scripts/storage-migration/VALIDATION.md`
+- `scripts/storage-migration/audit-references.sql` (requêtes en lecture seule)
 - `.github/workflows/storage-migration-validation.yml`
 
 Le script utilise uniquement les API Storage Supabase et les modules natifs Node. Par défaut, il inventorie. Avec `--copy`, il copie tous les buckets connus dans `~/pp-private-storage/objects/<bucket>/<chemin>`, vérifie la taille et SHA-256, journalise chaque objet dans un manifeste JSONL, et met en quarantaine une éventuelle cible locale différente. Il ne supprime ni ne modifie les sources Supabase.
@@ -136,7 +138,8 @@ Les sauvegardes quotidiennes complètes existent dans `pp-backups` et doivent ê
 ## État actuel vérifié
 
 - Stockage privé o2switch préparé : **oui**.
-- Audit initial Storage/RLS et références : **partiel, élargi**.
+- Audit Storage/RLS et références : **étendu** ; 171 chemins JSON de fiches chantier ont été rapprochés avec succès de 171 objets `chantier-photos`.
+- Branche comparée à `main` : 10 commits en avance et 2 en retard au moment du contrôle ; uniquement six fichiers ajoutés dans le diff, aucun fichier applicatif modifié.
 - Utilitaire de copie créé sur branche isolée : **oui**.
 - Tests syntaxe et CLI sur GitHub Actions Node 24 : **réussis**.
 - Exécution/inventaire sur l'hôte o2switch : **non**.
