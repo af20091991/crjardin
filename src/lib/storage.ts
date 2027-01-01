@@ -24,9 +24,13 @@ export async function uploadPhoto(file: File): Promise<UploadedPhoto> {
     compressed ? "photo.jpg" : file.name,
   );
   if (storedPrivately) {
-    const { getPrivateReportPhotoEmailUrl } = await import("@/lib/private-file.functions");
-    const privateLink = await getPrivateReportPhotoEmailUrl({ data: { path } });
-    if (privateLink?.url) return { path, url: privateLink.url, name: file.name };
+    try {
+      const { getPrivateReportPhotoEmailUrl } = await import("@/lib/private-file.functions");
+      const privateLink = await getPrivateReportPhotoEmailUrl({ data: { path } });
+      if (privateLink?.url) return { path, url: privateLink.url, name: file.name };
+    } catch {
+      // Preserve the established Supabase email link if the private capability cannot be issued.
+    }
   }
 
   // Supabase remains the fallback while private storage or its token registry is unavailable.
