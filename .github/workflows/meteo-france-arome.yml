@@ -1,0 +1,82 @@
+name: Météo-France — prévisions AROME (lancement manuel)
+
+# Récupère les prévisions AROME (Météo-France) pour la zone de Montpellier.
+# Le secret METEOFRANCE_APPLICATION_ID n'est jamais affiché dans les journaux.
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "indicators = liste des indicateurs disponibles ; forecast = prévisions pour Montpellier"
+        required: true
+        default: indicators
+        type: choice
+        options:
+          - indicators
+          - forecast
+
+permissions:
+  contents: read
+
+jobs:
+  arome:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Installer la bibliothèque Météo-France (version figée)
+        run: pip install "meteole==0.2.8"
+
+      - name: Lancer la récupération
+        env:
+          MF_APP_ID: ${{ secrets.METEOFRANCE_APPLICATION_ID }}
+          MODE: ${{ inputs.mode }}
+        run: |
+          set -euo pipefail
+          test -n "$MF_APP_ID" || { echo "::error::Secret METEOFRANCE_APPLICATION_ID absent."; exit 1; }
+          mkdir -p out
+          python3 - <<'PY'
+          import os, datetime as dt
+          import pandas as pd
+          from meteole import AromeForecast
+
+          arome = AromeForecast(
+              application_id=os.environ["MF_APP_ID"],
+              precision=0.025,
+              territory="FRANCE",
+          )
+          caps = arome.capabilities
+          caps.to_csv("out/capabilities.csv", index=False)
+          names = sorted(arome.indicators)
+          with open("out/indicators.txt", "w") as f:
+              f.write("\n".join(names))
+          print(f"{len(names)} indicateurs disponibles.")
+
+          if os.environ["MODE"] == "forecast":
+              wanted = [n for n in names if "TEMPERATURE" in n and "2" in n][:1] + \
+                       [n for n in names if "PRECIPITATION" in n or "RAIN" in n][:1]
+              print("Indicateurs retenus :", wanted)
+              frames = []
+              for ind in wanted:
+                  df = arome.get_coverage(
+                      indicator=ind,
+                      lat=43.6108,
+                      lon=3.8767,
+                      forecast_horizons=[dt.timedelta(hours=h) for h in range(0, 49, 3)],
+                  )
+                  df["indicator"] = ind
+                  frames.append(df)
+              if frames:
+                  pd.concat(frames).to_csv("out/montpellier_forecast.csv", index=False)
+                  print("Prévisions enregistrées.")
+          PY
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: meteo-france-arome-${{ inputs.mode }}
+          path: out/
+          retention-days: 7
