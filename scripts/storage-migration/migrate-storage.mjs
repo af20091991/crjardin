@@ -104,7 +104,7 @@ async function* walk(base,key,bucket) {
 async function ensurePrivateDirectory(dir) {
   await mkdir(dir,{recursive:true,mode:0o700});
   const info=await lstat(dir);
-  if(info.isSymbolicLink() || !info.isDirectory() || (info.mode & 0o077)!==0) {
+  if(info.isSymbolicLink() || !info.isDirectory() || (info.mode & 0o777)!==0o700) {
     throw Error("Répertoire privé invalide ou permissions trop ouvertes : "+dir);
   }
 }
