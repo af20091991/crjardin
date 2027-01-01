@@ -17,6 +17,9 @@ type TokenRow = {
   object_path: string;
   owner_user_id: string | null;
   audience: "authenticated" | "share-token" | "email";
+  resource_type: "client" | "album" | null;
+  resource_id: string | null;
+  resource_token_hash: string | null;
   purpose: string;
   expires_at: string;
   revoked_at: string | null;
@@ -67,6 +70,7 @@ export interface IssuePrivateFileTokenInput {
   purpose: string;
   expiresInSeconds: number;
   createdBy?: string | null;
+  resource?: { type: "client" | "album"; id: string; token: string };
 }
 
 /**
@@ -87,6 +91,13 @@ export async function issuePrivateFileToken(input: IssuePrivateFileTokenInput) {
     throw new Error("Durée du lien invalide");
   }
 
+  if (input.audience === "share-token" && (!input.resource?.id || !input.resource.token)) {
+    throw new Error("Un contexte de partage révocable est requis");
+  }
+  if (input.audience !== "share-token" && input.resource) {
+    throw new Error("Contexte de partage inattendu");
+  }
+
   const token = randomBytes(32).toString("base64url");
   const expiresAt = new Date(Date.now() + input.expiresInSeconds * 1000).toISOString();
   const { error } = await table().insert({
@@ -95,6 +106,9 @@ export async function issuePrivateFileToken(input: IssuePrivateFileTokenInput) {
     object_path: input.objectPath,
     owner_user_id: input.ownerUserId ?? null,
     audience: input.audience,
+    resource_type: input.resource?.type ?? null,
+    resource_id: input.resource?.id ?? null,
+    resource_token_hash: input.resource ? digest(input.resource.token) : null,
     purpose: input.purpose.trim(),
     expires_at: expiresAt,
     created_by: input.createdBy ?? null,
@@ -107,7 +121,7 @@ export async function issuePrivateFileToken(input: IssuePrivateFileTokenInput) {
 export async function resolvePrivateFileToken(token: string): Promise<TokenRow> {
   if (!/^[A-Za-z0-9_-]{40,64}$/.test(token)) throw new Error("Lien de fichier invalide");
   const { data, error } = await table()
-    .select("id,bucket,object_path,owner_user_id,audience,purpose,expires_at,revoked_at")
+    .select("id,bucket,object_path,owner_user_id,audience,resource_type,resource_id,resource_token_hash,purpose,expires_at,revoked_at")
     .eq("token_hash", digest(token))
     .maybeSingle();
   if (error) throw new Error(`Vérification du lien privé impossible : ${error.message}`);
@@ -115,7 +129,72 @@ export async function resolvePrivateFileToken(token: string): Promise<TokenRow> 
     throw new Error("Lien de fichier expiré ou révoqué");
   }
   validateObject(data.bucket, data.object_path);
+  if (data.audience === "share-token") await assertShareCapabilityActive(data);
   return data;
+}
+
+async function assertShareCapabilityActive(capability: TokenRow): Promise<void> {
+  if (
+    !capability.resource_type ||
+    !capability.resource_id ||
+    !capability.resource_token_hash
+  ) {
+    throw new Error("Lien de partage invalide");
+  }
+
+  type Row = Record<string, unknown>;
+  type Db = {
+    from: (name: string) => {
+      select: (columns: string) => {
+        eq: (column: string, value: string) => {
+          maybeSingle: () => QueryResult<Row>;
+        };
+      };
+    };
+  };
+  const db = supabaseAdmin as unknown as Db;
+
+  if (capability.resource_type === "client") {
+    const { data: client, error } = await db
+      .from("clients")
+      .select("id,share_token,espace_client_suspendu")
+      .eq("id", capability.resource_id)
+      .maybeSingle();
+    if (
+      error ||
+      !client ||
+      client.espace_client_suspendu === true ||
+      typeof client.share_token !== "string" ||
+      digest(client.share_token) !== capability.resource_token_hash
+    ) {
+      throw new Error("Lien de partage expiré ou révoqué");
+    }
+    return;
+  }
+
+  const { data: album, error: albumError } = await db
+    .from("client_photo_albums")
+    .select("id,share_token,client_id")
+    .eq("id", capability.resource_id)
+    .maybeSingle();
+  if (
+    albumError ||
+    !album ||
+    typeof album.share_token !== "string" ||
+    digest(album.share_token) !== capability.resource_token_hash ||
+    typeof album.client_id !== "string"
+  ) {
+    throw new Error("Lien de partage expiré ou révoqué");
+  }
+
+  const { data: client, error: clientError } = await db
+    .from("clients")
+    .select("id,espace_client_suspendu")
+    .eq("id", album.client_id)
+    .maybeSingle();
+  if (clientError || !client || client.espace_client_suspendu === true) {
+    throw new Error("Espace client suspendu ou indisponible");
+  }
 }
 
 /** Revoke a capability by its raw token; only server-side callers may invoke this. */
