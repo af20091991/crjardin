@@ -63,6 +63,31 @@ export const getSharedAlbum = createServerFn({ method: "GET" })
     }[];
     const photos: SharedAlbumPhoto[] = [];
     for (const photo of rows) {
+      // Prefer the private o2switch copy when available. The Supabase signed URL
+      // remains a read-only fallback while the initial transfer is still running.
+      try {
+        const { openPrivateObject } = await import("@/lib/private-storage.server");
+        const { issuePrivateFileToken } = await import("@/lib/private-file-access.server");
+        const stored = await openPrivateObject("chantier-photos", photo.storage_path);
+        stored.stream.destroy();
+        const capability = await issuePrivateFileToken({
+          bucket: "chantier-photos",
+          objectPath: photo.storage_path,
+          audience: "share-token",
+          resource: { type: "album", id: row.id, token: data.token },
+          purpose: "album partagé — photo",
+          expiresInSeconds: 60 * 60,
+        });
+        photos.push({
+          id: photo.id,
+          url: `/api/private-file?token=${encodeURIComponent(capability.token)}`,
+          caption: photo.caption,
+        });
+        continue;
+      } catch {
+        // A missing local copy or unapplied token migration must not break albums.
+      }
+
       const { data: signed } = await supabaseAdmin.storage
         .from("chantier-photos")
         .createSignedUrl(photo.storage_path, 60 * 60);
