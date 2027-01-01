@@ -133,7 +133,8 @@ export async function archiveInterventionReport(
   if (updErr) {
     if (storedPrivately) {
       const { tryRemovePrivateFile } = await import("@/lib/private-file-client");
-      await tryRemovePrivateFile("intervention-reports", storagePath);
+      const removedPrivately = await tryRemovePrivateFile("intervention-reports", storagePath);
+      if (!removedPrivately) await supabase.storage.from("intervention-reports").remove([storagePath]);
     } else {
       await supabase.storage.from("intervention-reports").remove([storagePath]);
     }
