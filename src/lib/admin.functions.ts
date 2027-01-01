@@ -77,6 +77,20 @@ export const deleteUserAccount = createServerFn({ method: "POST" })
       ].filter((value): value is string => Boolean(value))),
     };
 
+    // Storage folders can contain attachments that are not represented by a dedicated DB row.
+    for (const clientId of clientIds) {
+      const [{ data: premiumFiles }, { data: planningFiles }] = await Promise.all([
+        supabaseAdmin.storage.from("client-premium").list(clientId, { limit: 1000 }),
+        supabaseAdmin.storage.from("client-plannings").list(clientId, { limit: 1000 }),
+      ]);
+      for (const file of premiumFiles ?? []) referenced["client-premium"].add(`${clientId}/${file.name}`);
+      for (const file of planningFiles ?? []) referenced["client-plannings"].add(`${clientId}/${file.name}`);
+    }
+    const { data: apOrderFiles } = await supabaseAdmin.storage
+      .from("ap-orders")
+      .list(data.userId, { limit: 1000 });
+    for (const file of apOrderFiles ?? []) referenced["ap-orders"].add(`${data.userId}/${file.name}`);
+
     const { listPrivateObjects, removePrivateObject } = await import("@/lib/private-storage.server");
     const { revokePrivateFileTokensForObject } = await import("@/lib/private-file-access.server");
     const buckets = ["chantier-photos", "intervention-reports", "client-premium", "client-plannings", "ap-orders"] as const;
