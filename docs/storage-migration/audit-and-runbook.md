@@ -240,7 +240,7 @@ node scripts/storage-migration/migrate-storage.mjs --copy --max-new=200
 ```
 Relancer pour poursuivre ; les manifestes précédents servent à vérifier localement les fichiers déjà transférés.
 
-L'outil a été exécuté sur o2switch le 1er janvier 2027, mais la première session s'est interrompue sans résumé final : le manifeste contient 1 260 objets traités, dont 1 116 `copied`, 144 `already-identical`, zéro erreur enregistrée. Un contrôle séparé a confirmé 1 260 fichiers locaux. La cause de l'arrêt n'est pas établie. La version reprenable avec `--max-new` est publiée sur la branche isolée ; son contrôle `node --check` sur l'hôte et les lots suivants restent à confirmer par l'utilisateur dans le Terminal, car aucun accès shell distant n'est disponible à l'assistant.
+L'outil a été exécuté sur o2switch le 1er janvier 2027. Après l'interruption de la première session, la reprise par lots bornés a progressé sans erreur signalée. Le dernier état communiqué par le Terminal contient 1 860 objets dans le manifeste cumulatif : 1 716 `copied` au total, 144 `already-identical` et zéro erreur ; les 1 660 lignes `resumed-verified` du dernier manifeste confirment les vérifications locales des objets déjà traités, sans nouveau téléchargement. Les 1 860 fichiers locaux sont rapportés par le cumul des manifestes, mais un nouveau comptage indépendant du répertoire reste souhaitable après la fin de la copie. Il reste 5 196 objets sur les 7 056 inventoriés en production. La cause de l'interruption initiale n'est pas établie.
 
 ## Extension de l'outil : source secondaire isolée
 
@@ -275,7 +275,7 @@ Les sauvegardes quotidiennes complètes existent dans `pp-backups` et doivent ê
 ## Étapes restant à réaliser
 
 1. Télécharger la version reprenable actuelle dans le stockage privé o2switch et confirmer `node --check` sur Node 24.
-2. Reprendre la copie production par lots bornés de 200 objets jusqu'aux 7 056 objets, puis rapprocher manifestes, inventaire source, tailles et SHA-256.
+2. Poursuivre la copie production par lots bornés de 200 objets (1 860 / 7 056 objets traités au dernier relevé), puis rapprocher manifestes, inventaire source, tailles et SHA-256.
 3. Investiguer la référence photo cassée, sans effacer les métadonnées ni les objets.
 4. Compléter l'inventaire des références indirectes restantes : fonctions RPC, messages, albums, exports, emails et structures de sauvegarde.
 5. Développer un service serveur privé : upload, lecture/stream, URL temporaire ou jeton révocable, suppression contrôlée, quotas et journalisation.
@@ -294,9 +294,9 @@ Les sauvegardes quotidiennes complètes existent dans `pp-backups` et doivent ê
 - Prise en charge du projet secondaire `pp-secours` avec configuration, namespace de destination et manifestes de reprise séparés : **oui** ; contrôle du hostname et tests CI anti-mélange des projets : **réussis** (run 53107317499, commit `85fb0fd272ad17b1130b25cfed0c8cdafeb17f20`).
 - Contrôles automatisés antérieurs : **réussis** (run 53088972086). Validation complète de l'outil et des garde-fous d'isolation secondaire : **réussie** (run 53107317499, commit `85fb0fd272ad17b1130b25cfed0c8cdafeb17f20`), incluant `node --check`, `bash -n`, `--help`, rejet d'un projet inconnu, rejet de `pp-backups` en mode secondaire et refus d'une URL de projet incorrecte.
 - GitHub Actions du commit contenant les modifications du script (`21a5d3451cf4d33d1b8d4a5407a0e434a36ed4c0`, run 53105343922) : **réussi** ; validation `node --check`, `bash -n` et test `--help` exécutés sous Node 24. Les commits documentaires ultérieurs ne modifient pas le code testé.
-- Exécution sur l'hôte o2switch : **oui, première session partielle** ; manifeste initial avec 1 260 objets traités, dont 1 116 copiés et 144 déjà identiques, sans erreur enregistrée ; 1 260 fichiers locaux confirmés.
-- Copie physique complète des 7 056 objets : **non confirmée**.
-- Contrôle Node 24 de la nouvelle version reprenable sur o2switch : **en attente de résultat du Terminal**.
+- Exécution sur l'hôte o2switch : **en cours, reprise validée** ; dernier manifeste cumulatif à 1 860 objets traités, dont 1 716 copiés et 144 déjà identiques, sans erreur signalée. Le manifeste de reprise comporte 1 660 lignes `resumed-verified` et 200 nouvelles copies dans chacun des trois lots supplémentaires.
+- Copie physique complète des 7 056 objets : **non** ; 5 196 objets restent à traiter.
+- Contrôle `node --check` et aide sur Node 24 de la version reprenable sur o2switch : **réussis**.
 - Service privé intégré à l'application : **non**.
 - Références DB migrées : **non**.
 - Déploiement production : **non**.
