@@ -26,16 +26,72 @@ export const deleteUserAccount = createServerFn({ method: "POST" })
 
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
 
-    // 1. Remove the user's stored photos from the bucket.
-    const { data: photos } = await supabaseAdmin
-      .from("intervention_photos")
-      .select("storage_path")
-      .eq("user_id", data.userId);
-    const paths = (photos ?? [])
-      .map((p) => p.storage_path)
-      .filter((p): p is string => Boolean(p));
-    if (paths.length) {
-      await supabaseAdmin.storage.from("chantier-photos").remove(paths);
+    // 1. Inventory all storage references before deleting the user's database rows.
+    const [{ data: photos }, { data: sheets }, { data: clients }, { data: premiumDocs }, { data: orders }] =
+      await Promise.all([
+        supabaseAdmin.from("intervention_photos").select("storage_path").eq("user_id", data.userId),
+        supabaseAdmin.from("worksite_sheets").select("photos").eq("user_id", data.userId),
+        supabaseAdmin.from("clients").select("id,ceev_planning_path").eq("user_id", data.userId),
+        supabaseAdmin.from("client_premium_documents").select("storage_path").eq("user_id", data.userId),
+        supabaseAdmin.from("ap_order_sends").select("pdf_path").eq("sent_by", data.userId),
+      ]);
+    const clientIds = (clients ?? []).map((client) => client.id as string);
+    const legacyPhotoPaths = new Set<string>(
+      (photos ?? []).map((photo) => photo.storage_path).filter((value): value is string => Boolean(value)),
+    );
+    for (const sheet of sheets ?? []) {
+      if (Array.isArray(sheet.photos)) {
+        for (const value of sheet.photos) if (typeof value === "string") legacyPhotoPaths.add(value);
+      }
+    }
+
+    const referenced: Record<string, Set<string>> = {
+      "chantier-photos": legacyPhotoPaths,
+      "client-premium": new Set((premiumDocs ?? []).map((doc) => doc.storage_path).filter((value): value is string => Boolean(value))),
+      "client-plannings": new Set((clients ?? []).map((client) => client.ceev_planning_path).filter((value): value is string => Boolean(value))),
+      "ap-orders": new Set((orders ?? []).map((order) => order.pdf_path).filter((value): value is string => Boolean(value))),
+    };
+
+    const { listPrivateObjects, removePrivateObject } = await import("@/lib/private-storage.server");
+    const { revokePrivateFileTokensForObject } = await import("@/lib/private-file-access.server");
+    const buckets = ["chantier-photos", "intervention-reports", "client-premium", "client-plannings", "ap-orders"] as const;
+    for (const bucket of buckets) {
+      let privateFiles: Awaited<ReturnType<typeof listPrivateObjects>> = [];
+      try {
+        privateFiles = await listPrivateObjects(bucket);
+      } catch (error) {
+        if (!(error instanceof Error) || !error.message.includes("PP_PRIVATE_STORAGE_ROOT")) throw error;
+      }
+      const matches = privateFiles.filter((file) => {
+        if (bucket === "chantier-photos") {
+          return file.path.startsWith(`${data.userId}/`) || referenced[bucket].has(file.path);
+        }
+        if (bucket === "intervention-reports" || bucket === "ap-orders") {
+          return file.path.startsWith(`${data.userId}/`) || referenced[bucket]?.has(file.path);
+        }
+        return clientIds.some((clientId) => file.path.startsWith(`${clientId}/`)) || referenced[bucket]?.has(file.path);
+      });
+      for (const file of matches) {
+        await revokePrivateFileTokensForObject(bucket, file.path).catch(() => undefined);
+        try {
+          await removePrivateObject(bucket, file.path);
+        } catch (error) {
+          if (!(error && typeof error === "object" && "code" in error && error.code === "ENOENT")) throw error;
+        }
+      }
+    }
+
+    const legacyByBucket: Record<string, string[]> = {
+      "chantier-photos": [...legacyPhotoPaths],
+      "client-premium": [...referenced["client-premium"]],
+      "client-plannings": [...referenced["client-plannings"]],
+      "ap-orders": [...referenced["ap-orders"]],
+    };
+    for (const [bucket, paths] of Object.entries(legacyByBucket)) {
+      for (let offset = 0; offset < paths.length; offset += 100) {
+        const { error } = await supabaseAdmin.storage.from(bucket).remove(paths.slice(offset, offset + 100));
+        if (error) throw error;
+      }
     }
 
     // 2. Delete all app data (admin-only DB function, runs as the calling admin).
