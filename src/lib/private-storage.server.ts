@@ -11,7 +11,13 @@ const TYPES: Record<string,string> = {".jpg":"image/jpeg",".jpeg":"image/jpeg","
 function rootDir(): string {
   const value = process.env.PP_PRIVATE_STORAGE_ROOT;
   if (!value || !path.isAbsolute(value)) throw new Error("PP_PRIVATE_STORAGE_ROOT must be an absolute private directory");
-  return path.resolve(value);
+  const resolved = path.resolve(value);
+  const publicRoot = path.resolve(process.cwd(), "public");
+  const relative = path.relative(publicRoot, resolved);
+  if (relative === "" || (!relative.startsWith("..") && !path.isAbsolute(relative))) {
+    throw new Error("Private storage root must be outside the public webroot");
+  }
+  return resolved;
 }
 function safePath(bucket: string, key: string): string {
   if (!BUCKETS.has(bucket)) throw new Error("Unsupported private storage bucket");
