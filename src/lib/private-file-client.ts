@@ -61,6 +61,7 @@ export async function tryRemovePrivateFile(
     body: JSON.stringify({ bucket, path }),
   });
   const result = (await response.json().catch(() => ({}))) as { error?: string };
+  if (response.status === 403 && result.error === "path_not_owned") return false;
   if (
     (response.status === 404 && result.error === "not_found") ||
     (response.status === 503 && result.error === "private_storage_unavailable")
