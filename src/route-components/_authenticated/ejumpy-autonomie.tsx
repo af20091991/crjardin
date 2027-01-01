@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { AppShell } from "@/components/AppShell";
 import { Card, CardContent } from "@/components/ui/card";
@@ -12,7 +12,9 @@ import {
   DEFAULT_SAFETY_RESERVE_PCT,
   type SegmentResult,
 } from "@/lib/ejumpy-autonomie";
-import { createEjumpyVehicle, getMyEjumpyVehicle } from "@/lib/ejumpy-vehicle";
+import { createEjumpyVehicle, getEjumpyParameter, getMyEjumpyVehicle } from "@/lib/ejumpy-vehicle";
+
+const CONSUMPTION_KEY = "consumption_wltp_teh_kwh_100km";
 
 const DEFAULT_SOURCE = "Confirmée par le propriétaire (déclaration du 01/01/2027)";
 
@@ -45,6 +47,12 @@ export function EjumpyAutonomiePage() {
     queryFn: getMyEjumpyVehicle,
   });
 
+  const { data: consumptionRef } = useQuery({
+    queryKey: ["ejumpy-param", vehicle?.id, CONSUMPTION_KEY],
+    queryFn: () => getEjumpyParameter(vehicle!.id, CONSUMPTION_KEY),
+    enabled: !!vehicle?.id,
+  });
+
   const [label, setLabel] = useState("Citroën ë-Jumpy XL");
   const [nominal, setNominal] = useState("75");
   const [usable, setUsable] = useState("69");
@@ -54,6 +62,10 @@ export function EjumpyAutonomiePage() {
   const [distance, setDistance] = useState("");
   const [consumption, setConsumption] = useState("");
   const [batteryStart, setBatteryStart] = useState("");
+
+  useEffect(() => {
+    if (consumptionRef && consumption === "") setConsumption(String(consumptionRef.value));
+  }, [consumptionRef, consumption]);
 
   async function handleCreate() {
     const usableKwh = confirm ? parseNumber(usable) : null;
@@ -180,6 +192,12 @@ export function EjumpyAutonomiePage() {
                       value={consumption}
                       onChange={(e) => setConsumption(e.target.value)}
                     />
+                    {consumptionRef && (
+                      <p className="text-xs text-muted-foreground">
+                        Valeur de référence pré-remplie : {consumptionRef.value} kWh/100 km (WLTP,
+                        cycle normalisé, non mesuré). Source : {consumptionRef.source}
+                      </p>
+                    )}
                   </div>
                   <div className="space-y-2">
                     <Label htmlFor="ej-start">Batterie au départ (kWh)</Label>
