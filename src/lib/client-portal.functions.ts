@@ -144,7 +144,7 @@ export const finalizeCeevPlanningUpload = createServerFn({ method: "POST" })
     if (!Number.isFinite(data.size) || data.size <= 0 || data.size > MAX_BYTES)
       throw new Error("PDF invalide ou supérieur à 15 Mo");
     const pathParts = data.path.split("/");
-    if (pathParts.length !== 2 || pathParts[0] !== data.clientId || !/^planning-\\d+\\.pdf$/i.test(pathParts[1])) {
+    if (pathParts.length !== 2 || pathParts[0] !== data.clientId || !/^planning-\d+\.pdf$/i.test(pathParts[1])) {
       throw new Error("Chemin de fichier invalide");
     }
     return data;
