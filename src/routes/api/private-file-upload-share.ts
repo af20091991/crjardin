@@ -119,15 +119,30 @@ export const Route = createFileRoute("/api/private-file-upload-share")({
         if (parts.length !== 2 || parts[0] !== client.id || !/^client-[a-z0-9-]+\.[a-z0-9]{2,8}$/i.test(parts[1])) {
           return Response.json({ error: "invalid_path" }, { status: 400 });
         }
-        const referenceChecks = bucket === "client-premium"
-          ? await Promise.all([
-              supabaseAdmin.from("client_premium_documents").select("id").eq("storage_path", objectPath).limit(1).maybeSingle(),
-              supabaseAdmin.from("client_messages").select("id").eq("attachment_path", objectPath).limit(1).maybeSingle(),
-            ])
-          : await Promise.all([
-              supabaseAdmin.from("intervention_photos").select("id").eq("storage_path", objectPath).limit(1).maybeSingle(),
-              supabaseAdmin.from("worksite_sheets").select("id").contains("photos", [objectPath]).limit(1).maybeSingle(),
-            ]);
+        let referenceChecks;
+        if (bucket === "client-premium") {
+          const messageDb = supabaseAdmin as unknown as {
+            from: (table: string) => {
+              select: (columns: string) => {
+                eq: (column: string, value: string) => {
+                  limit: (count: number) => {
+                    maybeSingle: () => PromiseLike<{ data: unknown | null; error: unknown }>;
+                  };
+                };
+              };
+            };
+          };
+          const [documentRef, messageRef] = await Promise.all([
+            supabaseAdmin.from("client_premium_documents").select("id").eq("storage_path", objectPath).limit(1).maybeSingle(),
+            messageDb.from("client_messages").select("id").eq("attachment_path", objectPath).limit(1).maybeSingle(),
+          ]);
+          referenceChecks = [documentRef, messageRef];
+        } else {
+          referenceChecks = await Promise.all([
+            supabaseAdmin.from("intervention_photos").select("id").eq("storage_path", objectPath).limit(1).maybeSingle(),
+            supabaseAdmin.from("worksite_sheets").select("id").contains("photos", [objectPath]).limit(1).maybeSingle(),
+          ]);
+        }
         if (referenceChecks.some((check) => check.error)) {
           return Response.json({ error: "reference_check_failed" }, { status: 503 });
         }
