@@ -358,3 +358,20 @@ Before any private write can activate, the Supabase migration `20270101140000_pr
 The feature branch now includes dual-read/dual-write integration for the major photo, document, planning, report, client-share, supplier-email and backup flows. Private reads verify the owning database record or live share capability; Premium links recheck Premium activation on every download. Deletes revoke outstanding private capabilities before removing private objects. Legacy Supabase paths remain available as a fallback until the complete transfer and production observation period are verified.
 
 This configuration has **not** yet been installed in the live Passenger environment, and the token-table migration has **not** been applied to production. No deployment, merge or source-object deletion has been performed.
+
+## Secondary Supabase project (`pp-secours`)
+
+The organization quota is aggregated, so copying only the production project does not remove all storage pressure. The secondary project was inventoried separately at **1,574 objects / 1,142,834,825 bytes** across its five non-empty buckets; it also contains five empty legacy buckets, which must be preserved. It has no `pp-backups` bucket in the audited inventory.
+
+Its objects must be copied into the isolated archive namespace `/home/foan8002/pp-private-storage/objects/pp-secours/<bucket>/<key>`, using a separate source configuration and manifest. The migration utility enforces the secondary project hostname and never mixes its manifest with production.
+
+After the production batches finish and no production migration process is running, configure `$HOME/.config/pp-storage-migration-secondary.env` with that project's `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` (file mode 600), then run bounded resumable batches with:
+
+```bash
+PP_STORAGE_MIGRATION_ENV="$HOME/.config/pp-storage-migration-secondary.env" \
+  "$HOME/nodevenv/pp/24/bin/node" \
+  "$HOME/pp-private-storage/tools/migrate-storage.mjs" \
+  --project=pp-secours --copy --max-new=200
+```
+
+Repeat until the source inventory and SHA-256 manifest show all 1,574 objects verified with zero errors. Do not delete the secondary Supabase objects or its empty buckets as part of this migration.
