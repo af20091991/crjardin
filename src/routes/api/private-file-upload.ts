@@ -112,6 +112,9 @@ export const Route = createFileRoute("/api/private-file-upload")({
           if (message.includes("PP_PRIVATE_STORAGE_ROOT")) {
             return Response.json({ error: "private_storage_unavailable" }, { status: 503 });
           }
+          if (message.includes("Unsupported file extension")) {
+            return Response.json({ error: "unsupported_file_type" }, { status: 415 });
+          }
           if (message.includes("EEXIST")) {
             return Response.json({ error: "object_already_exists" }, { status: 409 });
           }
