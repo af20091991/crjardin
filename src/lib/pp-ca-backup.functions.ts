@@ -43,6 +43,9 @@ export const getCaBackupDownloadUrl = createServerFn({ method: "POST" })
   )
   .handler(async ({ data, context }) => {
     await assertAdmin(context);
+    if (process.env.PP_PRIVATE_STORAGE_ROOT) {
+      return { url: `/api/private-storage/ca-backup?name=${encodeURIComponent(data.name)}` };
+    }
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { data: signed, error } = await supabaseAdmin.storage
       .from("pp-backups")
