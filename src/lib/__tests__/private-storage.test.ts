@@ -90,6 +90,16 @@ describe("private filesystem storage", () => {
     await expect(storage.putPrivateObject("chantier-photos", "photo.jpg", bytes, "image/jpeg")).rejects.toThrow("permissions");
   });
 
+  test("rejects stored objects with group or world read permissions", async () => {
+    const storage = await setup();
+    const bytes = new Uint8Array([0xff, 0xd8, 0xff, 0xd9]);
+    await storage.putPrivateObject("chantier-photos", "photo.jpg", bytes, "image/jpeg");
+    await chmod(path.join(testRoot, "chantier-photos", "photo.jpg"), 0o644);
+    await expect(storage.statPrivateObject("chantier-photos", "photo.jpg")).rejects.toThrow("permissions");
+    await expect(storage.openPrivateObject("chantier-photos", "photo.jpg")).rejects.toThrow("permissions");
+    await expect(storage.removePrivateObject("chantier-photos", "photo.jpg")).rejects.toThrow("Invalid stored object");
+  });
+
   test("rejects symlinked parent directories and public webroot roots", async () => {
     const storage = await setup();
     const outside = await mkdtemp(path.join(tmpdir(), "pp-storage-outside-"));
