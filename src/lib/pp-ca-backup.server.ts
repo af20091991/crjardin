@@ -130,6 +130,7 @@ export async function runCaBackup(trigger: "auto" | "manual", triggeredBy: strin
       options,
       today: { year, month },
     });
+    const backupBytes = new Uint8Array(buffer);
     const name = backupFileName(now, year);
     const path = `${FOLDER}/${name}`;
     let storedPrivately = false;
