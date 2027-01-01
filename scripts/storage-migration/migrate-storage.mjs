@@ -95,11 +95,11 @@ async function hashFile(path) {
 async function loadResumeIndex() {
   const dir=join(root,"manifests");
   const files=(await (await import("node:fs/promises")).readdir(dir))
-    .filter(n=>/^storage-migration-.*\\.jsonl$/.test(n)).sort();
+    .filter(n=>/^storage-migration-.*\.jsonl$/.test(n)).sort();
   const index=new Map();
   for(const name of files) {
     const content=await readFile(join(dir,name),"utf8").catch(()=> "");
-    for(const line of content.split(/\\r?\\n/)) {
+    for(const line of content.split(/\r?\n/)) {
       if(!line) continue;
       try {
         const row=JSON.parse(line);
@@ -118,7 +118,7 @@ async function resumeOne(item, prior, manifestPath) {
     if(!st.isFile() || st.isSymbolicLink() || st.size!==Number(prior.bytes)) return false;
     const digest=await hashFile(target);
     if(digest!==prior.sha256) return false;
-    await appendFile(manifestPath,JSON.stringify({bucket:item.bucket,key:item.key,bytes:st.size,sha256:digest,updated_at:item.updatedAt,status:"resumed-verified",metadata:item.metadata,verified_at:new Date().toISOString()})+"\\n",{mode:0o600});
+    await appendFile(manifestPath,JSON.stringify({bucket:item.bucket,key:item.key,bytes:st.size,sha256:digest,updated_at:item.updatedAt,status:"resumed-verified",metadata:item.metadata,verified_at:new Date().toISOString()})+"\n",{mode:0o600});
     return true;
   } catch { return false; }
 }
@@ -182,9 +182,13 @@ async function main() {
         const n=Number(item.metadata.size)||0; size+=n; totalBytes+=n;
         if(!copyMode) continue;
         try {
-          const result=await copyOne(url,key,item,manifestPath);
-          if(result.status==="already-identical") identical++; else copied++;
-          if(total%25===0) log("Progression "+total+" objets; copiés "+copied+"; identiques "+identical+"; erreurs "+errors);
+          const prior=resumeIndex.get(bucket+"/"+item.key);
+          if(await resumeOne(item,prior,manifestPath)) { resumed++; identical++; }
+          else {
+            const result=await copyOne(url,key,item,manifestPath);
+            if(result.status==="already-identical") identical++; else copied++;
+          }
+          if(total%25===0) log("Progression "+total+" objets; copiés "+copied+"; identiques "+identical+"; repris/vérifiés "+resumed+"; erreurs "+errors);
         } catch(e) {
           errors++;
           await appendFile(manifestPath,JSON.stringify({bucket:item.bucket,key:item.key,status:"error",error:String(e),at:new Date().toISOString()})+"\n",{mode:0o600});
