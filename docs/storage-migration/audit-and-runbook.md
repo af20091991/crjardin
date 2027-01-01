@@ -96,6 +96,16 @@ Tous les buckets de production et du projet secondaire sont privés. Les limites
 
 Le projet secondaire contient aussi les buckets vides `cha`, `chan`, `clien` et `in`, probablement créés par erreur ; ils ne sont pas inclus dans le périmètre de copie. Ne pas les supprimer pendant ce chantier. Les limites de la production doivent être conservées à l'identique si les buckets sont recréés ailleurs.
 
+
+### Politiques d'accès Storage
+
+Les tables `storage.objects` et `storage.buckets` ont RLS activé sur les deux projets.
+
+- **Production :** neuf policies sur `storage.objects`. Elles accordent des accès authentifiés spécifiques : lecture et upload des photos chantier, lecture des PDF de rapports, accès Premium réservé aux éditeurs, gestion des sauvegardes CA réservée aux administrateurs et lecture SST ciblée pour les prestataires assignés.
+- **Projet secondaire :** aucune policy `storage.objects` n'est définie, bien que RLS soit activé. Les accès authentifiés via l'API Storage ne doivent pas être considérés comme équivalents à ceux de production. La clé service_role utilisée par le script de migration contourne RLS, mais cela ne valide pas le fonctionnement de l'application avec les comptes utilisateurs.
+
+Toute solution de stockage de remplacement devra reproduire les autorisations par rôle et par objet, et non simplement rendre les fichiers privés. Les URL signées devront être émises après vérification des mêmes droits côté serveur. Les neuf policies de production sont une référence fonctionnelle à préserver lors de la future refonte.
+
 ### Consommateurs Storage repérés dans le code applicatif
 
 Le dépôt `main` contient des accès Storage directs depuis le client et depuis les fonctions serveur. Une simple copie vers o2switch ne bascule donc pas l'application. Les principaux points d'entrée identifiés :
