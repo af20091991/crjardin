@@ -454,6 +454,19 @@ export async function cancelReportWaiver(id: string): Promise<void> {
 }
 
 export async function deleteIntervention(id: string): Promise<void> {
+  const [{ data: photos }, { data: intervention }] = await Promise.all([
+    supabase.from("intervention_photos").select("storage_path").eq("intervention_id", id),
+    supabase.from("interventions").select("pdf_storage_path").eq("id", id).maybeSingle(),
+  ]);
+  const { tryRemovePrivateFile } = await import("@/lib/private-file-client");
+  for (const photo of photos ?? []) {
+    await tryRemovePrivateFile("chantier-photos", photo.storage_path).catch(() => false);
+    await supabase.storage.from("chantier-photos").remove([photo.storage_path]);
+  }
+  if (intervention?.pdf_storage_path) {
+    await tryRemovePrivateFile("intervention-reports", intervention.pdf_storage_path).catch(() => false);
+    await supabase.storage.from("intervention-reports").remove([intervention.pdf_storage_path]);
+  }
   await supabase.from("intervention_tasks").delete().eq("intervention_id", id);
   await supabase.from("intervention_photos").delete().eq("intervention_id", id);
   const { error } = await supabase.from("interventions").delete().eq("id", id);
