@@ -50,7 +50,7 @@ export const getCaBackupDownloadUrl = createServerFn({ method: "POST" })
       ownerUserId: (context as unknown as AdminCtx).userId,
       audience: "authenticated",
       purpose: "téléchargement sauvegarde CA",
-      expiresInSeconds: 60 * 60,
+      expiresInSeconds: 60,
       createdBy: (context as unknown as AdminCtx).userId,
     });
     if (privateUrl) return { url: privateUrl };
