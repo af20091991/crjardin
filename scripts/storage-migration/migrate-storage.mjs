@@ -138,7 +138,7 @@ async function resumeOne(item, prior, manifestPath) {
 
 async function copyOne(base,key,item,manifestPath) {
   const parts=safeParts(item.key);
-  const target=join(root,"objects",item.bucket,...parts);
+  const target=join(objectRoot,item.bucket,...parts);
   const rel=relative(root,target);
   if(!rel || rel.startsWith(".."+sep) || isAbsolute(rel)) throw Error("Cible hors stockage privé");
   const tmp=join(root,"staging",randomUUID()+".part");
