@@ -69,6 +69,8 @@ export async function putPrivateObject(bucket: string, key: string, bytes: Uint8
 export async function statPrivateObject(bucket: string, key: string) {
   const target = safePath(bucket,key);
   const root = await realpath(rootDir());
+  await assertNoSymlink(root, target);
+  await assertNoSymlink(root, target);
   const info = await lstat(target);
   if (info.isSymbolicLink() || !info.isFile()) throw new Error("Stored object not found");
   const resolved = await realpath(target);
@@ -93,6 +95,7 @@ export async function openPrivateObject(bucket: string, key: string) {
 export async function removePrivateObject(bucket: string, key: string): Promise<void> {
   const target = safePath(bucket,key);
   const root = await realpath(rootDir());
+  await assertNoSymlink(root, target);
   const info = await lstat(target);
   if (info.isSymbolicLink() || !info.isFile()) throw new Error("Invalid stored object");
   const resolved = await realpath(target);
