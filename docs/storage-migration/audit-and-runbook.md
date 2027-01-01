@@ -345,3 +345,14 @@ Le projet secondaire contient les mêmes formats pour ses 1 574 objets. Cette v�
 ### Rectification du comptage des policies — 1er janvier 2027
 
 Une nouvelle lecture directe de `pg_policies` confirme **10 policies** sur `storage.objects` en production (et non 9 comme indiqué dans une première version de cet audit) : 1 policy admin `pp-backups`, 1 lecture des rapports par membres approuvés, 1 lecture SST ciblée, 2 policies de photos chantier, 1 insertion de rapports, et 4 policies Premium. La policy `Authenticated read chantier photos` autorise toutefois la lecture à tout utilisateur authentifié ; la policy SST ciblée n'est donc pas, à elle seule, une restriction effective supplémentaire pour ces photos. Ce comportement existant doit être documenté et préservé pendant la migration, sans l'élargir.
+
+
+## Contrôle d'intégrité final ajouté
+
+L'utilitaire dispose maintenant de `--verify-local`, mode strictement en lecture seule. Après arrêt/fin du processus de copie, la commande suivante réinterroge l'inventaire Supabase et rapproche chaque objet de son manifeste, de son `updated_at`, de sa taille locale et de son SHA-256 :
+
+```bash
+node "$HOME/pp-private-storage/tools/migrate-storage.mjs" --verify-local
+```
+
+Le code de sortie est 0 seulement si tous les objets du projet sélectionné sont conformes ; il est 2 si un objet est absent, non à jour ou incohérent. Ce contrôle ne télécharge ni ne supprime aucun objet. Il ne faut pas le lancer pendant qu'un transfert est encore en cours, afin d'éviter un faux état d'incomplétude.
