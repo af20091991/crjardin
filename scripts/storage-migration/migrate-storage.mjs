@@ -6,7 +6,7 @@
  */
 import { createHash, randomUUID } from "node:crypto";
 import { createReadStream, createWriteStream } from "node:fs";
-import { appendFile, mkdir, open, readFile, rename, rm, stat, statfs } from "node:fs/promises";
+import { appendFile, mkdir, open, readFile, rename, rm, lstat, statfs } from "node:fs/promises";
 import { dirname, isAbsolute, join, relative, sep } from "node:path";
 import { Transform } from "node:stream";
 import { pipeline } from "node:stream/promises";
@@ -109,8 +109,8 @@ async function copyOne(base,key,item,manifestPath) {
     if(Number.isFinite(expected) && expected>=0 && expected!==bytes) throw Error("Taille incohérente: attendu "+expected+", reçu "+bytes);
     let status="copied";
     try {
-      const current=await stat(target);
-      if(current.isFile() && current.size===bytes && await hashFile(target)===digest) {
+      const current=await lstat(target);
+      if(current.isFile() && !current.isSymbolicLink() && current.size===bytes && await hashFile(target)===digest) {
         status="already-identical"; await rm(tmp,{force:true});
       } else {
         const quarantine=join(root,"quarantine",Date.now()+"-"+randomUUID(),item.bucket,...parts);
@@ -120,7 +120,7 @@ async function copyOne(base,key,item,manifestPath) {
     } catch(e) {
       if(e.code==="ENOENT") await rename(tmp,target); else throw e;
     }
-    await appendFile(manifestPath,JSON.stringify({bucket:item.bucket,key:item.key,bytes,sha256:digest,updated_at:item.updatedAt,status,verified_at:new Date().toISOString()})+"\n",{mode:0o600});
+    await appendFile(manifestPath,JSON.stringify({bucket:item.bucket,key:item.key,bytes,sha256:digest,updated_at:item.updatedAt,status,metadata:item.metadata,verified_at:new Date().toISOString()})+"\n",{mode:0o600});
     return {bytes,status};
   } catch(e) { await rm(tmp,{force:true}).catch(()=>{}); throw e; }
 }
