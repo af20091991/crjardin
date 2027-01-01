@@ -74,7 +74,14 @@ export const sendApSupplierOrder = createServerFn({ method: "POST" })
 
       const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
       let pdfUrl: string | null = null;
-      const { error: tokenTableError } = await supabaseAdmin
+      const tokenDb = supabaseAdmin as unknown as {
+        from: (table: string) => {
+          select: (columns: string) => {
+            limit: (count: number) => PromiseLike<{ error: unknown }>;
+          };
+        };
+      };
+      const { error: tokenTableError } = await tokenDb
         .from("private_file_access_tokens")
         .select("id")
         .limit(1);
