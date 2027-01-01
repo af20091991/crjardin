@@ -90,6 +90,25 @@ describe("private filesystem storage", () => {
       "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
     );
     expect(backup.size).toBe(workbook.byteLength);
+    const replacement = new Uint8Array([0x50, 0x4b, 0x03, 0x04, 0x14, 0x00, 0x01, 0x02]);
+    await storage.replacePrivateObject(
+      "pp-backups",
+      "ca/Backup_CA_2027-S01.xlsx",
+      replacement,
+      "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+    );
+    const listed = await storage.listPrivateObjects("pp-backups", "ca");
+    expect(listed).toHaveLength(1);
+    expect(listed[0].path).toBe("ca/Backup_CA_2027-S01.xlsx");
+    expect(listed[0].size).toBe(replacement.byteLength);
+    expect((await storage.statPrivateObject("pp-backups", listed[0].path)).sha256).toBe(
+      (await storage.replacePrivateObject(
+        "pp-backups",
+        "ca/Backup_CA_2027-S01.xlsx",
+        replacement,
+        "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+      )).sha256,
+    );
   });
 
   test("rejects symlinked parent directories and public webroot roots", async () => {
