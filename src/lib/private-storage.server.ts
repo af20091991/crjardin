@@ -73,7 +73,7 @@ function assertFileSignature(ext: string, header: Uint8Array): void {
       break;
     case ".json": {
       const first = new TextDecoder().decode(header).trimStart()[0];
-      valid = first === "{" || first === "[";
+      valid = first !== undefined && '{["0123456789tfn-'.includes(first);
       break;
     }
     case ".csv":
