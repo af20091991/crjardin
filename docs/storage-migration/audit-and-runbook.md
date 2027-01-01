@@ -205,7 +205,7 @@ Aucune bascule ne doit être déclarée réussie tant que tous les consommateurs
 
 ## Outil de copie préparé
 
-Fichiers ajoutés sur la branche `chore/storage-migration-preparation` :
+Fichiers de l'outil de copie conservés sur la branche d'implémentation isolée `feat/o2switch-private-storage` :
 - `scripts/storage-migration/migrate-storage.mjs`
 - `scripts/storage-migration/README.md`
 - `scripts/storage-migration/VALIDATION.md
@@ -223,7 +223,7 @@ Bootstrap unique prévu pour le Terminal cPanel :
 
 ```bash
 curl --fail --location --silent --show-error \\
-  https://raw.githubusercontent.com/af20091991/crjardin/chore/storage-migration-preparation/scripts/storage-migration/run-on-o2switch.sh \\
+  https://raw.githubusercontent.com/af20091991/crjardin/feat/o2switch-private-storage/scripts/storage-migration/run-on-o2switch.sh \\
   -o "$HOME/pp-storage-migration-bootstrap.sh" && bash "$HOME/pp-storage-migration-bootstrap.sh"
 ```
 
@@ -289,7 +289,7 @@ Les sauvegardes quotidiennes complètes existent dans `pp-backups` et doivent ê
 
 - Stockage privé o2switch préparé : **oui**.
 - Audit Storage/RLS et références : **étendu** ; 171 chemins JSON de fiches chantier ont été rapprochés avec succès de 171 objets `chantier-photos`.
-- Le diff de préparation ajoute uniquement des outils et documents ; aucun fichier applicatif ni workflow de déploiement de production n'est modifié.
+- Le diff de la branche isolée ajoute les outils de migration, la documentation, le provider serveur prototype et ses tests ; aucun consommateur Storage existant n'est encore basculé et aucun workflow de déploiement de production n'est modifié.
 - Utilitaire de copie et bootstrap en une commande créés sur branche isolée : **oui**.
 - Prise en charge du projet secondaire `pp-secours` avec configuration, namespace de destination et manifestes de reprise séparés : **oui** ; contrôle du hostname et tests CI anti-mélange des projets : **réussis** (run 53107317499, commit `85fb0fd272ad17b1130b25cfed0c8cdafeb17f20`).
 - Contrôles automatisés antérieurs : **réussis** (run 53088972086). Validation complète de l'outil et des garde-fous d'isolation secondaire : **réussie** (run 53107317499, commit `85fb0fd272ad17b1130b25cfed0c8cdafeb17f20`), incluant `node --check`, `bash -n`, `--help`, rejet d'un projet inconnu, rejet de `pp-backups` en mode secondaire et refus d'une URL de projet incorrecte.
