@@ -111,3 +111,10 @@ La suite CI 53111105578 a réussi les tests du provider, la syntaxe du script de
 ## Validation boundary
 
 The successful CI runs validate the isolated provider prototype and migration utility only. They do not prove full application compatibility, authorization correctness, production storage parity, or a successful o2switch transfer. The provider currently accepts an in-memory `Uint8Array`; a production integration still needs streaming upload handling and all existing Storage consumers must be migrated behind authenticated server functions. No production deployment has been attempted.
+
+
+## Second security review — 1 January 2027
+
+A further review found that recursive directory creation could follow a pre-existing symlink before the later path check. The write path now creates each directory component separately and validates it immediately; the configured storage root and its existing ancestors are also checked for symlinks before directory creation. The regression test confirms that rejected symlink paths leave the outside directory untouched, and that a symlinked root is rejected.
+
+GitHub Actions run **53116829107** on commit `05878ccc2ab568ff6bbf27a20d3c9724331cfa32` passed all steps: dependency installation, private storage tests, Node/Bash syntax checks, CLI help and project-isolation guards. This validates the prototype only; the application consumers and authenticated access layer remain unmigrated.
