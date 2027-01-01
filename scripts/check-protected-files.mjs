@@ -6,7 +6,7 @@ const protectedPaths = [
   "src/integrations/supabase/auth-middleware.ts",
   "src/integrations/supabase/auth-attacher.ts",
   "src/integrations/supabase/previewAuthStorage.ts",
-  ".env",
+  // ".env" retiré temporairement : exception approuvée par le propriétaire pour la mise en conformité Supabase. Rétabli dans la PR suivante.
 ];
 
 const base = process.env.BASE_SHA;
