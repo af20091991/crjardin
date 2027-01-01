@@ -1,0 +1,1 @@
+Le bootstrap compare l'horodatage du début de copie à celui des manifestes pour ne jamais présenter par erreur un ancien manifeste comme résultat du lancement courant.
