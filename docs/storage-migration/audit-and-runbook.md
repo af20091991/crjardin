@@ -205,13 +205,13 @@ Aucune bascule ne doit être déclarée réussie tant que tous les consommateurs
 
 ## Outil de copie préparé
 
-Fichiers de l'outil de copie conservés sur la branche d'implémentation isolée `feat/o2switch-private-storage` :
+Fichiers de l'outil de copie conservés sur la branche d'implémentation isolée `feat/o2switch-private-storage-current`, créée depuis le `main` actualisé (aucun retard sur `main`) :
 - `scripts/storage-migration/migrate-storage.mjs`
 - `scripts/storage-migration/README.md`
-- `scripts/storage-migration/VALIDATION.md
+- `scripts/storage-migration/VALIDATION.md`
 - `scripts/storage-migration/INTEGRITY.md`
 - `scripts/storage-migration/run-on-o2switch.sh` et `BOOTSTRAP.md` (lancement en une commande, saisie masquée de la clé si nécessaire)
-- `scripts/storage-migration/SAFETY.md` et `BOOTSTRAP-CHECK.md``
+- `scripts/storage-migration/SAFETY.md` et `BOOTSTRAP-CHECK.md`
 - `scripts/storage-migration/audit-references.sql` (requêtes en lecture seule)
 - `.github/workflows/storage-migration-validation.yml`
 
@@ -223,7 +223,7 @@ Bootstrap unique prévu pour le Terminal cPanel :
 
 ```bash
 curl --fail --location --silent --show-error \\
-  https://raw.githubusercontent.com/af20091991/crjardin/feat/o2switch-private-storage/scripts/storage-migration/run-on-o2switch.sh \\
+  https://raw.githubusercontent.com/af20091991/crjardin/feat/o2switch-private-storage-current/scripts/storage-migration/run-on-o2switch.sh \\
   -o "$HOME/pp-storage-migration-bootstrap.sh" && bash "$HOME/pp-storage-migration-bootstrap.sh"
 ```
 
@@ -240,7 +240,7 @@ node scripts/storage-migration/migrate-storage.mjs --copy --max-new=200
 ```
 Relancer pour poursuivre ; les manifestes précédents servent à vérifier localement les fichiers déjà transférés.
 
-L'outil a été exécuté sur o2switch le 1er janvier 2027. Après l'interruption de la première session, la reprise par lots bornés a progressé sans erreur signalée. Le dernier état communiqué par le Terminal contient 1 860 objets dans le manifeste cumulatif : 1 716 `copied` au total, 144 `already-identical` et zéro erreur ; les 1 660 lignes `resumed-verified` du dernier manifeste confirment les vérifications locales des objets déjà traités, sans nouveau téléchargement. Les 1 860 fichiers locaux sont rapportés par le cumul des manifestes, mais un nouveau comptage indépendant du répertoire reste souhaitable après la fin de la copie. Il reste 5 196 objets sur les 7 056 inventoriés en production. La cause de l'interruption initiale n'est pas établie.
+L'outil a été exécuté sur o2switch le 1er janvier 2027. Le dernier état communiqué par le Terminal est de 2 460 objets parcourus sur les 7 056 objets de production : 2 260 fichiers déjà présents et vérifiés localement, 200 nouveaux transferts, zéro erreur signalée. Il restait donc 4 596 objets à traiter à ce relevé. Un processus en arrière-plan a ensuite été lancé ; son achèvement et son bilan final n'ont pas été communiqués dans cette session. Ne pas déduire la fin du transfert de son seul lancement.
 
 ## Extension de l'outil : source secondaire isolée
 
@@ -305,14 +305,14 @@ Les sauvegardes quotidiennes complètes existent dans `pp-backups` et doivent ê
 
 ## Mise à jour du transfert — 1er janvier 2027, 07:45 UTC
 
-Le dernier lot de production a terminé avec 2 460 objets inventoriés sur 7 056 (34,86 %), 2 260 objets déjà présents et vérifiés, 200 nouveaux objets copiés, zéro erreur signalée. Le total de 1 200 106 857 octets correspond à l'inventaire parcouru jusqu'à ce point, pas au volume total final.
+Le dernier lot de production confirmé a terminé avec 2 460 objets parcourus sur 7 056 (34,86 %), 2 260 objets déjà présents et vérifiés, 200 nouveaux objets copiés, zéro erreur signalée. Le total de 1 200 106 857 octets correspond à l'inventaire parcouru jusqu'à ce point, pas au volume total final.
 
 Un processus de reprise autonome a ensuite été lancé sur o2switch (PID 1988289), avec 26 lots maximum de 200 nouveaux objets, journal dans `/home/foan8002/pp-private-storage/logs/migration-production-reprise.log`. Son lancement est confirmé, mais son achèvement doit être vérifié dans le journal. Ne pas considérer les 26 lots comme terminés sans preuve.
 
 
 ## Mise à jour du provider applicatif — 1er janvier 2027
 
-Un premier module serveur privé a été ajouté sur la branche isolée : `src/lib/private-storage.server.ts`. Il contrôle les chemins, les symlinks, la racine hors webroot, les extensions/MIME déclarés et les limites de taille ; il écrit sans écrasement atomique, et expose stat, lecture en flux et suppression internes. Les tests couvrent également les liens symboliques et le refus du webroot.
+Un provider serveur privé a été ajouté sur la branche isolée. Il contrôle les chemins, les composants symlinkés, la racine hors webroot, les signatures de fichiers, les types MIME et les limites de taille ; il écrit sans écrasement atomique et expose les primitives internes de vérification, lecture en flux et suppression. L'audit SQL des extensions a aussi révélé 2 fichiers `.xlsx` dans `pp-backups` ; le provider les prend désormais en charge avec le MIME Office Open XML.
 
 Les runs GitHub Actions 53109829411 et 53109893734 ont réussi. Le run 53111087373 a échoué sur un problème de placement du test ; ce défaut a été corrigé et le run 53111105578 a réussi. Le durcissement suivant du provider (vérification de la racine réelle et des composants parents lors de la lecture) a réussi dans le run 53111969769.
 
@@ -327,3 +327,16 @@ La revue du provider a détecté puis corrigé trois points : double contrôle i
 ## Dernier contrôle CI — 1er janvier 2027
 
 Le run GitHub Actions **53111969769** est terminé avec succès sur le commit `edbefb3556d45b332c1e4cfa69c0c3af0f34b78c`. Toutes les étapes sont vertes : installation, tests unitaires du provider, syntaxe Node/Bash, aide CLI et contrôles d'isolation des projets. Les mises à jour documentaires qui suivent ne changent pas le code testé.
+
+
+## Audit complémentaire des formats de fichiers — 1er janvier 2027
+
+L'agrégation SQL des métadonnées de `storage.objects` en production confirme les formats présents sur les 7 056 objets :
+- `ap-orders` : 8 PDF ;
+- `chantier-photos` : 1 435 JPG, 14 WEBP, 8 HEIC et 11 PDF ;
+- `client-plannings` : 16 PDF ;
+- `client-premium` : 34 PDF, 5 JPG et 3 PNG ;
+- `intervention-reports` : 40 PDF ;
+- `pp-backups` : 5 480 JSON et 2 XLSX.
+
+Le projet secondaire contient les mêmes formats pour ses 1 574 objets. Cette vérification a détecté un oubli du prototype : les fichiers XLSX des sauvegardes n'étaient pas acceptés. Le provider a été étendu au MIME `application/vnd.openxmlformats-officedocument.spreadsheetml.sheet` et à la signature ZIP ; un test dédié a été ajouté. Aucun objet n'a été modifié.
