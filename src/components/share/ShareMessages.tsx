@@ -61,7 +61,7 @@ export function PremiumDocumentUpload({
       toast.success("Document envoyé à votre jardinier");
       onUploaded();
     } catch (err) {
-      if (targetPath) {
+      if (targetPath && !finalized) {
         const { tryRemoveSharedPrivateFile } = await import("@/lib/private-file-client");
         const removedPrivately = await tryRemoveSharedPrivateFile(token, "client-premium", targetPath).catch(() => false);
         if (!removedPrivately) {
