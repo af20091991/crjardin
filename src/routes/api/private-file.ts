@@ -26,10 +26,9 @@ export const Route = createFileRoute("/api/private-file")({
             headers: {
               "Content-Type": file.contentType ?? "application/octet-stream",
               "Content-Length": String(file.size),
-              "Content-Disposition": `${file.contentType?.startsWith("image/") ? "inline" : "attachment"}; filename*=UTF-8''${encodeURIComponent(filename)}`,
+              "Content-Disposition": `${(file.contentType?.startsWith("image/") || file.contentType === "application/pdf") ? "inline" : "attachment"}; filename*=UTF-8''${encodeURIComponent(filename)}`,
               "Cache-Control": "private, no-store, max-age=0",
               "X-Content-Type-Options": "nosniff",
-              "Content-Security-Policy": "sandbox",
               "Referrer-Policy": "no-referrer",
             },
           });
