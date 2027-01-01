@@ -100,6 +100,14 @@ async function* walk(base,key,bucket) {
     }
   }
 }
+async function ensurePrivateDirectory(dir) {
+  await mkdir(dir,{recursive:true,mode:0o700});
+  const info=await lstat(dir);
+  if(info.isSymbolicLink() || !info.isDirectory() || (info.mode & 0o077)!==0) {
+    throw Error("Répertoire privé invalide ou permissions trop ouvertes : "+dir);
+  }
+}
+
 async function assertNoSymlink(target) {
   const rootInfo = await lstat(root);
   if (rootInfo.isSymbolicLink() || !rootInfo.isDirectory()) throw Error("Racine de stockage privée invalide");
@@ -204,7 +212,8 @@ async function main() {
   const host = new URL(url).host.toLowerCase();
   if(host !== project.host) fail("La configuration "+configPath+" ne correspond pas au projet "+projectArg+" attendu ("+project.host+"). Aucun transfert lancé.");
   const buckets=bucketArg?[bucketArg]:project.buckets;
-  await Promise.all(["objects","staging","quarantine","manifests","logs"].map(d=>mkdir(join(root,d),{recursive:true,mode:0o700})));
+  await ensurePrivateDirectory(root);
+  await Promise.all(["objects","staging","quarantine","manifests","logs"].map(d=>ensurePrivateDirectory(join(root,d))));
   const fs=await statfs(root), free=Number(fs.bavail)*Number(fs.bsize);
   log("Projet "+projectArg+" ("+project.id+"); mode "+(copyMode?"COPIE AVEC SHA-256":"INVENTAIRE SEUL")+"; destination "+objectRoot+"; libre "+free+" octets");
   if(copyMode && free<MIN_FREE) fail("Espace libre inférieur à la réserve de sécurité de 2 Gio.");
