@@ -205,11 +205,15 @@ export async function uploadPremiumDocument(
   const user_id = await uid();
   const ext = file.name.split(".").pop() || "pdf";
   const path = `${clientId}/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${ext}`;
-  const { error: uploadError } = await supabase.storage.from(DOCS_BUCKET).upload(path, file, {
-    cacheControl: "3600",
-    upsert: false,
-  });
-  if (uploadError) throw new Error(`Échec de l'envoi du document : ${uploadError.message}`);
+  const { tryUploadPrivateFile } = await import("@/lib/private-file-client");
+  const storedPrivately = await tryUploadPrivateFile(DOCS_BUCKET, path, file, file.name);
+  if (!storedPrivately) {
+    const { error: uploadError } = await supabase.storage.from(DOCS_BUCKET).upload(path, file, {
+      cacheControl: "3600",
+      upsert: false,
+    });
+    if (uploadError) throw new Error(`Échec de l'envoi du document : ${uploadError.message}`);
+  }
   // Colonne cover_only absente de types.ts (régénération à faire).
   const loose = supabase as unknown as {
     from: (table: string) => {
