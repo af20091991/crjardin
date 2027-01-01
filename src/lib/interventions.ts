@@ -566,11 +566,11 @@ export async function deletePhoto(id: string, storagePath: string): Promise<void
 }
 
 export async function signedPhotoUrl(storagePath: string): Promise<string> {
-  const { data, error } = await supabase.storage
-    .from("chantier-photos")
-    .createSignedUrl(storagePath, 60 * 60);
-  if (error) throw error;
-  return data.signedUrl;
+  const { getAuthenticatedPrivateFileUrl } = await import("@/lib/private-file.functions");
+  const { url } = await getAuthenticatedPrivateFileUrl({
+    data: { bucket: "chantier-photos", path: storagePath },
+  });
+  return url;
 }
 
 /** Photos libres : rattachées au client, sans intervention. */
