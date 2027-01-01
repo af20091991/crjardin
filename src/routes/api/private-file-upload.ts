@@ -118,6 +118,78 @@ export const Route = createFileRoute("/api/private-file-upload")({
           return Response.json({ error: "upload_rejected" }, { status: 400 });
         }
       },
+      DELETE: async ({ request }) => {
+        const authorization = request.headers.get("authorization") ?? "";
+        if (!authorization.startsWith("Bearer ")) {
+          return Response.json({ error: "unauthorized" }, { status: 401 });
+        }
+        const supabaseUrl = process.env.SUPABASE_URL;
+        const publishableKey = process.env.SUPABASE_PUBLISHABLE_KEY;
+        if (!supabaseUrl || !publishableKey) {
+          return Response.json({ error: "auth_unavailable" }, { status: 503 });
+        }
+        const authClient = createClient(supabaseUrl, publishableKey, {
+          auth: { persistSession: false, autoRefreshToken: false },
+        });
+        const accessToken = authorization.slice("Bearer ".length).trim();
+        const { data: claims, error: claimsError } = await authClient.auth.getClaims(accessToken);
+        const userId = claims?.claims?.sub;
+        if (claimsError || typeof userId !== "string") {
+          return Response.json({ error: "unauthorized" }, { status: 401 });
+        }
+
+        let input: { bucket?: string; path?: string };
+        try {
+          input = (await request.json()) as { bucket?: string; path?: string };
+        } catch {
+          return Response.json({ error: "invalid_json" }, { status: 400 });
+        }
+        const bucket = input.bucket ?? "";
+        const objectPath = input.path ?? "";
+        if (!["chantier-photos", "client-premium"].includes(bucket) || !objectPath) {
+          return Response.json({ error: "invalid_path" }, { status: 400 });
+        }
+
+        const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+        if (bucket === "chantier-photos") {
+          if (!objectPath.startsWith(`${userId}/`)) {
+            return Response.json({ error: "path_not_owned" }, { status: 403 });
+          }
+        } else {
+          const parts = objectPath.split("/");
+          if (parts.length !== 2) return Response.json({ error: "invalid_path" }, { status: 400 });
+          const { data: client } = await supabaseAdmin
+            .from("clients")
+            .select("id,user_id")
+            .eq("id", parts[0])
+            .maybeSingle();
+          const { data: adminRole } = await supabaseAdmin
+            .from("user_roles")
+            .select("role")
+            .eq("user_id", userId)
+            .eq("role", "admin")
+            .maybeSingle();
+          if (!client || (client.user_id !== userId && adminRole?.role !== "admin")) {
+            return Response.json({ error: "client_not_owned" }, { status: 403 });
+          }
+        }
+
+        try {
+          const { removePrivateObject } = await import("@/lib/private-storage.server");
+          await removePrivateObject(bucket, objectPath);
+          return Response.json({ ok: true }, { status: 200, headers: { "Cache-Control": "no-store" } });
+        } catch (error) {
+          const code = error && typeof error === "object" && "code" in error
+            ? String((error as { code: unknown }).code)
+            : "";
+          const message = error instanceof Error ? error.message : "";
+          if (code === "ENOENT") return Response.json({ error: "not_found" }, { status: 404 });
+          if (message.includes("PP_PRIVATE_STORAGE_ROOT")) {
+            return Response.json({ error: "private_storage_unavailable" }, { status: 503 });
+          }
+          return Response.json({ error: "delete_rejected" }, { status: 400 });
+        }
+      },
     },
   },
 });
