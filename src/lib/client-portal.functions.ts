@@ -201,6 +201,8 @@ export const finalizeCeevPlanningUpload = createServerFn({ method: "POST" })
       throw new Error(`PDF importé mais association impossible : ${saveError.message}`);
     }
     if (client.ceev_planning_path && client.ceev_planning_path !== data.path) {
+      const { revokePrivateFileTokensForObject } = await import("@/lib/private-file-access.server");
+      await revokePrivateFileTokensForObject(BUCKET, client.ceev_planning_path).catch(() => undefined);
       const { removePrivateObject } = await import("@/lib/private-storage.server");
       await removePrivateObject(BUCKET, client.ceev_planning_path).catch(() => undefined);
       await db.storage.from(BUCKET).remove([client.ceev_planning_path]);
@@ -269,6 +271,8 @@ export const uploadCeevPlanning = createServerFn({ method: "POST" })
       throw new Error(`PDF importé mais association impossible : ${saveError.message}`);
     }
     if (client.ceev_planning_path) {
+      const { revokePrivateFileTokensForObject } = await import("@/lib/private-file-access.server");
+      await revokePrivateFileTokensForObject(BUCKET, client.ceev_planning_path).catch(() => undefined);
       const { removePrivateObject } = await import("@/lib/private-storage.server");
       await removePrivateObject(BUCKET, client.ceev_planning_path).catch(() => undefined);
       await db.storage.from(BUCKET).remove([client.ceev_planning_path]);
