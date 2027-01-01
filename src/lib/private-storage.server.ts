@@ -1,7 +1,7 @@
 /** Server-only private filesystem provider. Never import from browser code. */
 import { createHash, randomUUID } from "node:crypto";
 import { constants } from "node:fs";
-import { link, lstat, mkdir, open, realpath, readdir, rm, unlink } from "node:fs/promises";
+import { link, lstat, mkdir, open, realpath, readdir, rename, rm, unlink } from "node:fs/promises";
 import path from "node:path";
 
 const BUCKETS = new Set([
@@ -191,6 +191,84 @@ export async function putPrivateObject(
     return { bucket, path: key, size: bytes.byteLength, sha256: hash, contentType: detected };
   } catch (error) {
     await rm(temp, { force: true }).catch(() => undefined);
+    throw error;
+  }
+}
+
+
+/** Explicit atomic replacement for controlled server workflows such as daily backups. */
+export async function replacePrivateObject(
+  bucket: string,
+  key: string,
+  bytes: Uint8Array,
+  contentType?: string,
+) {
+  const target = safePath(bucket, key);
+  const ext = path.extname(key).toLowerCase();
+  const detected = TYPES[ext];
+  if (!detected) throw new Error("Unsupported file extension");
+  if (contentType && contentType.toLowerCase() !== detected) {
+    throw new Error("Content type does not match extension");
+  }
+  if (!bytes.byteLength) throw new Error("Empty files are not accepted");
+  if (!hasExpectedSignature(ext, bytes)) {
+    throw new Error("File signature does not match extension");
+  }
+  const limit = LIMITS[bucket];
+  if (limit && bytes.byteLength > limit) {
+    throw new Error("File exceeds bucket size limit");
+  }
+
+  const configuredRoot = rootDir();
+  await mkdir(configuredRoot, { recursive: true, mode: 0o700 });
+  const rootInfo = await lstat(configuredRoot);
+  if (
+    rootInfo.isSymbolicLink() ||
+    !rootInfo.isDirectory() ||
+    (rootInfo.mode & 0o777) !== 0o700
+  ) {
+    throw new Error("Private storage root must be a real directory with mode 0700");
+  }
+  const root = await realpath(configuredRoot);
+  await assertOutsideWebroot(root);
+  const safeTarget = path.join(root, bucket, ...key.split("/"));
+  await assertNoSymlink(root, safeTarget);
+  await mkdir(path.dirname(safeTarget), { recursive: true, mode: 0o700 });
+  await assertNoSymlink(root, safeTarget);
+  const parentReal = await realpath(path.dirname(safeTarget));
+  if (parentReal !== root && !parentReal.startsWith(root + path.sep)) {
+    throw new Error("Storage path escapes private root");
+  }
+
+  const temp = path.join(
+    parentReal,
+    "." + path.basename(safeTarget) + "." + randomUUID() + ".tmp",
+  );
+  try {
+    const handle = await open(temp, "wx", 0o600);
+    try {
+      await handle.writeFile(bytes);
+      await handle.sync();
+    } finally {
+      await handle.close();
+    }
+    try {
+      const current = await lstat(safeTarget);
+      if (
+        current.isSymbolicLink() ||
+        !current.isFile() ||
+        (current.mode & 0o077) !== 0
+      ) {
+        throw new Error("Refusing to replace an unsafe stored object");
+      }
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
+    }
+    await rename(temp, safeTarget);
+    const hash = createHash("sha256").update(bytes).digest("hex");
+    return { path: key, size: bytes.byteLength, sha256: hash, contentType: detected };
+  } catch (error) {
+    await unlink(temp).catch(() => undefined);
     throw error;
   }
 }
