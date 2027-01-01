@@ -6,6 +6,8 @@ on:
       - feat/o2switch-private-storage
     paths:
       - "scripts/storage-migration/**"
+      - "src/lib/private-storage.server.ts"
+      - "src/lib/__tests__/private-storage.test.ts"
       - ".github/workflows/storage-migration-validation.yml"
   workflow_dispatch:
 
