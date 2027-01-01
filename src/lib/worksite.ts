@@ -367,13 +367,19 @@ export async function deleteWorksiteSheet(id: string): Promise<void> {
 export async function uploadWorksitePhoto(file: File): Promise<string> {
   const { compressImage } = await import("@/lib/storage");
   const blob = await compressImage(file);
-  const path = `fiches/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.jpg`;
-  const { error } = await supabase.storage.from("chantier-photos").upload(path, blob, {
-    cacheControl: "3600",
-    upsert: false,
-    contentType: "image/jpeg",
-  });
-  if (error) throw error;
+  const { data: auth } = await supabase.auth.getUser();
+  if (!auth.user) throw new Error("Non authentifié");
+  const path = `${auth.user.id}/fiches/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.jpg`;
+  const { tryUploadPrivateFile } = await import("@/lib/private-file-client");
+  const storedPrivately = await tryUploadPrivateFile("chantier-photos", path, blob, "photo.jpg");
+  if (!storedPrivately) {
+    const { error } = await supabase.storage.from("chantier-photos").upload(path, blob, {
+      cacheControl: "3600",
+      upsert: false,
+      contentType: "image/jpeg",
+    });
+    if (error) throw error;
+  }
   return path;
 }
 
