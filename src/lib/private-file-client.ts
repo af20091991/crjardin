@@ -6,7 +6,7 @@ import { supabase } from "@/integrations/supabase/client";
  * Supabase fallback. Validation/authentication failures are not swallowed.
  */
 export async function tryUploadPrivateFile(
-  bucket: "chantier-photos" | "client-premium" | "intervention-reports" | "client-plannings",
+  bucket: "chantier-photos" | "client-premium" | "intervention-reports" | "client-plannings" | "client-plannings",
   path: string,
   file: File | Blob,
   filename?: string,
@@ -46,7 +46,7 @@ export async function tryUploadPrivateFile(
 
 /** Remove an owned private copy if it exists; false means there was no local copy. */
 export async function tryRemovePrivateFile(
-  bucket: "chantier-photos" | "client-premium" | "intervention-reports" | "client-plannings",
+  bucket: "chantier-photos" | "client-premium" | "intervention-reports" | "client-plannings" | "client-plannings",
   path: string,
 ): Promise<boolean> {
   const { data } = await supabase.auth.getSession();
@@ -76,7 +76,7 @@ export async function tryRemovePrivateFile(
 /** Share-token upload bridge; false means the private migration is not active yet. */
 export async function tryUploadSharedPrivateFile(
   token: string,
-  bucket: "chantier-photos" | "client-premium" | "intervention-reports" | "client-plannings",
+  bucket: "chantier-photos" | "client-premium" | "intervention-reports" | "client-plannings" | "client-plannings",
   path: string,
   file: File,
 ): Promise<boolean> {
