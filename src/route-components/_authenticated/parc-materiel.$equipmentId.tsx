@@ -142,39 +142,51 @@ function EquipmentDetailPage() {
                   {EQUIPMENT_STATUS_LABELS[equipment.status]}
                 </Badge>
                 <div className="flex items-center gap-2">
-                  <EditEquipmentDialog equipment={equipment} onUpdated={refresh} />
-                  <AlertDialog>
-                    <AlertDialogTrigger asChild>
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        className="text-destructive hover:text-destructive"
-                      >
-                        <Trash2 className="mr-1 h-3.5 w-3.5" />
-                        Supprimer
-                      </Button>
-                    </AlertDialogTrigger>
-                    <AlertDialogContent>
-                      <AlertDialogHeader>
-                        <AlertDialogTitle>Supprimer « {equipment.name} » ?</AlertDialogTitle>
-                        <AlertDialogDescription>
-                          Cette action supprime aussi tout l'historique d'entretien de cet
-                          équipement ({maintenance.length} intervention
-                          {maintenance.length > 1 ? "s" : ""}). Elle est irréversible.
-                        </AlertDialogDescription>
-                      </AlertDialogHeader>
-                      <AlertDialogFooter>
-                        <AlertDialogCancel>Annuler</AlertDialogCancel>
-                        <AlertDialogAction
-                          className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
-                          onClick={() => deleteMutation.mutate()}
-                          disabled={deleteMutation.isPending}
-                        >
-                          {deleteMutation.isPending ? "Suppression…" : "Supprimer"}
-                        </AlertDialogAction>
-                      </AlertDialogFooter>
-                    </AlertDialogContent>
-                  </AlertDialog>
+                  {equipment.ejumpy_vehicle_id ? (
+                    <p className="max-w-xs text-right text-xs text-muted-foreground">
+                      Pour modifier E-jumpy, utiliser le{" "}
+                      <Link to="/ejumpy-autonomie" className="underline">
+                        module E-jumpy
+                      </Link>
+                      .
+                    </p>
+                  ) : (
+                    <>
+                      <EditEquipmentDialog equipment={equipment} onUpdated={refresh} />
+                      <AlertDialog>
+                        <AlertDialogTrigger asChild>
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            className="text-destructive hover:text-destructive"
+                          >
+                            <Trash2 className="mr-1 h-3.5 w-3.5" />
+                            Supprimer
+                          </Button>
+                        </AlertDialogTrigger>
+                        <AlertDialogContent>
+                          <AlertDialogHeader>
+                            <AlertDialogTitle>Supprimer « {equipment.name} » ?</AlertDialogTitle>
+                            <AlertDialogDescription>
+                              Cette action supprime aussi tout l'historique d'entretien de cet
+                              équipement ({maintenance.length} intervention
+                              {maintenance.length > 1 ? "s" : ""}). Elle est irréversible.
+                            </AlertDialogDescription>
+                          </AlertDialogHeader>
+                          <AlertDialogFooter>
+                            <AlertDialogCancel>Annuler</AlertDialogCancel>
+                            <AlertDialogAction
+                              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+                              onClick={() => deleteMutation.mutate()}
+                              disabled={deleteMutation.isPending}
+                            >
+                              {deleteMutation.isPending ? "Suppression…" : "Supprimer"}
+                            </AlertDialogAction>
+                          </AlertDialogFooter>
+                        </AlertDialogContent>
+                      </AlertDialog>
+                    </>
+                  )}
                 </div>
               </div>
             </div>

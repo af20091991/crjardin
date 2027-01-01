@@ -30,6 +30,8 @@ export interface Equipment {
   category: EquipmentCategory;
   custom_category: string | null;
   equipment_type_id: string | null;
+  /** Renseigné uniquement pour un véhicule géré dans le module E-Jumpy (modification là-bas). */
+  ejumpy_vehicle_id: string | null;
   purchase_date: string | null;
   purchase_cost: number | null;
   amortization_years: number | null;
@@ -102,6 +104,7 @@ export interface EquipmentInput {
   category: EquipmentCategory;
   custom_category?: string | null;
   equipment_type_id?: string | null;
+  ejumpy_vehicle_id?: string | null;
   purchase_date?: string | null;
   purchase_cost?: number | null;
   amortization_years?: number | null;
