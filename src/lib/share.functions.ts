@@ -1092,8 +1092,8 @@ export const finalizeSharedPremiumPhotoUpload = createServerFn({ method: "POST" 
     }) => {
       if (!data?.token) throw new Error("Lien invalide");
       if (!data.path || !data.filename) throw new Error("Photo invalide");
-      if (!Number.isFinite(data.size) || data.size <= 0) {
-        throw new Error("Fichier vide ou invalide");
+      if (!Number.isFinite(data.size) || data.size <= 0 || data.size > PREMIUM_DOC_MAX_BYTES) {
+        throw new Error("Fichier vide ou supérieur à 15 Mo");
       }
       return data;
     },
@@ -1128,8 +1128,8 @@ export const finalizeSharedPremiumPhotoUpload = createServerFn({ method: "POST" 
       actualSize = Number(stored.metadata?.size ?? data.size);
       mime = String(stored.metadata?.mimetype ?? "");
     }
-    if (!Number.isFinite(actualSize) || actualSize <= 0) {
-      throw new Error("La photo enregistrée est invalide");
+    if (!Number.isFinite(actualSize) || actualSize <= 0 || actualSize > PREMIUM_DOC_MAX_BYTES || actualSize !== data.size) {
+      throw new Error("La photo enregistrée est invalide ou sa taille ne correspond pas");
     }
     if (mime && !mime.startsWith("image/")) {
       if (privateExists) {
@@ -1149,7 +1149,12 @@ export const finalizeSharedPremiumPhotoUpload = createServerFn({ method: "POST" 
         .eq("client_id", client.id)
         .maybeSingle();
       if (albumError || !album) {
-        await supabaseAdmin.storage.from("chantier-photos").remove([data.path]);
+        if (privateExists) {
+          const { removePrivateObject } = await import("@/lib/private-storage.server");
+          await removePrivateObject("chantier-photos", data.path).catch(() => undefined);
+        } else {
+          await supabaseAdmin.storage.from("chantier-photos").remove([data.path]);
+        }
         throw new Error("Album introuvable pour ce client.");
       }
     }
@@ -1175,7 +1180,12 @@ export const finalizeSharedPremiumPhotoUpload = createServerFn({ method: "POST" 
         include_in_report: false,
       } as never);
     if (insertError) {
-      await supabaseAdmin.storage.from("chantier-photos").remove([data.path]);
+      if (privateExists) {
+        const { removePrivateObject } = await import("@/lib/private-storage.server");
+        await removePrivateObject("chantier-photos", data.path).catch(() => undefined);
+      } else {
+        await supabaseAdmin.storage.from("chantier-photos").remove([data.path]);
+      }
       throw new Error(`Enregistrement de la photo impossible : ${insertError.message}`);
     }
 
