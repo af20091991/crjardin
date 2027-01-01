@@ -113,3 +113,22 @@ select 'pp_backup_runs.file_path' as source,
        ) as matching_objects
 from public.pp_backup_runs b
 where b.file_path is not null;
+
+-- Les sauvegardes complètes sont des dossiers (préfixes), pas un objet unique.
+-- Les anciens runs sans objets peuvent refléter la rétention ; ne pas les recréer/supprimer automatiquement.
+select count(*) as runs,
+       count(*) filter (
+         where exists (
+           select 1 from storage.objects o
+           where o.bucket_id='pp-backups'
+             and (o.name=r.folder or o.name like r.folder||'/%')
+         )
+       ) as folders_with_objects,
+       count(*) filter (
+         where not exists (
+           select 1 from storage.objects o
+           where o.bucket_id='pp-backups'
+             and (o.name=r.folder or o.name like r.folder||'/%')
+         )
+       ) as folders_without_objects
+from public.pp_full_backup_runs r;
