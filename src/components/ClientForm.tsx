@@ -181,6 +181,7 @@ export function ClientForm({
       await finalizeCeevPlanningUpload({
         data: { clientId: client.id, path: target.path, filename: file.name, size: file.size },
       });
+      finalized = true;
       qc.invalidateQueries({ queryKey: ["client", client.id] });
       toast.success("Calendrier ajouté au portail client");
     } catch (err) {
