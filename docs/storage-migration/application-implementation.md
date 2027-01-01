@@ -104,9 +104,9 @@ This is deliberately a provider prototype, not an application cutover. No existi
 
 ## Validation finale — 1er janvier 2027
 
-L'implémentation isolée est portée sur `feat/o2switch-private-storage-final`, créée depuis le `main` courant (`396e4fe03eaa1f7392e81fd4c2cc0535019871eb`). La branche est **16 commits en avance et 0 en retard** ; aucun PR, merge ou déploiement n'a été effectué.
+L'implémentation isolée est portée sur `feat/o2switch-private-storage-final`, créée depuis le `main` courant (`78f9403336e7c4b3377519c3648bf0b192f56f21`). La branche est **35 commits en avance et 0 en retard** ; aucun PR, merge ou déploiement n'a été effectué.
 
-Le run GitHub Actions **53116109034** a réussi sur cette branche. Toutes les étapes sont vertes :
+Le run GitHub Actions **53117745131** a réussi sur cette branche. Toutes les étapes sont vertes :
 - tests unitaires du provider privé ;
 - syntaxe Node et scripts Bash ;
 - aide CLI et garde-fous d'isolation des projets ;
