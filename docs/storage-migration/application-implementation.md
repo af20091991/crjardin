@@ -83,3 +83,19 @@ Repository access is available through GitHub and database inspection through Su
 ## Status at creation
 
 This document is a technical implementation plan, not a claim that the private provider is already implemented. Existing application source files have not yet been changed, and production remains untouched.
+
+
+## Provider prototype added on 1 January 2027
+
+A server-only filesystem provider now exists at `src/lib/private-storage.server.ts`. It:
+- requires an absolute `PP_PRIVATE_STORAGE_ROOT` at runtime;
+- allows only the six production logical buckets (empty legacy buckets are intentionally excluded);
+- validates relative object paths and rejects traversal, absolute paths, NUL bytes and backslashes;
+- checks path components for symlinks and verifies resolved paths remain under the private root;
+- writes with mode 0600 into a random temporary file, fsyncs, and uses an exclusive hard link so an existing object cannot be overwritten;
+- computes SHA-256, exposes server-side stat/open/remove primitives, and enforces the known PDF bucket limits;
+- never creates public URLs or serves files itself.
+
+Focused Bun tests were added in `src/lib/__tests__/private-storage.test.ts` for SHA-256, write/read metadata, duplicate prevention, traversal, MIME mismatch and size limits. GitHub Actions run 53109829411 was started to install dependencies and execute these tests. Its last observed state was still installing dependencies; no passing result is claimed yet.
+
+This is deliberately a provider prototype, not an application cutover. No existing browser or server Storage consumer has been switched to it. Authorization, opaque download-token issuance, signed-link compatibility and consumer-by-consumer migration remain mandatory before it can be used by production.
