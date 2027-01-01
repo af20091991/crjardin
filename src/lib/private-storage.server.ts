@@ -42,9 +42,27 @@ function safePath(bucket: string, key: string): string {
   return path.join(rootDir(), bucket, ...parts);
 }
 
+
+async function assertNoSymlinkInPath(targetPath: string): Promise<void> {
+  const resolved = path.resolve(targetPath);
+  const parsed = path.parse(resolved);
+  let cursor = parsed.root;
+  for (const part of resolved.slice(parsed.root.length).split(path.sep).filter(Boolean)) {
+    cursor = path.join(cursor, part);
+    try {
+      const info = await lstat(cursor);
+      if (info.isSymbolicLink()) throw new Error("Symlinked storage path component is forbidden");
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code === "ENOENT") break;
+      throw error;
+    }
+  }
+}
+
 async function ensureSafeParent(root: string, bucket: string, key: string): Promise<string> {
   // Create one path component at a time. Never use recursive mkdir on an
   // untrusted path: it could follow a pre-existing symlink before we inspect it.
+  await assertNoSymlinkInPath(root);
   await mkdir(root, { recursive: true, mode: 0o700 });
   const rootInfo = await lstat(root);
   if (rootInfo.isSymbolicLink() || !rootInfo.isDirectory()) {
