@@ -314,14 +314,14 @@ Un processus de reprise autonome a ensuite été lancé sur o2switch (PID 198828
 
 Un provider serveur privé a été ajouté sur la branche isolée. Il contrôle les chemins, les composants symlinkés, la racine hors webroot, les permissions strictes des répertoires/fichiers, les signatures, les types MIME et les limites de taille ; il écrit sans écrasement atomique et expose les primitives internes de vérification, lecture en flux, listing et suppression. L'audit SQL des extensions a aussi révélé 2 fichiers `.xlsx` dans `pp-backups` ; le provider les prend désormais en charge avec le MIME Office Open XML.
 
-Le run GitHub Actions final **53116109034** a réussi sur la branche finale : tests unitaires, syntaxe Node/Bash, aide CLI, garde-fous d'isolation, TypeScript, Prettier, ESLint ciblé et build de production.
+Le run GitHub Actions final **53117745131** a réussi sur la branche finale : tests unitaires, syntaxe Node/Bash, aide CLI, garde-fous d'isolation, TypeScript, Prettier, ESLint ciblé et build de production.
 
 Ce module ne remplace encore aucun appel Storage existant. Le passage applicatif reste bloqué tant que le contrat de jetons d'accès révocables, les contrôles d'autorisation par rôle/client, les liens d'emails longue durée et les consommateurs directs côté navigateur ne sont pas intégrés et testés. Aucun déploiement ni changement de données n'a été effectué.
 
 
 ## Revue de sécurité complémentaire — 1er janvier 2027
 
-La revue du provider a détecté puis corrigé trois points : double contrôle inutile dans `statPrivateObject`, absence de contrôle des parents symlinkés dans `openPrivateObject`, et absence de contrôle de la racine réelle contre un webroot atteint via résolution de chemin. Le run CI final 53116109034 a validé le provider et l'ensemble des contrôles de la branche, y compris le build de production.
+La revue du provider a détecté puis corrigé trois points : double contrôle inutile dans `statPrivateObject`, absence de contrôle des parents symlinkés dans `openPrivateObject`, et absence de contrôle de la racine réelle contre un webroot atteint via résolution de chemin. Le run CI final 53117745131 a validé le provider et l'ensemble des contrôles de la branche, y compris le build de production.
 
 
 ## Dernier contrôle CI — 1er janvier 2027
@@ -385,8 +385,8 @@ Aucune suppression ou modification Supabase n'est réalisée. Si le transfert es
 
 ## Validation consolidée de la branche finale — 1er janvier 2027
 
-- Branche : `feat/o2switch-private-storage-final`, basée sur `main` SHA `396e4fe03eaa1f7392e81fd4c2cc0535019871eb`, 16 commits ahead / 0 behind.
-- Run CI : `53116109034` — succès intégral, incluant le build de production.
+- Branche : `feat/o2switch-private-storage-final`, basée sur `main` SHA `78f9403336e7c4b3377519c3648bf0b192f56f21`, 35 commits ahead / 0 behind.
+- Run CI : `53117745131` — succès intégral, incluant le build de production.
 - Le formatage Prettier et l'ESLint ciblé sur le provider et son test sont validés. Le lint global du dépôt reste en échec sur environ 1 275 erreurs de formatage préexistantes hors périmètre ; aucune refonte générale n'a été engagée.
 - Le provider dispose maintenant d'un listing privé utilisable pour les sauvegardes et d'un contrôle des permissions 0700/absence de lecture groupe/monde.
 - `--verify-local` vérifie chaque objet contre le manifeste, `updated_at`, la taille et SHA-256.
