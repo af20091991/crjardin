@@ -197,7 +197,7 @@ export const getPrivateReportPhotoEmailUrl = createServerFn({ method: "POST" })
   })
   .handler(async ({ data, context }): Promise<{ url: string } | null> => {
     const prefix = `${context.userId}/rapport-chantier/`;
-    if (!data.path.startsWith(prefix) || data.path.split("/").length !== 3) {
+    if (!data.path.startsWith(prefix) || data.path.split("/").length !== 3 || !/\\.(?:jpe?g|png|webp|gif|heic|heif)$/i.test(data.path)) {
       throw new Error("Chemin de photo non autorisé");
     }
     const { tryCreatePrivateFileUrl } = await import("@/lib/private-file-access.server");
