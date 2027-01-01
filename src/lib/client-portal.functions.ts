@@ -160,11 +160,28 @@ export const finalizeCeevPlanningUpload = createServerFn({ method: "POST" })
       .single();
     if (error || !client) throw new Error("Client introuvable");
     const filename = data.path.split("/").pop()!;
-    const { data: listed, error: listError } = await db.storage
-      .from(BUCKET)
-      .list(data.clientId, { search: filename, limit: 1 });
-    if (listError || !listed?.some((f) => f.name === filename))
-      throw new Error("Le fichier n'a pas été reçu par le stockage");
+    let privateExists = false;
+    let actualSize = data.size;
+    try {
+      const { openPrivateObject } = await import("@/lib/private-storage.server");
+      const local = await openPrivateObject(BUCKET, data.path);
+      local.stream.destroy();
+      actualSize = local.size;
+      privateExists = true;
+    } catch {
+      // Supabase fallback while this planning PDF has not been moved.
+    }
+    if (!privateExists) {
+      const { data: listed, error: listError } = await db.storage
+        .from(BUCKET)
+        .list(data.clientId, { search: filename, limit: 1 });
+      const stored = listed?.find((f) => f.name === filename);
+      if (listError || !stored) throw new Error("Le fichier n'a pas été reçu par le stockage");
+      actualSize = Number(stored.metadata?.size ?? data.size);
+    }
+    if (!Number.isFinite(actualSize) || actualSize <= 0 || actualSize > MAX_BYTES || actualSize !== data.size) {
+      throw new Error("La taille du PDF reçu ne correspond pas à celle annoncée");
+    }
     const { error: saveError } = await db
       .from("clients")
       .update({
@@ -175,11 +192,19 @@ export const finalizeCeevPlanningUpload = createServerFn({ method: "POST" })
       })
       .eq("id", data.clientId);
     if (saveError) {
-      await db.storage.from(BUCKET).remove([data.path]);
+      if (privateExists) {
+        const { tryRemovePrivateFile } = await import("@/lib/private-file-client");
+        await tryRemovePrivateFile(BUCKET, data.path);
+      } else {
+        await db.storage.from(BUCKET).remove([data.path]);
+      }
       throw new Error(`PDF importé mais association impossible : ${saveError.message}`);
     }
-    if (client.ceev_planning_path && client.ceev_planning_path !== data.path)
+    if (client.ceev_planning_path && client.ceev_planning_path !== data.path) {
+      const { tryRemovePrivateFile } = await import("@/lib/private-file-client");
+      await tryRemovePrivateFile(BUCKET, client.ceev_planning_path);
       await db.storage.from(BUCKET).remove([client.ceev_planning_path]);
+    }
     await resyncPremiumCalendar(db, data.clientId);
     return { path: data.path, filename: data.filename };
   });
@@ -225,8 +250,11 @@ export const uploadCeevPlanning = createServerFn({ method: "POST" })
       await db.storage.from(BUCKET).remove([path]);
       throw new Error(`PDF importé mais association impossible : ${saveError.message}`);
     }
-    if (client.ceev_planning_path)
+    if (client.ceev_planning_path) {
+      const { tryRemovePrivateFile } = await import("@/lib/private-file-client");
+      await tryRemovePrivateFile(BUCKET, client.ceev_planning_path);
       await db.storage.from(BUCKET).remove([client.ceev_planning_path]);
+    }
     await resyncPremiumCalendar(db, data.clientId);
     return { path, filename: data.filename };
   });
