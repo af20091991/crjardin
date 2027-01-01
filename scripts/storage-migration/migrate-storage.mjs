@@ -17,6 +17,8 @@ const PAGE = 500, MIN_FREE = 2 * 1024 ** 3;
 const argv = process.argv.slice(2);
 const copyMode = argv.includes("--copy");
 const bucketArg = argv.find(x => x.startsWith("--bucket="))?.slice(9);
+const maxNewArg = argv.find(x => x.startsWith("--max-new="))?.slice(10);
+const maxNew = maxNewArg === undefined ? 0 : Number(maxNewArg);
 const home = process.env.HOME || ".";
 const root = join(home, "pp-private-storage");
 const configPath = process.env.PP_STORAGE_MIGRATION_ENV || join(home, ".config/pp-storage-migration.env");
@@ -164,6 +166,7 @@ async function main() {
     return;
   }
   if(bucketArg && !BUCKETS.includes(bucketArg)) fail("Bucket inconnu: "+bucketArg);
+  if(maxNewArg !== undefined && (!Number.isSafeInteger(maxNew) || maxNew < 1)) fail("--max-new doit être un entier positif.");
   const {url,key}=await config();
   const buckets=bucketArg?[bucketArg]:BUCKETS;
   await Promise.all(["objects","staging","quarantine","manifests","logs"].map(d=>mkdir(join(root,d),{recursive:true,mode:0o700})));
@@ -174,11 +177,12 @@ async function main() {
   const manifestPath=join(root,"manifests","storage-migration-"+stamp+".jsonl");
   const handle=copyMode?await open(manifestPath,"a",0o600):null;
   const resumeIndex=copyMode?await loadResumeIndex():new Map();
-  let total=0,totalBytes=0,copied=0,identical=0,resumed=0,errors=0;
+  let total=0,totalBytes=0,copied=0,identical=0,resumed=0,errors=0,newObjects=0;
   try {
-    for(const bucket of buckets) {
+    bucketLoop: for(const bucket of buckets) {
       log("Début bucket "+bucket); let count=0,size=0;
       for await(const item of walk(url,key,bucket)) {
+        if(copyMode && maxNew && newObjects>=maxNew) break bucketLoop;
         count++; total++;
         const n=Number(item.metadata.size)||0; size+=n; totalBytes+=n;
         if(!copyMode) continue;
@@ -186,6 +190,7 @@ async function main() {
           const prior=resumeIndex.get(bucket+"/"+item.key);
           if(await resumeOne(item,prior,manifestPath)) { resumed++; identical++; }
           else {
+            newObjects++;
             const result=await copyOne(url,key,item,manifestPath);
             if(result.status==="already-identical") identical++; else copied++;
           }
