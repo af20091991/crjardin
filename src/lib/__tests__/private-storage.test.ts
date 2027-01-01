@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import { mkdtemp, mkdir, readdir, rm, symlink } from "node:fs/promises";
 import { tmpdir } from "node:os";
+import { randomUUID } from "node:crypto";
 import path from "node:path";
 
 const originalRoot = process.env.PP_PRIVATE_STORAGE_ROOT;
@@ -50,7 +51,7 @@ describe("private filesystem storage", () => {
   test("rejects symlinked parent directories and public webroot roots", async () => {
     const storage = await setup();
     const outside = await mkdtemp(path.join(tmpdir(), "pp-storage-outside-"));
-    const rootAlias = path.join(tmpdir(), `pp-storage-root-link-${crypto.randomUUID()}`);
+    const rootAlias = path.join(tmpdir(), `pp-storage-root-link-${randomUUID()}`);
     try {
       await mkdir(path.join(testRoot, "chantier-photos"), { recursive: true });
       await symlink(outside, path.join(testRoot, "chantier-photos", "linked"));
