@@ -259,6 +259,7 @@ export function PremiumExchange({
         uploaded = { path: target.path, filename: attachment.name, size: attachment.size, type: attachment.type };
       }
       await addClientMessage({ data: { token, interventionId: null, kind: "question", content: `Demande : ${requestType}${message.trim() ? `\n\n${message.trim()}` : ""}`, authorName: client.name, attachment: uploaded } });
+      messageSaved = true;
       await Promise.all([qc.invalidateQueries({ queryKey: ["shared-messages", token] }), qc.invalidateQueries({ queryKey: ["shared-premium", token] })]);
       toast.success("Votre demande a bien été envoyée.");
       setMessage(""); setAttachment(null);
