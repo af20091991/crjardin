@@ -32,6 +32,30 @@ describe("private filesystem storage", () => {
     expect(stat.sha256).toBe(result.sha256);
   });
 
+  test("streams uploads with bounded memory and matching hash", async () => {
+    const storage = await setup();
+    const chunks = async function* () {
+      yield new TextEncoder().encode("%PDF-");
+      yield new TextEncoder().encode("1.7 streamed");
+    };
+    const result = await storage.putPrivateObjectStream(
+      "client-plannings",
+      "client-a/streamed.pdf",
+      chunks(),
+      "application/pdf",
+    );
+    expect(result.size).toBe(17);
+    const stat = await storage.statPrivateObject("client-plannings", "client-a/streamed.pdf");
+    expect(stat.sha256).toBe(result.sha256);
+    const tooLarge = async function* () {
+      yield new Uint8Array(15 * 1024 * 1024);
+      yield new Uint8Array(1);
+    };
+    await expect(
+      storage.putPrivateObjectStream("client-plannings", "client-a/large.pdf", tooLarge(), "application/pdf"),
+    ).rejects.toThrow("File exceeds bucket size limit");
+  });
+
   test("refuses overwrites and path traversal", async () => {
     const storage = await setup();
     const bytes = new TextEncoder().encode("image");
