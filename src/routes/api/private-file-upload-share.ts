@@ -82,7 +82,7 @@ export const Route = createFileRoute("/api/private-file-upload-share")({
           );
         } catch (error) {
           const message = error instanceof Error ? error.message : "private_storage_error";
-          if (message.includes("PP_PRIVATE_STORAGE_ROOT")) {
+          if (message.includes("PP_PRIVATE_STORAGE_ROOT") || message.includes("PP_PRIVATE_STORAGE_WRITES_DISABLED")) {
             return Response.json({ error: "private_storage_unavailable" }, { status: 503 });
           }
           if (message.includes("Unsupported file extension")) {
