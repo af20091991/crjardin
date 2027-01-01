@@ -240,6 +240,8 @@ export const Route = createFileRoute("/api/private-file-upload")({
         }
 
         try {
+          const { revokePrivateFileTokensForObject } = await import("@/lib/private-file-access.server");
+          await revokePrivateFileTokensForObject(bucket, objectPath).catch(() => undefined);
           const { removePrivateObject } = await import("@/lib/private-storage.server");
           await removePrivateObject(bucket, objectPath);
           return Response.json({ ok: true }, { status: 200, headers: { "Cache-Control": "no-store" } });
