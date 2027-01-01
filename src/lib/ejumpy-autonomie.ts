@@ -19,7 +19,10 @@ export interface SegmentInput {
 }
 
 export type SegmentStatus =
-  "suffisant" | "energie_insuffisante" | "donnees_insuffisantes" | "entree_invalide";
+  | "suffisant"
+  | "energie_insuffisante"
+  | "donnees_insuffisantes"
+  | "entree_invalide";
 
 export interface SegmentResult {
   status: SegmentStatus;
