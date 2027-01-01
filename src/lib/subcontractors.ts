@@ -297,11 +297,11 @@ export async function deleteMissionPhoto(id: string, storagePath: string): Promi
 }
 
 export async function signedMissionPhotoUrl(storagePath: string): Promise<string> {
-  const { data, error } = await supabase.storage
-    .from("chantier-photos")
-    .createSignedUrl(storagePath, 60 * 60);
-  if (error) throw error;
-  return data.signedUrl;
+  const { getAuthenticatedPrivateFileUrl } = await import("@/lib/private-file.functions");
+  const { url } = await getAuthenticatedPrivateFileUrl({
+    data: { bucket: "chantier-photos", path: storagePath },
+  });
+  return url;
 }
 
 /** Prestataires supplémentaires par mission (table mission_prestataires_supplementaires). */
