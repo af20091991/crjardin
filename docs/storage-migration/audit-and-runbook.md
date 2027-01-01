@@ -356,3 +356,8 @@ node "$HOME/pp-private-storage/tools/migrate-storage.mjs" --verify-local
 ```
 
 Le code de sortie est 0 seulement si tous les objets du projet sélectionné sont conformes ; il est 2 si un objet est absent, non à jour ou incohérent. Ce contrôle ne télécharge ni ne supprime aucun objet. Il ne faut pas le lancer pendant qu'un transfert est encore en cours, afin d'éviter un faux état d'incomplétude.
+
+
+## Permissions privées renforcées
+
+Le script de copie refuse désormais une racine ou un répertoire de stockage dont les permissions ne sont pas strictement `0700`. Le provider applicatif vérifie aussi que les fichiers ne sont pas lisibles par le groupe ou les autres utilisateurs. En cas de permissions trop ouvertes, il refuse lecture, vérification ou suppression ; le transfert met en quarantaine une cible locale non conforme avant de la recopier. Ces contrôles complètent les protections contre les symlinks et les chemins hors racine.
