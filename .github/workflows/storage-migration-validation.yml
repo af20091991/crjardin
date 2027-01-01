@@ -3,7 +3,7 @@ name: Validate private Storage migration utility
 on:
   push:
     branches:
-      - chore/storage-migration-preparation
+      - feat/o2switch-private-storage
     paths:
       - "scripts/storage-migration/**"
       - ".github/workflows/storage-migration-validation.yml"
