@@ -79,13 +79,15 @@ export const deleteUserAccount = createServerFn({ method: "POST" })
 
     // Storage folders can contain attachments that are not represented by a dedicated DB row.
     for (const clientId of clientIds) {
-      const [premiumListing, planningListing] = await Promise.all([
+      const [photoListing, premiumListing, planningListing] = await Promise.all([
+        supabaseAdmin.storage.from("chantier-photos").list(clientId, { limit: 1000 }),
         supabaseAdmin.storage.from("client-premium").list(clientId, { limit: 1000 }),
         supabaseAdmin.storage.from("client-plannings").list(clientId, { limit: 1000 }),
       ]);
-      if (premiumListing.error || planningListing.error) {
-        throw premiumListing.error ?? planningListing.error;
+      if (photoListing.error || premiumListing.error || planningListing.error) {
+        throw photoListing.error ?? premiumListing.error ?? planningListing.error;
       }
+      for (const file of photoListing.data ?? []) referenced["chantier-photos"].add(`${clientId}/${file.name}`);
       for (const file of premiumListing.data ?? []) referenced["client-premium"].add(`${clientId}/${file.name}`);
       for (const file of planningListing.data ?? []) referenced["client-plannings"].add(`${clientId}/${file.name}`);
     }
@@ -107,7 +109,7 @@ export const deleteUserAccount = createServerFn({ method: "POST" })
       }
       const matches = privateFiles.filter((file) => {
         if (bucket === "chantier-photos") {
-          return file.path.startsWith(`${data.userId}/`) || worksiteSheetIds.some((id) => file.path.startsWith(`sst-mail/${id}/`)) || referenced[bucket].has(file.path);
+          return file.path.startsWith(`${data.userId}/`) || clientIds.some((id) => file.path.startsWith(`${id}/`)) || worksiteSheetIds.some((id) => file.path.startsWith(`sst-mail/${id}/`)) || referenced[bucket].has(file.path);
         }
         if (bucket === "intervention-reports" || bucket === "ap-orders") {
           return file.path.startsWith(`${data.userId}/`) || referenced[bucket]?.has(file.path);
