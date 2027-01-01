@@ -102,25 +102,24 @@ Focused Bun tests were added in `src/lib/__tests__/private-storage.test.ts` for 
 This is deliberately a provider prototype, not an application cutover. No existing browser or server Storage consumer has been switched to it. Authorization, opaque download-token issuance, signed-link compatibility and consumer-by-consumer migration remain mandatory before it can be used by production.
 
 
-## Vérification de durcissement — 1er janvier 2027
+## Validation finale — 1er janvier 2027
 
-Après revue du prototype, deux oublis ont été corrigés : la vérification de la racine réelle hors webroot est maintenant appliquée à chaque opération, et les lectures vérifient également les composants parents contre les liens symboliques. Le double contrôle redondant de `statPrivateObject` a été supprimé.
+L'implémentation isolée est portée sur `feat/o2switch-private-storage-ready`, créée depuis le `main` courant (`396e4fe03eaa1f7392e81fd4c2cc0535019871eb`). La branche est **16 commits en avance et 0 en retard** ; aucun PR, merge ou déploiement n'a été effectué.
 
-La suite CI 53111105578 a réussi les tests du provider, la syntaxe du script de migration, l'aide CLI et les garde-fous d'isolation. Une correction supplémentaire a ensuite été poussée dans le provider ; sa validation CI est en cours au moment de cette mise à jour. Aucun consommateur applicatif n'a été basculé.
+Le run GitHub Actions **53116109034** a réussi sur cette branche. Toutes les étapes sont vertes :
+- tests unitaires du provider privé ;
+- syntaxe Node et scripts Bash ;
+- aide CLI et garde-fous d'isolation des projets ;
+- contrôle TypeScript complet ;
+- formatage Prettier et ESLint ciblé sur les deux fichiers TypeScript modifiés ;
+- build de production.
 
+Le contrôle `bun run lint` global a été essayé sur le dépôt, mais il échoue sur environ 1 275 erreurs de formatage préexistantes réparties dans le reste du projet. Pour ne pas transformer ce chantier en refonte globale, la validation ESLint de la branche est ciblée sur `private-storage.server.ts` et son test ; elle passe.
 
-## Validation boundary
+Le provider serveur comprend désormais les primitives d'écriture atomique sans écrasement, stat/hash, lecture en flux, suppression contrôlée et listing, avec contrôles de chemin, symlink, racine hors webroot, signatures de fichiers, limites de buckets et permissions privées. L'audit SQL des formats a révélé deux sauvegardes XLSX ; leur format est pris en charge.
 
-The successful CI runs validate the isolated provider prototype and migration utility only. They do not prove full application compatibility, authorization correctness, production storage parity, or a successful o2switch transfer. The provider currently accepts an in-memory `Uint8Array`; a production integration still needs streaming upload handling and all existing Storage consumers must be migrated behind authenticated server functions. No production deployment has been attempted.
+L'utilitaire de copie inclut `--verify-local`, qui rapproche chaque objet source de son manifeste, de son `updated_at`, de sa taille locale et de son SHA-256. Le script `finish-production-transfer.sh` met à jour l'utilitaire sur o2switch, attend qu'aucun transfert ne soit actif, puis reprend les lots manquants et effectue la vérification finale.
 
+**Limite fonctionnelle restante :** aucun consommateur Storage existant de Pilot Pro n'a encore été basculé vers le provider. L'authentification/autorisation des téléchargements, les jetons révocables, les liens d'emails longue durée et la migration de chaque appel navigateur/serveur restent à réaliser et tester avant toute mise en production. Le provider est une base validée, pas une bascule applicative achevée.
 
-## Latest branch validation
-
-The implementation work has been carried onto `feat/o2switch-private-storage-ready`, based on the latest `main` commit `f93c6fc8206035f1ac21ae7782ba09c04eaf5ad1`. The branch is currently 22 commits ahead and zero behind `main`; no PR or merge has been created.
-
-Run 53114100073 passed all existing focused checks after adding XLSX support: dependency installation, private-storage tests, migration script syntax, shell syntax, CLI help and project-isolation guards. The workflow was then extended to include the repository TypeScript check, ESLint and production build; run 53114193869 is validating those additional checks.
-
-The provider remains an isolated server-side primitive. It is not yet a production storage service: no browser or server consumer has been redirected, and there is no authenticated download/upload boundary or revocable token system.
-
-
-The migration utility now includes a read-only `--verify-local` mode. It re-enumerates source objects and checks each local file against its successful manifest record, source `updated_at`, byte count and SHA-256. It is intended for the final post-transfer audit and must only be run after the background copy process has stopped.
+**Limite d'exécution restante :** l'accès direct au shell o2switch n'est pas disponible dans cette session. Le dernier état du transfert communiqué depuis le Terminal reste 2 460 objets parcourus sur 7 056, avec 2 260 fichiers vérifiés et 200 nouveaux transferts ; le processus en arrière-plan lancé ensuite n'a pas de bilan final accessible ici. Aucun objet Supabase n'a été supprimé ou modifié et aucune référence SQL n'a été changée.
