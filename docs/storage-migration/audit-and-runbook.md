@@ -289,7 +289,7 @@ Les sauvegardes quotidiennes complètes existent dans `pp-backups` et doivent ê
 
 - Stockage privé o2switch préparé : **oui**.
 - Audit Storage/RLS et références : **étendu** ; 171 chemins JSON de fiches chantier ont été rapprochés avec succès de 171 objets `chantier-photos`.
-- Le diff de la branche isolée ajoute les outils de migration, la documentation, le provider serveur prototype et ses tests ; aucun consommateur Storage existant n'est encore basculé et aucun workflow de déploiement de production n'est modifié.
+- Branche finale `feat/o2switch-private-storage-ready`, créée depuis le `main` courant : 16 commits en avance, 0 en retard. Elle ajoute les outils de migration, la documentation, le provider serveur et ses tests ; aucun consommateur Storage existant n'est encore basculé et aucun workflow de déploiement de production n'est modifié.
 - Utilitaire de copie et bootstrap en une commande créés sur branche isolée : **oui**.
 - Prise en charge du projet secondaire `pp-secours` avec configuration, namespace de destination et manifestes de reprise séparés : **oui** ; contrôle du hostname et tests CI anti-mélange des projets : **réussis** (run 53107317499, commit `85fb0fd272ad17b1130b25cfed0c8cdafeb17f20`).
 - Contrôles automatisés antérieurs : **réussis** (run 53088972086). Validation complète de l'outil et des garde-fous d'isolation secondaire : **réussie** (run 53107317499, commit `85fb0fd272ad17b1130b25cfed0c8cdafeb17f20`), incluant `node --check`, `bash -n`, `--help`, rejet d'un projet inconnu, rejet de `pp-backups` en mode secondaire et refus d'une URL de projet incorrecte.
@@ -312,16 +312,16 @@ Un processus de reprise autonome a ensuite été lancé sur o2switch (PID 198828
 
 ## Mise à jour du provider applicatif — 1er janvier 2027
 
-Un provider serveur privé a été ajouté sur la branche isolée. Il contrôle les chemins, les composants symlinkés, la racine hors webroot, les signatures de fichiers, les types MIME et les limites de taille ; il écrit sans écrasement atomique et expose les primitives internes de vérification, lecture en flux et suppression. L'audit SQL des extensions a aussi révélé 2 fichiers `.xlsx` dans `pp-backups` ; le provider les prend désormais en charge avec le MIME Office Open XML.
+Un provider serveur privé a été ajouté sur la branche isolée. Il contrôle les chemins, les composants symlinkés, la racine hors webroot, les permissions strictes des répertoires/fichiers, les signatures, les types MIME et les limites de taille ; il écrit sans écrasement atomique et expose les primitives internes de vérification, lecture en flux, listing et suppression. L'audit SQL des extensions a aussi révélé 2 fichiers `.xlsx` dans `pp-backups` ; le provider les prend désormais en charge avec le MIME Office Open XML.
 
-Les runs GitHub Actions 53109829411 et 53109893734 ont réussi. Le run 53111087373 a échoué sur un problème de placement du test ; ce défaut a été corrigé et le run 53111105578 a réussi. Le durcissement suivant du provider (vérification de la racine réelle et des composants parents lors de la lecture) a réussi dans le run 53111969769.
+Le run GitHub Actions final **53116109034** a réussi sur la branche finale : tests unitaires, syntaxe Node/Bash, aide CLI, garde-fous d'isolation, TypeScript, Prettier, ESLint ciblé et build de production.
 
 Ce module ne remplace encore aucun appel Storage existant. Le passage applicatif reste bloqué tant que le contrat de jetons d'accès révocables, les contrôles d'autorisation par rôle/client, les liens d'emails longue durée et les consommateurs directs côté navigateur ne sont pas intégrés et testés. Aucun déploiement ni changement de données n'a été effectué.
 
 
 ## Revue de sécurité complémentaire — 1er janvier 2027
 
-La revue du provider a détecté puis corrigé trois points : double contrôle inutile dans `statPrivateObject`, absence de contrôle des parents symlinkés dans `openPrivateObject`, et absence de contrôle de la racine réelle contre un webroot atteint via résolution de chemin. Le run CI 53111969769 a validé cette dernière correction : installation des dépendances, tests unitaires du provider, syntaxe de l'outil, aide CLI et garde-fous d'isolation sont tous réussis.
+La revue du provider a détecté puis corrigé trois points : double contrôle inutile dans `statPrivateObject`, absence de contrôle des parents symlinkés dans `openPrivateObject`, et absence de contrôle de la racine réelle contre un webroot atteint via résolution de chemin. Le run CI final 53116109034 a validé le provider et l'ensemble des contrôles de la branche, y compris le build de production.
 
 
 ## Dernier contrôle CI — 1er janvier 2027
@@ -381,3 +381,15 @@ curl --fail --location --silent --show-error \
 ```
 
 Aucune suppression ou modification Supabase n'est réalisée. Si le transfert est déjà complet, le script ne recopie rien : il vérifie et s'arrête avec succès.
+
+
+## Validation consolidée de la branche finale — 1er janvier 2027
+
+- Branche : `feat/o2switch-private-storage-ready`, basée sur `main` SHA `396e4fe03eaa1f7392e81fd4c2cc0535019871eb`, 16 commits ahead / 0 behind.
+- Run CI : `53116109034` — succès intégral, incluant le build de production.
+- Le formatage Prettier et l'ESLint ciblé sur le provider et son test sont validés. Le lint global du dépôt reste en échec sur environ 1 275 erreurs de formatage préexistantes hors périmètre ; aucune refonte générale n'a été engagée.
+- Le provider dispose maintenant d'un listing privé utilisable pour les sauvegardes et d'un contrôle des permissions 0700/absence de lecture groupe/monde.
+- `--verify-local` vérifie chaque objet contre le manifeste, `updated_at`, la taille et SHA-256.
+- `finish-production-transfer.sh` met à jour l'outil sur l'hôte, refuse de concurrencer un processus de transfert actif, reprend les lots manquants et exécute la vérification finale. Il n'effectue aucune suppression ou modification Supabase.
+
+Les limites d'exécution restent inchangées : la copie finale sur o2switch n'est pas vérifiable depuis cette session, et aucun consommateur applicatif n'a encore été basculé. Aucun déploiement, changement SQL ou effacement source n'a été effectué.
