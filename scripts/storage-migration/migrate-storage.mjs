@@ -162,7 +162,7 @@ async function copyOne(base,key,item,manifestPath) {
 
 async function main() {
   if(argv.includes("--help")) {
-    console.log("Usage: node scripts/storage-migration/migrate-storage.mjs [--copy] [--bucket=NAME]\nSans --copy : inventaire seulement. --copy : copie + SHA-256. Aucune suppression Supabase.");
+    console.log("Usage: node scripts/storage-migration/migrate-storage.mjs [--copy] [--bucket=NAME] [--max-new=N]\nSans --copy : inventaire seulement. --copy : copie + SHA-256 avec reprise vérifiée. --max-new limite les nouvelles copies par exécution. Aucune suppression Supabase.");
     return;
   }
   if(bucketArg && !BUCKETS.includes(bucketArg)) fail("Bucket inconnu: "+bucketArg);
