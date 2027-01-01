@@ -6,7 +6,7 @@
  */
 import { createHash, randomUUID } from "node:crypto";
 import { createReadStream, createWriteStream } from "node:fs";
-import { appendFile, mkdir, open, readFile, rename, rm, lstat, statfs } from "node:fs/promises";
+import { appendFile, mkdir, open, readFile, rename, rm, lstat, statfs, link, unlink, realpath } from "node:fs/promises";
 import { dirname, isAbsolute, join, relative, sep } from "node:path";
 import { Transform } from "node:stream";
 import { pipeline } from "node:stream/promises";
@@ -100,6 +100,27 @@ async function* walk(base,key,bucket) {
     }
   }
 }
+async function assertNoSymlink(target) {
+  const rootInfo = await lstat(root);
+  if (rootInfo.isSymbolicLink() || !rootInfo.isDirectory()) throw Error("Racine de stockage privée invalide");
+  const rootReal = await realpath(root);
+  const targetRealBase = join(rootReal, relative(root, target));
+  const rel = relative(rootReal, targetRealBase);
+  if (!rel || rel.startsWith(".."+sep) || isAbsolute(rel)) throw Error("Cible hors stockage privé");
+  let cursor = rootReal;
+  for (const part of rel.split(sep).slice(0, -1)) {
+    cursor = join(cursor, part);
+    try {
+      const info = await lstat(cursor);
+      if (info.isSymbolicLink() || !info.isDirectory()) throw Error("Composant de chemin privé invalide");
+    } catch (error) {
+      if (error.code !== "ENOENT") throw error;
+      break;
+    }
+  }
+  return {rootReal, target:targetRealBase};
+}
+
 async function hashFile(path) {
   const h=createHash("sha256");
   for await(const chunk of createReadStream(path)) h.update(chunk);
@@ -153,18 +174,18 @@ async function copyOne(base,key,item,manifestPath) {
     if(Number.isFinite(expected) && expected>=0 && expected!==bytes) throw Error("Taille incohérente: attendu "+expected+", reçu "+bytes);
     let status="copied";
     try {
-      const current=await lstat(target);
-      if(current.isFile() && !current.isSymbolicLink() && current.size===bytes && await hashFile(target)===digest) {
+      const current=await lstat(safeTarget);
+      if(current.isFile() && !current.isSymbolicLink() && current.size===bytes && await hashFile(safeTarget)===digest) {
         status="already-identical"; await rm(tmp,{force:true});
       } else {
         const quarantine=join(root,"quarantine",Date.now()+"-"+randomUUID(),item.bucket,...parts);
         await mkdir(dirname(quarantine),{recursive:true,mode:0o700});
-        await rename(target,quarantine); await rename(tmp,target); status="replaced-and-quarantined";
+        await rename(safeTarget,quarantine); await link(tmp,safeTarget); await unlink(tmp); status="replaced-and-quarantined";
       }
     } catch(e) {
-      if(e.code==="ENOENT") await rename(tmp,target); else throw e;
+      if(e.code==="ENOENT") { await link(tmp,safeTarget); await unlink(tmp); } else throw e;
     }
-    const writtenHash=await hashFile(target);
+    const writtenHash=await hashFile(safeTarget);
     if(writtenHash!==digest) throw Error("SHA-256 local différent après écriture pour "+item.bucket+"/"+item.key);
     await appendFile(manifestPath,JSON.stringify({bucket:item.bucket,key:item.key,bytes,sha256:digest,updated_at:item.updatedAt,status,metadata:item.metadata,verified_at:new Date().toISOString()})+"\n",{mode:0o600});
     return {bytes,status};
