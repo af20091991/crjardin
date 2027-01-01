@@ -5,13 +5,18 @@ on:
     branches:
       - feat/o2switch-private-storage
       - feat/o2switch-private-storage-current
-      - feat/o2switch-private-storage-final
-      - feat/o2switch-private-storage-final
+      - feat/o2switch-private-storage-latest-main
+      - feat/o2switch-private-storage-ready
       - feat/o2switch-private-storage-final
     paths:
       - "scripts/storage-migration/**"
       - "src/lib/private-storage.server.ts"
       - "src/lib/__tests__/private-storage.test.ts"
+      - "src/lib/pp-ca-backup.server.ts"
+      - "src/lib/pp-full-backup.server.ts"
+      - "src/lib/pp-ca-backup.functions.ts"
+      - "src/components/admin/CaBackupCard.tsx"
+      - "src/routes/api/private-storage/ca-backup.ts"
       - ".github/workflows/storage-migration-validation.yml"
   workflow_dispatch:
 
