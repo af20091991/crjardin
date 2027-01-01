@@ -41,6 +41,24 @@ function safePath(bucket: string, key: string): string {
   if ((bucket === "ap-orders" || bucket === "client-plannings") && ext !== ".pdf") throw new Error("Only PDF files are allowed");
   return path.join(rootDir(), bucket, ...parts);
 }
+function hasExpectedSignature(ext: string, bytes: Uint8Array): boolean {
+  const starts = (...values: number[]) => values.every((value, index) => bytes[index] === value);
+  const ascii = (start: number, value: string) => value.split("").every((char, index) => bytes[start + index] === char.charCodeAt(0));
+  switch (ext) {
+    case ".pdf": return ascii(0, "%PDF-");
+    case ".jpg":
+    case ".jpeg": return starts(0xff, 0xd8, 0xff);
+    case ".png": return starts(0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a);
+    case ".gif": return ascii(0, "GIF87a") || ascii(0, "GIF89a");
+    case ".webp": return ascii(0, "RIFF") && ascii(8, "WEBP");
+    case ".zip": return starts(0x50, 0x4b, 0x03, 0x04) || starts(0x50, 0x4b, 0x05, 0x06) || starts(0x50, 0x4b, 0x07, 0x08);
+    case ".heic": return ascii(4, "ftyp") && (ascii(8, "heic") || ascii(8, "heix") || ascii(8, "mif1") || ascii(8, "hevc"));
+    case ".json":
+      try { JSON.parse(new TextDecoder("utf-8", {fatal:true}).decode(bytes)); return true; } catch { return false; }
+    default: return false;
+  }
+}
+
 async function assertNoSymlink(root: string, target: string): Promise<void> {
   const rel = path.relative(root, target);
   if (rel.startsWith("..") || path.isAbsolute(rel)) throw new Error("Storage path escapes private root");
@@ -58,22 +76,27 @@ export async function putPrivateObject(bucket: string, key: string, bytes: Uint8
   const detected = TYPES[ext];
   if (contentType && contentType.toLowerCase() !== detected) throw new Error("Content type does not match extension");
   if (!bytes.byteLength) throw new Error("Empty files are not accepted");
+  if (!hasExpectedSignature(ext, bytes)) throw new Error("File signature does not match extension");
   if (LIMITS[bucket] && bytes.byteLength > LIMITS[bucket]) throw new Error("File exceeds bucket size limit");
-  const root = rootDir();
-  await mkdir(root, {recursive:true, mode:0o700});
-  await mkdir(path.dirname(target), {recursive:true, mode:0o700});
-  const rootReal = await realpath(root);
-  await assertOutsideWebroot(rootReal);
-  const parentReal = await realpath(path.dirname(target));
-  await assertNoSymlink(rootReal, path.join(rootReal, bucket, ...key.split("/")));
-  if (parentReal !== rootReal && !parentReal.startsWith(rootReal + path.sep)) throw new Error("Storage path escapes private root");
-  const temp = path.join(parentReal, "." + path.basename(target) + "." + randomUUID() + ".tmp");
+  const configuredRoot = rootDir();
+  await mkdir(configuredRoot, {recursive:true, mode:0o700});
+  const rootInfo = await lstat(configuredRoot);
+  if (rootInfo.isSymbolicLink() || !rootInfo.isDirectory()) throw new Error("Private storage root must be a real directory");
+  const root = await realpath(configuredRoot);
+  await assertOutsideWebroot(root);
+  const safeTarget = path.join(root, bucket, ...key.split("/"));
+  await assertNoSymlink(root, safeTarget);
+  await mkdir(path.dirname(safeTarget), {recursive:true, mode:0o700});
+  await assertNoSymlink(root, safeTarget);
+  const parentReal = await realpath(path.dirname(safeTarget));
+  if (parentReal !== root && !parentReal.startsWith(root + path.sep)) throw new Error("Storage path escapes private root");
+  const temp = path.join(parentReal, "." + path.basename(safeTarget) + "." + randomUUID() + ".tmp");
   const hash = createHash("sha256").update(bytes).digest("hex");
   try {
     const handle = await open(temp, "wx", 0o600);
     try { await handle.writeFile(bytes); await handle.sync(); } finally { await handle.close(); }
     // link() is atomic and exclusive: unlike rename(), it cannot overwrite an existing target.
-    await link(temp, target);
+    await link(temp, safeTarget);
     await unlink(temp);
     return {bucket, path:key, size:bytes.byteLength, sha256:hash, contentType:detected};
   } catch (error) { await rm(temp,{force:true}).catch(()=>undefined); throw error; }
