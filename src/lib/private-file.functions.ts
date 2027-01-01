@@ -112,7 +112,7 @@ export const getAuthenticatedPrivateFileUrl = createServerFn({ method: "POST" })
   .handler(async ({ data, context }): Promise<{ url: string }> => {
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const db = supabaseAdmin as unknown as AdminDb;
-    const authorized = await ownsStorageObject(db, data.bucket, data.path, context.userId);
+    const authorized = (await isAdmin(db, context.userId)) || (await ownsStorageObject(db, data.bucket, data.path, context.userId));
     if (!authorized) throw new Error("Accès refusé à ce fichier");
 
     const { tryCreatePrivateFileUrl } = await import("@/lib/private-file-access.server");
