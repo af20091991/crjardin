@@ -364,8 +364,8 @@ export async function deleteWorksiteSheet(id: string): Promise<void> {
     : [];
   const { tryRemovePrivateFile } = await import("@/lib/private-file-client");
   for (const storagePath of photoPaths) {
-    await tryRemovePrivateFile("chantier-photos", storagePath).catch(() => false);
-    await supabase.storage.from("chantier-photos").remove([storagePath]);
+    const removedPrivately = await tryRemovePrivateFile("chantier-photos", storagePath).catch(() => false);
+    if (!removedPrivately) await supabase.storage.from("chantier-photos").remove([storagePath]);
   }
   const { error } = await supabase.from("worksite_sheets").delete().eq("id", id);
   if (error) throw error;
