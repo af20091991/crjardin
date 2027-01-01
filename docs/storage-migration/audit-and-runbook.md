@@ -1,24 +1,38 @@
-# Pilot Pro — préparation de migration du stockage
+# Pilot Pro — migration du stockage Supabase vers o2switch
 
-> État préparatoire uniquement. Ce document ne constitue pas une autorisation de bascule ni de suppression dans Supabase.
+> Branche de préparation uniquement. Aucun déploiement, aucune écriture SQL et aucune suppression Supabase n'ont été effectués.
 
-## Objectif
+## Objectif et règles impératives
 
-Déplacer les fichiers lourds de Pilot Pro vers un stockage privé sur o2switch, tout en conservant Supabase pour les données métier, les relations, les chemins logiques et les métadonnées.
+Déplacer les fichiers lourds de Pilot Pro vers un stockage privé o2switch, en conservant Supabase pour les données métier, les relations, les chemins logiques et les métadonnées.
 
-## Principes non négociables
+1. Aucun objet Supabase supprimé avant copie vérifiée, références migrées et accès réel validé.
+2. Aucun document client dans le webroot.
+3. Reproduire les autorisations actuelles : rôles, affectations SST, accès Premium, liens client et albums partagés, expiration et révocation.
+4. Migration reprenable, idempotente, journalisée, sans écrasement silencieux.
+5. Pas de push/merge sur `main` ni de déploiement pendant cette phase.
+6. Chaque objet est vérifié par taille et SHA-256.
+7. Retour arrière possible jusqu'à validation complète.
 
-1. Aucun objet Supabase n'est supprimé avant copie vérifiée, mise à jour des références et test de lecture par l'application.
-2. Aucun fichier client ne doit être publié sous le webroot.
-3. Les contrôles d'accès actuels (rôles, affectations, partages, expiration) doivent être conservés.
-4. La migration est incrémentale, idempotente, journalisée et reprenable.
-5. Le déploiement est séparé de la migration des données. Pas de push/merge sur `main` ni de déploiement automatique dans le cadre de la préparation.
-6. Chaque fichier est contrôlé par taille et SHA-256. Les erreurs sont isolées et rejouables.
-7. Le retour arrière doit rester possible tant que la bascule n'a pas été validée.
+## État du serveur o2switch constaté
 
-## Inventaire production observé
+- Application : `/home/foan8002/pp`
+- Passenger : `/home/foan8002/pp.delagraineaujardin.com/.htaccess`
+- Node Passenger : `/home/foan8002/nodevenv/pp/24/bin/node`
+- Version constatée en Terminal : Node v24.24.0
+- Entrée Nitro : `server/index.mjs`, preset `node-server`
+- Webroot inspecté : `/home/foan8002/public_html`
+- Stockage privé créé : `/home/foan8002/pp-private-storage`
+- Sous-répertoires : `objects`, `staging`, `quarantine`, `manifests`, `logs`
+- Permissions des répertoires : 700, propriétaire `foan8002:foan8002`
+- Vérification : stockage hors du webroot.
+- Espace disque disponible au diagnostic : environ 391 Go ; utilisation globale du volume 93 %.
 
-Inventaire SQL en lecture seule du projet de production `wdygsbmivqxvgkgpbrqc` :
+La préparation du répertoire est confirmée. Aucun fichier métier n'y a encore été transféré.
+
+## Inventaire Supabase production
+
+Projet `wdygsbmivqxvgkgpbrqc`. Les sept buckets sont privés (`public=false`). `chat-attachments` est vide.
 
 | Bucket | Objets | Octets |
 |---|---:|---:|
@@ -28,66 +42,105 @@ Inventaire SQL en lecture seule du projet de production `wdygsbmivqxvgkgpbrqc` :
 | client-premium | 42 | 51 530 695 |
 | ap-orders | 8 | 29 225 048 |
 | client-plannings | 16 | 5 857 610 |
+| chat-attachments | 0 | 0 |
 | **Total** | **7 056** | **1 468 768 999** |
 
-Les objets non rapprochés aux références DB actuellement inspectées ne sont pas déclarés orphelins et ne doivent pas être supprimés. Les chemins contenus dans les messages, pièces jointes, historiques, JSON, sauvegardes et partages nécessitent un inventaire exhaustif.
+Limites de buckets constatées : ap-orders 5 MiB PDF ; client-plannings 15 MiB PDF ; client-premium 25 MiB ; pp-backups 200 MiB ; les trois autres sans limite configurée.
 
-## Références identifiées à examiner/adapter
+### Politiques Storage constatées
 
-- `intervention_photos.storage_path`
-- `client_premium_documents.storage_path`
-- `interventions.pdf_storage_path` et `sent_pdf_storage_path`
-- `intervention_report_history.pdf_storage_path`
-- `ap_order_sends.pdf_path`
-- `clients.ceev_planning_path`
-- `worksite_sheets.photos`
-- `subcontractor_mission_photos.storage_path`
-- `client_messages.attachment_path`
-- `client_message_attachments.storage_path`
-- `pp_backup_runs.file_path`
-- `pp_full_backup_runs.folder`
+- `pp-backups` : admins uniquement pour toutes les opérations.
+- `intervention-reports` : lecture par membres approuvés ; upload authentifié avec propriétaire égal à l'utilisateur.
+- `chantier-photos` : lecture et upload authentifiés ; règle distincte de lecture des photos SST liées aux missions actives et prestataires affectés.
+- `client-premium` : lecture, insertion, mise à jour et suppression réservées aux éditeurs Premium.
+- Aucun bucket n'est public.
 
-Cette liste est une première cartographie, pas une preuve d'exhaustivité.
+La politique de lecture authentifiée sur `chantier-photos` est large dans la configuration actuelle. La migration ne doit ni l'élargir davantage ni la remplacer par des URLs publiques.
 
-## Architecture cible proposée
+## Références métier confirmées par requêtes SQL
 
-- Répertoire privé dédié, en dehors de `public_html` et de tout document root.
-- Service d'accès via le serveur Pilot Pro : authentification de la session, vérification des droits métier, streaming du fichier ou URL temporaire à durée courte.
-- Identifiant/chemin logique stable conservé en base ; métadonnées de stockage séparées (backend, clé, taille, MIME, SHA-256, état).
-- Journal de migration contenant bucket/source/key, cible, taille, empreinte, état, dates et erreurs.
-- Compatibilité transitoire : lecture depuis l'ancien Storage tant que l'objet n'est pas migré et validé.
-- Écriture double temporaire uniquement si nécessaire et après tests, avec une seule source de vérité clairement définie.
+| Table.colonne | Lignes avec chemin | Chemins distincts |
+|---|---:|---:|
+| intervention_photos.storage_path | 1 022 | 1 022 |
+| client_premium_documents.storage_path | 40 | 40 |
+| interventions.pdf_storage_path | 27 | 27 |
+| interventions.sent_pdf_storage_path | 27 | 27 |
+| intervention_report_history.pdf_storage_path | 88 | 32 |
+| ap_order_sends.pdf_path | 8 | 8 |
+| clients.ceev_planning_path | 12 | 12 |
+| subcontractor_mission_photos.storage_path | 0 | 0 |
+| client_messages.attachment_path | 1 | 1 |
+| client_message_attachments.storage_path | 0 | 0 |
+| worksite_sheets.photos (JSON non nul) | 19 lignes | à analyser récursivement |
 
-## Procédure de migration prévue
+Les références ne se résument pas à une correspondance univoque : les rapports historiques peuvent réutiliser les mêmes PDF, les photos sont aussi incluses dans les fonctions RPC de partage, et les chemins JSON doivent être inspectés. Les objets non rapprochés par ces colonnes ne sont pas déclarés orphelins.
 
-1. Diagnostic hôte : compte effectif, quotas disque/inodes, Node/PHP, Passenger, chemin réel de l'application, webroot, permissions, sauvegardes existantes.
-2. Préparation du stockage privé et d'un endpoint minimal avec tests d'accès négatifs/positifs.
-3. Inventaire exhaustif des objets et références, y compris les références indirectes et les politiques RLS.
-4. Génération d'un manifeste immuable par objet.
-5. Copie par lots avec reprise ; ne jamais écraser une cible différente sans comparaison.
-6. Vérification taille + SHA-256 source/cible ; marquer un objet migré uniquement après vérification.
-7. Tests des usages réels : galerie chantier, rapports, documents Premium, pièces jointes, planning, commandes, sous-traitants, partages et téléchargements.
-8. Bascule progressive des lectures puis des écritures, avec métriques et rollback.
-9. Période de rétention et contrôle des accès ; suppression de l'ancien Storage uniquement après décision distincte et validation exhaustive.
+Autres tables à inspecter : `pp_backup_runs.file_path`, `pp_full_backup_runs.folder`, et tout champ JSON, email, journal ou métadonnée contenant des chemins.
+
+## Audit du code applicatif
+
+Les accès Storage ne sont pas centralisés. Le code comporte notamment :
+- uploads navigateur directs vers `chantier-photos` et `client-premium` ;
+- URLs signées d'une heure, sept jours ou un an selon le cas ;
+- uploads signés pour les calendriers et pièces jointes client ;
+- accès serveur avec service role ;
+- téléchargements déclenchés par albums et jetons de partage ;
+- sauvegarde complète écrite dans `pp-backups`.
+
+Fichiers/appels identifiés à adapter : `src/lib/storage.ts`, `client-premium.ts`, `worksite.ts`, `interventions.ts`, `subcontractors.ts`, `report-history.ts`, `client-portal.functions.ts`, `share.functions.ts`, `album-share.functions.ts`, `ap-order-send.functions.ts`, `ai.functions.ts`, `messages.ts`, `premium-planning-import.server.ts`, `pp-full-backup.server.ts`, `pp-ca-backup.functions.ts`, ainsi que les composants d'upload/affichage correspondants.
+
+Le middleware `requireSupabaseAuth` vérifie le bearer token Supabase et fournit l'utilisateur authentifié. Les fonctions de partage public par jeton utilisent le service role et valident le jeton côté serveur. Une nouvelle API de fichiers devra intégrer explicitement ces deux modes d'accès ; elle ne doit pas faire confiance à un chemin ou un identifiant client fourni par le navigateur.
+
+## Outil de copie préparé
+
+Fichiers ajoutés sur la branche `chore/storage-migration-preparation` :
+- `scripts/storage-migration/migrate-storage.mjs`
+- `scripts/storage-migration/README.md`
+- `.github/workflows/storage-migration-validation.yml`
+
+Le script utilise uniquement les API Storage Supabase et les modules natifs Node. Par défaut, il inventorie. Avec `--copy`, il copie tous les buckets connus dans `~/pp-private-storage/objects/<bucket>/<chemin>`, vérifie la taille et SHA-256, journalise chaque objet dans un manifeste JSONL, et met en quarantaine une éventuelle cible locale différente. Il ne supprime ni ne modifie les sources Supabase.
+
+Configuration attendue sur le serveur : `~/.config/pp-storage-migration.env`, mode 600, contenant `SUPABASE_URL` et `SUPABASE_SERVICE_ROLE_KEY`. La clé service role ne doit jamais être committée ou envoyée dans le chat.
+
+Commande d'inventaire :
+```bash
+node scripts/storage-migration/migrate-storage.mjs
+```
+
+Commande de copie après contrôle de l'inventaire :
+```bash
+node scripts/storage-migration/migrate-storage.mjs --copy
+```
+
+L'outil n'a pas encore été exécuté sur le serveur : le dépôt source n'est pas directement monté dans le Terminal o2switch et aucun canal SSH/FTP distant n'est accessible à l'assistant dans cette session. Le script doit encore passer son contrôle Node 24 sur l'hôte avant transfert complet.
 
 ## Sauvegardes
 
-Le dépôt contient `scripts/o2switch/backup.php`, `scripts/backup/pp-backup.sh` et une crontab d'exemple. Ils doivent être audités et testés avant réutilisation. La sauvegarde quotidienne des données et la conservation d'au moins sept jours restent requises. Le bucket `pp-backups` contient des objets structurés : ses 5 482 objets ne sont pas considérés comme des fichiers isolés sans référence.
+Le script historique `scripts/o2switch/backup.php` copie mensuellement des objets Storage mais exclut explicitement `pp-backups`. Il applique aussi une rétention de sauvegardes par type. Le script `scripts/backup/pp-backup.sh` effectue des dumps Postgres, mais la documentation demande pg_dump 15+ ; la version observée sur l'hôte est 9.6.22 et ne doit pas être utilisée pour une sauvegarde Supabase moderne avant mise à niveau/validation.
 
-Le workflow `.github/workflows/backup-secours-nuit.yml` exclut explicitement `pp-backups` lors de la copie du Storage vers le projet de secours ; il faut donc vérifier la stratégie de restauration séparément.
+Les sauvegardes quotidiennes complètes existent dans `pp-backups` et doivent être conservées au moins sept jours. Toute modification de rétention doit préserver une restauration testée. Les 5 482 objets de ce bucket ne sont pas des orphelins.
 
-## Blocages et prérequis encore nécessaires
+## Étapes restant à réaliser
 
-- Le Terminal cPanel et SSH sont confirmés activés par le propriétaire, mais aucun canal d'exécution SSH/SFTP n'est exposé à l'assistant dans la session actuelle.
-- Le diagnostic en lecture seule de l'hôte doit être exécuté dans le Terminal cPanel et son résultat transmis pour connaître les quotas, chemins, versions et permissions réels.
-- Aucun secret d'accès ne doit être transmis dans le chat. Les secrets doivent être saisis directement dans l'environnement d'exécution sécurisé.
-- Le transfert réel des 1,47 Go ne peut pas commencer avant validation de l'espace disque disponible et du mécanisme de transfert sécurisé.
+1. Faire parvenir les scripts de cette branche au Terminal o2switch sans déployer l'application.
+2. Valider syntaxe et exécution d'inventaire sur Node 24.
+3. Copier les 7 056 objets (environ 1,47 Go), puis rapprocher manifeste, tailles et SHA-256.
+4. Compléter l'inventaire des références indirectes, notamment JSON, messages, historique, partages, exports et sauvegardes.
+5. Développer un service serveur privé : upload, lecture/stream, URL temporaire ou jeton révocable, suppression contrôlée, quotas et journalisation.
+6. Adapter chaque consommateur et producteur de fichiers, avec compatibilité de lecture Supabase pendant la transition.
+7. Tests automatiques et fonctionnels couvrant les rôles, clients, liens de partage, SST, Premium, emails, rapports, PDF, photos et sauvegardes.
+8. Déployer d'abord en mode compatibilité contrôlée, observer, puis basculer les écritures et lectures.
+9. Vérifier la restauration depuis o2switch et le rollback.
+10. Seulement après validation formelle, établir une politique de conservation/suppression des sources Supabase.
 
-## État
+## État actuel vérifié
 
-- Audit initial GitHub/Supabase : réalisé partiellement en lecture seule.
-- Modifications de production : aucune.
-- Objets supprimés : aucun.
-- Installation sur o2switch : non réalisée.
-- Migration des objets : non commencée.
-- Bascule : non réalisée.
+- Stockage privé o2switch préparé : **oui**.
+- Audit initial Storage/RLS et références : **partiel, élargi**.
+- Utilitaire de copie créé sur branche isolée : **oui**.
+- Tests Node de l'utilitaire sur l'hôte : **non**.
+- Copie physique des objets : **non**.
+- Service privé intégré à l'application : **non**.
+- Références DB migrées : **non**.
+- Déploiement production : **non**.
+- Suppression d'objets Supabase : **aucune**.
