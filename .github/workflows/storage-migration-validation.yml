@@ -9,6 +9,7 @@ on:
       - "src/lib/**"
       - "src/lib/private-file-access.server.ts"
       - "src/routes/api/**"
+      - "src/components/share/**"
       - "supabase/migrations/**"
       - "docs/storage-migration/**"
       - "src/lib/__tests__/private-storage.test.ts"
