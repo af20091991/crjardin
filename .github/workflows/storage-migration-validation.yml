@@ -29,8 +29,8 @@ jobs:
         run: bun install --frozen-lockfile
       - name: Private storage unit tests
         run: bun test src/lib/__tests__/private-storage.test.ts
-      - name: Application typecheck
-        run: bun run typecheck
+      - name: TypeScript validation
+        run: bunx tsc --noEmit
       - name: Syntax validation
         run: |
           node --check scripts/storage-migration/migrate-storage.mjs
