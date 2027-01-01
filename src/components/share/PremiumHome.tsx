@@ -243,9 +243,9 @@ export function PremiumExchange({
   async function sendRequest() {
     if (!message.trim() && !attachment) return;
     setSending(true);
+    let uploaded: { path: string; filename: string; size: number; type: string } | null = null;
+    let messageSaved = false;
     try {
-      let uploaded: { path: string; filename: string; size: number; type: string } | null = null;
-      let messageSaved = false;
       if (attachment) {
         const problem = attachmentError(attachment);
         if (problem) throw new Error(problem);
