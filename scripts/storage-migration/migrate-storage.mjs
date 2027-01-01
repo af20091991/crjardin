@@ -120,6 +120,8 @@ async function copyOne(base,key,item,manifestPath) {
     } catch(e) {
       if(e.code==="ENOENT") await rename(tmp,target); else throw e;
     }
+    const writtenHash=await hashFile(target);
+    if(writtenHash!==digest) throw Error("SHA-256 local différent après écriture pour "+item.bucket+"/"+item.key);
     await appendFile(manifestPath,JSON.stringify({bucket:item.bucket,key:item.key,bytes,sha256:digest,updated_at:item.updatedAt,status,metadata:item.metadata,verified_at:new Date().toISOString()})+"\n",{mode:0o600});
     return {bytes,status};
   } catch(e) { await rm(tmp,{force:true}).catch(()=>{}); throw e; }
