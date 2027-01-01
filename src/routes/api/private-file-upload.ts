@@ -79,6 +79,21 @@ export const Route = createFileRoute("/api/private-file-upload")({
           }
         }
 
+        const tokenDb = supabaseAdmin as unknown as {
+          from: (table: string) => {
+            select: (columns: string) => {
+              limit: (count: number) => PromiseLike<{ error: unknown }>;
+            };
+          };
+        };
+        const { error: tokenTableError } = await tokenDb
+          .from("private_file_access_tokens")
+          .select("id")
+          .limit(1);
+        if (tokenTableError) {
+          return Response.json({ error: "private_storage_unavailable" }, { status: 503 });
+        }
+
         try {
           const { putPrivateObjectStream } = await import("@/lib/private-storage.server");
           const stream = Readable.fromWeb(file.stream() as never);
