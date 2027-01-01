@@ -158,7 +158,7 @@ export const getPrivateWorksiteEmailUrl = createServerFn({ method: "POST" })
       parts[0] !== context.userId ||
       parts[1] !== "sst-mail" ||
       !/^[0-9a-f-]{36}$/i.test(parts[2]) ||
-      !/^fiche-methode-\\d+\.pdf$/i.test(parts[3])
+      !/^fiche-methode-\d+\.pdf$/i.test(parts[3])
     ) {
       throw new Error("Chemin de fiche méthode invalide");
     }
