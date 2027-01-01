@@ -24,6 +24,8 @@ type AdminDb = {
         path: string,
         expiresIn: number,
       ) => PromiseLike<{ data: { signedUrl: string } | null; error: { message: string } | null }>;
+      list: (prefix: string, options: { limit: number }) => PromiseLike<{ data: Array<{ name: string }> | null; error: { message: string } | null }>;
+      remove: (paths: string[]) => PromiseLike<{ error: { message: string } | null }>;
     };
   };
 };
@@ -215,4 +217,64 @@ export const getPrivateReportPhotoEmailUrl = createServerFn({ method: "POST" })
     if (!privateUrl) return null;
     const baseUrl = process.env.APP_BASE_URL || process.env.PUBLIC_APP_URL || "https://pp.delagraineaujardin.com";
     return { url: new URL(privateUrl, baseUrl).toString() };
+  });
+
+
+/** Remove every client-scoped private and legacy object before deleting a client record. */
+export const deleteClientPrivateStorage = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((data: { clientId: string }) => {
+    if (!/^[0-9a-f-]{36}$/i.test(data.clientId)) throw new Error("Client invalide");
+    return data;
+  })
+  .handler(async ({ data, context }): Promise<{ privateRemoved: number; legacyRemoved: number }> => {
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const db = supabaseAdmin as unknown as AdminDb;
+    const { data: client, error: clientError } = await db
+      .from("clients")
+      .select("id,user_id")
+      .eq("id", data.clientId)
+      .maybeSingle();
+    if (clientError || !client) throw new Error("Client introuvable");
+    if (client.user_id !== context.userId && !(await isAdmin(db, context.userId))) {
+      throw new Error("Accès refusé à ce client");
+    }
+
+    const buckets = ["chantier-photos", "client-premium", "client-plannings"] as const;
+    const { listPrivateObjects, removePrivateObject } = await import("@/lib/private-storage.server");
+    const { revokePrivateFileTokensForObject } = await import("@/lib/private-file-access.server");
+    let privateRemoved = 0;
+    let legacyRemoved = 0;
+
+    for (const bucket of buckets) {
+      let privateFiles: Awaited<ReturnType<typeof listPrivateObjects>> = [];
+      try {
+        privateFiles = await listPrivateObjects(bucket, data.clientId);
+      } catch (error) {
+        if (!(error instanceof Error) || !error.message.includes("PP_PRIVATE_STORAGE_ROOT")) throw error;
+      }
+      for (const file of privateFiles) {
+        await revokePrivateFileTokensForObject(bucket, file.path).catch(() => undefined);
+        try {
+          await removePrivateObject(bucket, file.path);
+          privateRemoved += 1;
+        } catch (error) {
+          if (!(error && typeof error === "object" && "code" in error && error.code === "ENOENT")) throw error;
+        }
+      }
+
+      const { data: files, error: listError } = await db.storage
+        .from(bucket)
+        .list(data.clientId, { limit: 1000 });
+      if (listError) throw listError;
+      const paths = (files ?? []).map((file) => `${data.clientId}/${file.name}`);
+      for (let offset = 0; offset < paths.length; offset += 100) {
+        const batch = paths.slice(offset, offset + 100);
+        const { error: removeError } = await db.storage.from(bucket).remove(batch);
+        if (removeError) throw removeError;
+        legacyRemoved += batch.length;
+      }
+    }
+
+    return { privateRemoved, legacyRemoved };
   });
