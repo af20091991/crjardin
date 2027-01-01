@@ -93,7 +93,6 @@ export async function putPrivateObject(bucket: string, key: string, bytes: Uint8
   if (LIMITS[bucket] && bytes.byteLength > LIMITS[bucket]) throw new Error("File exceeds bucket size limit");
   const root = rootDir();
   const parentReal = await ensureSafeParent(root, bucket, key);
-  const rootReal = await realpath(root);
   const safeTarget = path.join(parentReal, path.basename(target));
   const temp = path.join(parentReal, "." + path.basename(target) + "." + randomUUID() + ".tmp");
   const hash = createHash("sha256").update(bytes).digest("hex");
