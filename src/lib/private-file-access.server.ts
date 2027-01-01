@@ -197,6 +197,25 @@ async function assertShareCapabilityActive(capability: TokenRow): Promise<void> 
   }
 }
 
+/**
+ * Return a relative download URL only when the private copy and token registry
+ * are both available. Callers may safely retain their existing Supabase
+ * signed-URL fallback while the initial transfer is incomplete.
+ */
+export async function tryCreatePrivateFileUrl(
+  input: IssuePrivateFileTokenInput,
+): Promise<string | null> {
+  try {
+    const { openPrivateObject } = await import("@/lib/private-storage.server");
+    const file = await openPrivateObject(input.bucket, input.objectPath);
+    file.stream.destroy();
+    const capability = await issuePrivateFileToken(input);
+    return `/api/private-file?token=${encodeURIComponent(capability.token)}`;
+  } catch {
+    return null;
+  }
+}
+
 /** Revoke a capability by its raw token; only server-side callers may invoke this. */
 export async function revokePrivateFileToken(token: string): Promise<void> {
   if (!/^[A-Za-z0-9_-]{40,64}$/.test(token)) throw new Error("Lien de fichier invalide");
