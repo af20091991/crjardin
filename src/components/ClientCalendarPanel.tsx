@@ -47,6 +47,7 @@ export function ClientCalendarPanel({ client, canEdit }: { client: Client; canEd
         if (uploadError) throw new Error(`Import du PDF impossible : ${uploadError.message}`);
       }
       await finalizeCeevPlanningUpload({ data: { clientId: client.id, path: target.path, filename: file.name, size: file.size } });
+      finalized = true;
       await qc.invalidateQueries({ queryKey: ["client", client.id] });
       await qc.invalidateQueries({ queryKey: ["client-calendar-url", client.id] });
       toast.success("Calendrier enregistré");
