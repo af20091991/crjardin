@@ -239,11 +239,10 @@ async function main() {
             missing++;
           } else {
             try {
-              await assertNoSymlink(target);
               const guarded=await assertNoSymlink(target);
               const info=await lstat(guarded.target);
               if(info.isSymbolicLink() || !info.isFile() || info.size!==Number(prior.bytes) ||
-                 (Number.isFinite(Number(item.metadata.size)) && Number(item.metadata.size)!==info.size) ||
+                 (item.metadata.size != null && Number.isFinite(Number(item.metadata.size)) && Number(item.metadata.size)!==info.size) ||
                  await hashFile(guarded.target)!==prior.sha256) mismatches++;
               else resumed++;
             } catch { missing++; }
