@@ -21,6 +21,8 @@ jobs:
         with:
           node-version: "24"
       - name: Syntax validation
-        run: node --check scripts/storage-migration/migrate-storage.mjs
+        run: |
+          node --check scripts/storage-migration/migrate-storage.mjs
+          bash -n scripts/storage-migration/run-on-o2switch.sh
       - name: CLI help smoke test
         run: node scripts/storage-migration/migrate-storage.mjs --help
