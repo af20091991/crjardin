@@ -301,6 +301,8 @@ export async function replacePremiumDocumentFile(
     await supabase.storage.from(DOCS_BUCKET).remove([path]);
     throw new Error(`Impossible de remplacer le document : ${error.message}`);
   }
+  const { tryRemovePrivateFile } = await import("@/lib/private-file-client");
+  await tryRemovePrivateFile(DOCS_BUCKET, current.storage_path);
   await supabase.storage.from(DOCS_BUCKET).remove([current.storage_path]);
 }
 
