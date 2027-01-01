@@ -34,7 +34,7 @@ export const deleteUserAccount = createServerFn({ method: "POST" })
         supabaseAdmin.from("clients").select("id,ceev_planning_path").eq("user_id", data.userId),
         supabaseAdmin.from("client_premium_documents").select("storage_path").eq("user_id", data.userId),
         supabaseAdmin.from("subcontractor_mission_photos").select("storage_path").eq("user_id", data.userId),
-        supabaseAdmin.from("interventions").select("pdf_storage_path").eq("user_id", data.userId),
+        supabaseAdmin.from("interventions").select("pdf_storage_path,sent_pdf_storage_path").eq("user_id", data.userId),
         supabaseAdmin.from("intervention_report_history").select("pdf_storage_path").eq("user_id", data.userId),
       ]);
     const orderDb = supabaseAdmin as unknown as {
@@ -72,7 +72,7 @@ export const deleteUserAccount = createServerFn({ method: "POST" })
       "client-plannings": new Set((clients ?? []).map((client) => client.ceev_planning_path).filter((value): value is string => Boolean(value))),
       "ap-orders": new Set((orders ?? []).map((order) => order.pdf_path).filter((value): value is string => Boolean(value))),
       "intervention-reports": new Set([
-        ...(interventions ?? []).map((row) => row.pdf_storage_path),
+        ...(interventions ?? []).flatMap((row) => [row.pdf_storage_path, row.sent_pdf_storage_path]),
         ...(reportHistory ?? []).map((row) => row.pdf_storage_path),
       ].filter((value): value is string => Boolean(value))),
     };
