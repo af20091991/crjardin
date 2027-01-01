@@ -1,7 +1,7 @@
 /** Server-only private filesystem provider. Never import from browser code. */
 import { createHash, randomUUID } from "node:crypto";
 import { createReadStream } from "node:fs";
-import { link, lstat, mkdir, open, realpath, rm, unlink } from "node:fs/promises";
+import { link, lstat, mkdir, open, readdir, realpath, rename, rm, unlink } from "node:fs/promises";
 import path from "node:path";
 
 const BUCKETS = new Set(["ap-orders","chantier-photos","client-plannings","client-premium","intervention-reports","pp-backups"]);
@@ -242,6 +242,120 @@ export async function putPrivateObjectStream(
     await rm(temp, { force: true }).catch(() => undefined);
     throw error;
   }
+}
+
+/** Atomic replacement for controlled server-generated artifacts such as weekly backups. */
+export async function replacePrivateObject(
+  bucket: string,
+  key: string,
+  bytes: Uint8Array,
+  contentType?: string,
+) {
+  const target = safePath(bucket, key);
+  const ext = path.extname(key).toLowerCase();
+  const detected = TYPES[ext];
+  if (contentType && contentType.toLowerCase() !== detected) {
+    throw new Error("Content type does not match extension");
+  }
+  if (!bytes.byteLength) throw new Error("Empty files are not accepted");
+  if (LIMITS[bucket] && bytes.byteLength > LIMITS[bucket]) {
+    throw new Error("File exceeds bucket size limit");
+  }
+  assertFileSignature(ext, bytes.subarray(0, 16));
+  const root = rootDir();
+  const parentReal = await ensureSafeParent(root, bucket, key);
+  const safeTarget = path.join(parentReal, path.basename(target));
+  try {
+    const current = await lstat(safeTarget);
+    if (current.isSymbolicLink() || !current.isFile()) {
+      throw new Error("Cannot replace a non-regular private object");
+    }
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
+  }
+
+  const temp = path.join(parentReal, "." + path.basename(target) + "." + randomUUID() + ".tmp");
+  try {
+    const handle = await open(temp, "wx", 0o600);
+    try {
+      await handle.writeFile(bytes);
+      await handle.sync();
+    } finally {
+      await handle.close();
+    }
+    await rename(temp, safeTarget);
+    return {
+      bucket,
+      path: key,
+      size: bytes.byteLength,
+      sha256: createHash("sha256").update(bytes).digest("hex"),
+      contentType: detected,
+    };
+  } catch (error) {
+    await rm(temp, { force: true }).catch(() => undefined);
+    throw error;
+  }
+}
+
+/** List private objects under a controlled prefix (admin/backup use only). */
+export async function listPrivateObjects(bucket: string, prefix = "") {
+  if (!BUCKETS.has(bucket)) throw new Error("Unsupported private storage bucket");
+  if (
+    prefix.includes("\\") ||
+    prefix.includes("\0") ||
+    prefix.startsWith("/") ||
+    prefix.split("/").some((part) => part === "." || part === "..")
+  ) {
+    throw new Error("Invalid storage prefix");
+  }
+  const rootPath = rootDir();
+  let root: string;
+  try {
+    root = await realpath(rootPath);
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === "ENOENT") return [];
+    throw error;
+  }
+  await assertOutsideWebroot(root);
+  const bucketRoot = path.join(root, bucket);
+  const target = prefix ? path.join(bucketRoot, ...prefix.split("/").filter(Boolean)) : bucketRoot;
+  await assertNoSymlink(root, target);
+
+  async function walk(directory: string): Promise<Array<{ path: string; size: number; modifiedAt: string }>> {
+    let entries;
+    try {
+      entries = await readdir(directory, { withFileTypes: true });
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code === "ENOENT") return [];
+      throw error;
+    }
+    const results: Array<{ path: string; size: number; modifiedAt: string }> = [];
+    for (const entry of entries) {
+      const absolute = path.join(directory, entry.name);
+      const info = await lstat(absolute);
+      if (info.isSymbolicLink()) throw new Error("Symlinked storage path component is forbidden");
+      if (info.isDirectory()) {
+        results.push(...(await walk(absolute)));
+      } else if (info.isFile()) {
+        const resolved = await realpath(absolute);
+        if (!resolved.startsWith(root + path.sep)) throw new Error("Storage path escapes private root");
+        results.push({
+          path: path.relative(bucketRoot, resolved).split(path.sep).join("/"),
+          size: info.size,
+          modifiedAt: info.mtime.toISOString(),
+        });
+      }
+    }
+    return results;
+  }
+
+  const info = await lstat(target).catch((error: NodeJS.ErrnoException) => {
+    if (error.code === "ENOENT") return null;
+    throw error;
+  });
+  if (!info) return [];
+  if (info.isSymbolicLink() || !info.isDirectory()) throw new Error("Invalid private storage prefix");
+  return walk(target);
 }
 
 /** Caller must authorize the user/token before opening this stream. */
