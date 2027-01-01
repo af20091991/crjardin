@@ -42,6 +42,9 @@ create index if not exists private_file_access_tokens_expiry_idx
   where revoked_at is null;
 create index if not exists private_file_access_tokens_owner_idx
   on public.private_file_access_tokens (owner_user_id, created_at desc);
+create index if not exists private_file_access_tokens_object_idx
+  on public.private_file_access_tokens (bucket, object_path)
+  where revoked_at is null;
 
 alter table public.private_file_access_tokens enable row level security;
 revoke all on table public.private_file_access_tokens from anon, authenticated;
