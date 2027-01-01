@@ -36,27 +36,27 @@ describe("private filesystem storage", () => {
 
   test("refuses overwrites and path traversal", async () => {
     const storage = await setup();
-    const bytes = new TextEncoder().encode("image");
+    const bytes = new Uint8Array([0xff, 0xd8, 0xff, 0xd9]);
     await storage.putPrivateObject("chantier-photos", "photo.jpg", bytes, "image/jpeg");
     await expect(storage.putPrivateObject("chantier-photos", "photo.jpg", bytes, "image/jpeg")).rejects.toThrow();
     await expect(storage.putPrivateObject("chantier-photos", "../escape.jpg", bytes, "image/jpeg")).rejects.toThrow();
     await expect(storage.putPrivateObject("chantier-photos", "folder\\escape.jpg", bytes, "image/jpeg")).rejects.toThrow();
   });
 
-  test("enforces content type and bucket size limits", async () => {
+  test("rejects a file whose signature does not match its extension", async () => {\n    const storage = await setup();\n    await expect(storage.putPrivateObject("chantier-photos", "fake.jpg", new TextEncoder().encode("not an image"), "image/jpeg")).rejects.toThrow("signature");\n  });\n\n  test("enforces content type and bucket size limits", async () => {
     const storage = await setup();
     const pdf = new Uint8Array(1);
     await expect(storage.putPrivateObject("client-plannings", "plan.pdf", pdf, "image/jpeg")).rejects.toThrow();
     await expect(storage.putPrivateObject("client-plannings", "plan.pdf", new Uint8Array(15 * 1024 * 1024 + 1), "application/pdf")).rejects.toThrow();
   });
 
-  test("rejects symlinked parent directories and public webroot roots", async () => {
+  test("opens and removes a verified private object", async () => {\n    const storage = await setup();\n    const bytes = new Uint8Array([0xff, 0xd8, 0xff, 0xd9]);\n    await storage.putPrivateObject("chantier-photos", "photo.jpg", bytes, "image/jpeg");\n    const opened = await storage.openPrivateObject("chantier-photos", "photo.jpg");\n    const chunks: Buffer[] = [];\n    for await (const chunk of opened.stream) chunks.push(Buffer.from(chunk));\n    expect(Buffer.concat(chunks).equals(Buffer.from(bytes))).toBe(true);\n    await storage.removePrivateObject("chantier-photos", "photo.jpg");\n    await expect(storage.statPrivateObject("chantier-photos", "photo.jpg")).rejects.toThrow();\n  });\n\n  test("rejects symlinked parent directories and public webroot roots", async () => {
     const storage = await setup();
     const outside = await mkdtemp(path.join(tmpdir(), "pp-storage-outside-"));
     try {
       await mkdir(path.join(testRoot, "chantier-photos"), { recursive: true });
       await symlink(outside, path.join(testRoot, "chantier-photos", "linked"));
-      const bytes = new TextEncoder().encode("image");
+      const bytes = new Uint8Array([0xff, 0xd8, 0xff, 0xd9]);
       await expect(storage.putPrivateObject("chantier-photos", "linked/escape.jpg", bytes, "image/jpeg")).rejects.toThrow();
       const publicRoot = path.join(process.cwd(), "public", "pp-private-storage-test");
       process.env.PP_PRIVATE_STORAGE_ROOT = publicRoot;
