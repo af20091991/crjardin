@@ -1,7 +1,7 @@
 /** Server-only private filesystem provider. Never import from browser code. */
 import { createHash, randomUUID } from "node:crypto";
 import { constants } from "node:fs";
-import { link, lstat, mkdir, open, realpath, rm, unlink } from "node:fs/promises";
+import { link, lstat, mkdir, open, realpath, readdir, rm, unlink } from "node:fs/promises";
 import path from "node:path";
 
 const BUCKETS = new Set(["ap-orders","chantier-photos","client-plannings","client-premium","intervention-reports","pp-backups"]);
@@ -162,4 +162,49 @@ export async function removePrivateObject(bucket: string, key: string): Promise<
   const resolved = await realpath(target);
   if (!resolved.startsWith(root + path.sep)) throw new Error("Storage path escapes private root");
   await rm(resolved,{force:false});
+}
+
+/** Caller must authorize an administrator/backup operation before listing. */
+export async function listPrivateObjects(bucket: string, prefix = "") {
+  if (!BUCKETS.has(bucket)) throw new Error("Unsupported private storage bucket");
+  if (prefix.includes("\0") || prefix.includes("\\") || prefix.startsWith("/")) {
+    throw new Error("Invalid storage prefix");
+  }
+  const parts = prefix ? prefix.replace(/\/$/, "").split("/") : [];
+  if (parts.some((part) => !part || part === "." || part === "..")) {
+    throw new Error("Invalid storage prefix");
+  }
+  const root = await getPrivateRoot();
+  const bucketRoot = path.join(root, bucket);
+  const start = path.join(bucketRoot, ...parts);
+  await assertNoSymlink(root, start);
+  const results: Array<{path:string;size:number;modifiedAt:string}> = [];
+
+  async function walk(current: string, objectParts: string[]): Promise<void> {
+    let info;
+    try { info = await lstat(current); }
+    catch (error) {
+      if ((error as NodeJS.ErrnoException).code === "ENOENT") return;
+      throw error;
+    }
+    if (info.isSymbolicLink()) throw new Error("Symlinks are forbidden in private storage");
+    if (info.isFile()) {
+      if ((info.mode & 0o077) !== 0) throw new Error("Stored object permissions are too open");
+      results.push({path:objectParts.join("/"),size:info.size,modifiedAt:info.mtime.toISOString()});
+      return;
+    }
+    if (!info.isDirectory() || (info.mode & 0o777) !== 0o700) {
+      throw new Error("Unsafe private storage directory");
+    }
+    const names = (await readdir(current)).sort();
+    for (const name of names) {
+      if (!name || name === "." || name === ".." || name.includes("\0") || name.includes("\\")) {
+        throw new Error("Invalid private storage entry");
+      }
+      await walk(path.join(current, name), [...objectParts, name]);
+    }
+  }
+
+  await walk(start, parts);
+  return results.sort((a, b) => a.path.localeCompare(b.path));
 }
