@@ -31,7 +31,7 @@ do
     break
   fi
 done
-RAW="https://raw.githubusercontent.com/af20091991/crjardin/feat/o2switch-private-storage-current/scripts/storage-migration/migrate-storage.mjs"
+RAW="https://raw.githubusercontent.com/af20091991/crjardin/feat/o2switch-private-storage-latest-main/scripts/storage-migration/migrate-storage.mjs"
 SCRIPT="$TOOLS/migrate-storage.mjs"
 LOG="$STORAGE/logs/storage-migration-bootstrap-$(date +%Y%m%d-%H%M%S).log"
 COPY_LIMIT="${PP_STORAGE_MAX_NEW:-200}"
