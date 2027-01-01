@@ -122,13 +122,13 @@ export async function statPrivateObject(bucket: string, key: string) {
   await assertOutsideWebroot(root);
   await assertNoSymlink(root, target);
   const info = await lstat(target);
-  if (info.isSymbolicLink() || !info.isFile()) throw new Error("Stored object not found");
+  if (info.isSymbolicLink() || !info.isFile() || (info.mode & 0o077) !== 0) throw new Error("Stored object not found or permissions are too open");
   const resolved = await realpath(target);
   if (!resolved.startsWith(root + path.sep)) throw new Error("Storage path escapes private root");
   const handle = await open(resolved, constants.O_RDONLY | constants.O_NOFOLLOW);
   try {
     const openedInfo = await handle.stat();
-    if (!openedInfo.isFile()) throw new Error("Stored object not found");
+    if (!openedInfo.isFile() || (openedInfo.mode & 0o077) !== 0) throw new Error("Stored object not found or permissions are too open");
     const hash = createHash("sha256");
     for await (const chunk of handle.createReadStream({autoClose:false})) hash.update(chunk as Buffer);
     return {size:openedInfo.size, sha256:hash.digest("hex")};
@@ -147,7 +147,7 @@ export async function openPrivateObject(bucket: string, key: string) {
   if (!resolved.startsWith(root + path.sep)) throw new Error("Storage path escapes private root");
   const handle = await open(resolved, constants.O_RDONLY | constants.O_NOFOLLOW);
   const openedInfo = await handle.stat();
-  if (!openedInfo.isFile()) { await handle.close(); throw new Error("Stored object not found"); }
+  if (!openedInfo.isFile() || (openedInfo.mode & 0o077) !== 0) { await handle.close(); throw new Error("Stored object not found or permissions are too open"); }
   return {stream:handle.createReadStream(), size:openedInfo.size};
 }
 
@@ -158,7 +158,7 @@ export async function removePrivateObject(bucket: string, key: string): Promise<
   await assertOutsideWebroot(root);
   await assertNoSymlink(root, target);
   const info = await lstat(target);
-  if (info.isSymbolicLink() || !info.isFile()) throw new Error("Invalid stored object");
+  if (info.isSymbolicLink() || !info.isFile() || (info.mode & 0o077) !== 0) throw new Error("Invalid stored object");
   const resolved = await realpath(target);
   if (!resolved.startsWith(root + path.sep)) throw new Error("Storage path escapes private root");
   await rm(resolved,{force:false});
