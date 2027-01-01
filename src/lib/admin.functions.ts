@@ -79,16 +79,20 @@ export const deleteUserAccount = createServerFn({ method: "POST" })
 
     // Storage folders can contain attachments that are not represented by a dedicated DB row.
     for (const clientId of clientIds) {
-      const [{ data: premiumFiles }, { data: planningFiles }] = await Promise.all([
+      const [premiumListing, planningListing] = await Promise.all([
         supabaseAdmin.storage.from("client-premium").list(clientId, { limit: 1000 }),
         supabaseAdmin.storage.from("client-plannings").list(clientId, { limit: 1000 }),
       ]);
-      for (const file of premiumFiles ?? []) referenced["client-premium"].add(`${clientId}/${file.name}`);
-      for (const file of planningFiles ?? []) referenced["client-plannings"].add(`${clientId}/${file.name}`);
+      if (premiumListing.error || planningListing.error) {
+        throw premiumListing.error ?? planningListing.error;
+      }
+      for (const file of premiumListing.data ?? []) referenced["client-premium"].add(`${clientId}/${file.name}`);
+      for (const file of planningListing.data ?? []) referenced["client-plannings"].add(`${clientId}/${file.name}`);
     }
-    const { data: apOrderFiles } = await supabaseAdmin.storage
+    const { data: apOrderFiles, error: apOrderListError } = await supabaseAdmin.storage
       .from("ap-orders")
       .list(data.userId, { limit: 1000 });
+    if (apOrderListError) throw apOrderListError;
     for (const file of apOrderFiles ?? []) referenced["ap-orders"].add(`${data.userId}/${file.name}`);
 
     const { listPrivateObjects, removePrivateObject } = await import("@/lib/private-storage.server");
