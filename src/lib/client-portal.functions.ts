@@ -193,16 +193,16 @@ export const finalizeCeevPlanningUpload = createServerFn({ method: "POST" })
       .eq("id", data.clientId);
     if (saveError) {
       if (privateExists) {
-        const { tryRemovePrivateFile } = await import("@/lib/private-file-client");
-        await tryRemovePrivateFile(BUCKET, data.path);
+        const { removePrivateObject } = await import("@/lib/private-storage.server");
+        await removePrivateObject(BUCKET, data.path).catch(() => undefined);
       } else {
         await db.storage.from(BUCKET).remove([data.path]);
       }
       throw new Error(`PDF importé mais association impossible : ${saveError.message}`);
     }
     if (client.ceev_planning_path && client.ceev_planning_path !== data.path) {
-      const { tryRemovePrivateFile } = await import("@/lib/private-file-client");
-      await tryRemovePrivateFile(BUCKET, client.ceev_planning_path);
+      const { removePrivateObject } = await import("@/lib/private-storage.server");
+      await removePrivateObject(BUCKET, client.ceev_planning_path).catch(() => undefined);
       await db.storage.from(BUCKET).remove([client.ceev_planning_path]);
     }
     await resyncPremiumCalendar(db, data.clientId);
@@ -251,8 +251,8 @@ export const uploadCeevPlanning = createServerFn({ method: "POST" })
       throw new Error(`PDF importé mais association impossible : ${saveError.message}`);
     }
     if (client.ceev_planning_path) {
-      const { tryRemovePrivateFile } = await import("@/lib/private-file-client");
-      await tryRemovePrivateFile(BUCKET, client.ceev_planning_path);
+      const { removePrivateObject } = await import("@/lib/private-storage.server");
+      await removePrivateObject(BUCKET, client.ceev_planning_path).catch(() => undefined);
       await db.storage.from(BUCKET).remove([client.ceev_planning_path]);
     }
     await resyncPremiumCalendar(db, data.clientId);
