@@ -47,10 +47,11 @@ export const deleteUserAccount = createServerFn({ method: "POST" })
         };
       };
     };
-    const { data: orders } = await orderDb
+    const { data: orders, error: ordersError } = await orderDb
       .from("ap_order_sends")
       .select("pdf_path")
       .eq("sent_by", data.userId);
+    if (ordersError) throw ordersError;
     const clientIds = (clients ?? []).map((client) => client.id as string);
     const worksiteSheetIds = (sheets ?? []).map((sheet) => sheet.id as string);
     const legacyPhotoPaths = new Set<string>(
