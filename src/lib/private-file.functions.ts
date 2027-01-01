@@ -184,3 +184,33 @@ export const getPrivateWorksiteEmailUrl = createServerFn({ method: "POST" })
     const baseUrl = process.env.APP_BASE_URL || process.env.PUBLIC_APP_URL || "https://pp.delagraineaujardin.com";
     return { url: new URL(privateUrl, baseUrl).toString() };
   });
+
+
+/** Issue a one-year email link for a photo attached to a chantier report draft. */
+export const getPrivateReportPhotoEmailUrl = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((data: { path: string }) => {
+    if (!data.path || data.path.length > 1024 || data.path.includes("\\") || data.path.includes("\0")) {
+      throw new Error("Chemin de photo invalide");
+    }
+    return data;
+  })
+  .handler(async ({ data, context }): Promise<{ url: string } | null> => {
+    const prefix = `${context.userId}/rapport-chantier/`;
+    if (!data.path.startsWith(prefix) || data.path.split("/").length !== 3) {
+      throw new Error("Chemin de photo non autorisé");
+    }
+    const { tryCreatePrivateFileUrl } = await import("@/lib/private-file-access.server");
+    const privateUrl = await tryCreatePrivateFileUrl({
+      bucket: "chantier-photos",
+      objectPath: data.path,
+      ownerUserId: context.userId,
+      audience: "email",
+      purpose: "photo jointe au rapport de chantier",
+      expiresInSeconds: 60 * 60 * 24 * 365,
+      createdBy: context.userId,
+    });
+    if (!privateUrl) return null;
+    const baseUrl = process.env.APP_BASE_URL || process.env.PUBLIC_APP_URL || "https://pp.delagraineaujardin.com";
+    return { url: new URL(privateUrl, baseUrl).toString() };
+  });
