@@ -6,7 +6,7 @@ import path from "node:path";
 
 const BUCKETS = new Set(["ap-orders","chantier-photos","client-plannings","client-premium","intervention-reports","pp-backups"]);
 const LIMITS: Record<string, number> = {"ap-orders":5*1024*1024,"client-plannings":15*1024*1024,"client-premium":25*1024*1024,"pp-backups":200*1024*1024};
-const TYPES: Record<string,string> = {".jpg":"image/jpeg",".jpeg":"image/jpeg",".png":"image/png",".webp":"image/webp",".gif":"image/gif",".heic":"image/heic",".pdf":"application/pdf",".json":"application/json",".zip":"application/zip"};
+const TYPES: Record<string,string> = {".jpg":"image/jpeg",".jpeg":"image/jpeg",".png":"image/png",".webp":"image/webp",".gif":"image/gif",".heic":"image/heic",".pdf":"application/pdf",".json":"application/json",".zip":"application/zip",".xlsx":"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"};
 
 function rootDir(): string {
   const value = process.env.PP_PRIVATE_STORAGE_ROOT;
@@ -60,7 +60,7 @@ function hasExpectedSignature(ext: string, bytes: Uint8Array): boolean {
     case ".png": return starts(0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a);
     case ".gif": return ascii(0, "GIF87a") || ascii(0, "GIF89a");
     case ".webp": return ascii(0, "RIFF") && ascii(8, "WEBP");
-    case ".zip": return starts(0x50, 0x4b, 0x03, 0x04) || starts(0x50, 0x4b, 0x05, 0x06) || starts(0x50, 0x4b, 0x07, 0x08);
+    case ".zip":\n    case ".xlsx": return starts(0x50, 0x4b, 0x03, 0x04) || starts(0x50, 0x4b, 0x05, 0x06) || starts(0x50, 0x4b, 0x07, 0x08);
     case ".heic": return ascii(4, "ftyp") && (ascii(8, "heic") || ascii(8, "heix") || ascii(8, "mif1") || ascii(8, "hevc"));
     case ".json":
       try { JSON.parse(new TextDecoder("utf-8", {fatal:true}).decode(bytes)); return true; } catch { return false; }
