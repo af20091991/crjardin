@@ -239,6 +239,8 @@ export async function uploadPremiumDocument(
     .select()
     .single();
   if (error) {
+    const { tryRemovePrivateFile } = await import("@/lib/private-file-client");
+    await tryRemovePrivateFile(DOCS_BUCKET, path);
     await supabase.storage.from(DOCS_BUCKET).remove([path]);
     throw new Error(`Impossible d'enregistrer le document : ${error.message}`);
   }
