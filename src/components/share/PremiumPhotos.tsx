@@ -216,10 +216,14 @@ export function PremiumPhotos({
         added += 1;
       } catch (error) {
         if (target?.path) {
-          await supabase.storage
-            .from("chantier-photos")
-            .remove([target.path])
-            .catch(() => undefined);
+          const { tryRemoveSharedPrivateFile } = await import("@/lib/private-file-client");
+          const removedPrivately = await tryRemoveSharedPrivateFile(token, "chantier-photos", target.path).catch(() => false);
+          if (!removedPrivately) {
+            await supabase.storage
+              .from("chantier-photos")
+              .remove([target.path])
+              .catch(() => undefined);
+          }
         }
         toast.error(
           `« ${original.name} » : ${error instanceof Error ? error.message : "ajout impossible"}`,
