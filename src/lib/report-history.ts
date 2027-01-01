@@ -130,7 +130,15 @@ export async function archiveInterventionReport(
       report_generated_at: new Date().toISOString(),
     } as never)
     .eq("id", data.intervention.id);
-  if (updErr) throw updErr;
+  if (updErr) {
+    if (storedPrivately) {
+      const { tryRemovePrivateFile } = await import("@/lib/private-file-client");
+      await tryRemovePrivateFile("intervention-reports", storagePath);
+    } else {
+      await supabase.storage.from("intervention-reports").remove([storagePath]);
+    }
+    throw updErr;
+  }
 
   await logReportEvent(data.intervention.id, wasGeneratedBefore ? "regenerated" : "generated", {
     pdf_storage_path: storagePath,
