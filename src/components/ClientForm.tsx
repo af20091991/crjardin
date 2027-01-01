@@ -169,6 +169,7 @@ export function ClientForm({
       const target = await createCeevPlanningUpload({
         data: { clientId: client.id, filename: file.name, size: file.size },
       });
+      targetPath = target.path;
       const { tryUploadPrivateFile } = await import("@/lib/private-file-client");
       const storedPrivately = await tryUploadPrivateFile("client-plannings", target.path, file, file.name);
       if (!storedPrivately) {
