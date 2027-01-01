@@ -13,7 +13,6 @@ const MAX_TOKEN_LIFETIME_SECONDS = 60 * 60 * 24 * 366;
 
 type TokenRow = {
   id: string;
-  token_hash: string;
   bucket: string;
   object_path: string;
   owner_user_id: string | null;
@@ -108,7 +107,7 @@ export async function issuePrivateFileToken(input: IssuePrivateFileTokenInput) {
 export async function resolvePrivateFileToken(token: string): Promise<TokenRow> {
   if (!/^[A-Za-z0-9_-]{40,64}$/.test(token)) throw new Error("Lien de fichier invalide");
   const { data, error } = await table()
-    .select("id,token_hash,bucket,object_path,owner_user_id,audience,purpose,expires_at,revoked_at")
+    .select("id,bucket,object_path,owner_user_id,audience,purpose,expires_at,revoked_at")
     .eq("token_hash", digest(token))
     .maybeSingle();
   if (error) throw new Error(`Vérification du lien privé impossible : ${error.message}`);
