@@ -96,7 +96,8 @@ Le middleware `requireSupabaseAuth` vérifie le bearer token Supabase et fournit
 Fichiers ajoutés sur la branche `chore/storage-migration-preparation` :
 - `scripts/storage-migration/migrate-storage.mjs`
 - `scripts/storage-migration/README.md`
-- `scripts/storage-migration/VALIDATION.md`
+- `scripts/storage-migration/VALIDATION.md
+- `scripts/storage-migration/INTEGRITY.md``
 - `scripts/storage-migration/audit-references.sql` (requêtes en lecture seule)
 - `.github/workflows/storage-migration-validation.yml`
 
@@ -139,7 +140,7 @@ Les sauvegardes quotidiennes complètes existent dans `pp-backups` et doivent ê
 
 - Stockage privé o2switch préparé : **oui**.
 - Audit Storage/RLS et références : **étendu** ; 171 chemins JSON de fiches chantier ont été rapprochés avec succès de 171 objets `chantier-photos`.
-- Branche comparée à `main` : 10 commits en avance et 2 en retard au moment du contrôle ; uniquement six fichiers ajoutés dans le diff, aucun fichier applicatif modifié.
+- Le diff de préparation ajoute uniquement des outils et documents ; aucun fichier applicatif ni workflow de déploiement de production n'est modifié.
 - Utilitaire de copie créé sur branche isolée : **oui**.
 - Tests syntaxe et CLI sur GitHub Actions Node 24 : **réussis**.
 - Exécution/inventaire sur l'hôte o2switch : **non**.
