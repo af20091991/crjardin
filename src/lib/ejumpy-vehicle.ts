@@ -101,3 +101,31 @@ export async function createEjumpyVehicle(input: CreateVehicleInput): Promise<Ej
   }
   return vehicle;
 }
+
+export interface EjumpyParameter {
+  value: number;
+  unit: string;
+  provenance: string;
+  source: string;
+}
+
+/** Paramètre sourcé d'un véhicule (ex. consommation de référence), ou null s'il n'existe pas. */
+export async function getEjumpyParameter(
+  vehicleId: string,
+  key: string,
+): Promise<EjumpyParameter | null> {
+  const { data, error } = await supabase
+    .from("ejumpy_parameters")
+    .select("value, unit, provenance, source")
+    .eq("vehicle_id", vehicleId)
+    .eq("key", key)
+    .maybeSingle();
+  if (error) throw new Error(error.message);
+  if (!data) return null;
+  return {
+    value: Number(data.value),
+    unit: data.unit,
+    provenance: data.provenance,
+    source: data.source,
+  };
+}
