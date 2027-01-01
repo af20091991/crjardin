@@ -168,7 +168,9 @@ export const getPrivateWorksiteEmailUrl = createServerFn({ method: "POST" })
     const sheet = await exists(
       db.from("worksite_sheets").select("id").eq("id", parts[2]).eq("user_id", context.userId),
     );
-    if (!sheet) throw new Error("Fiche chantier introuvable ou accès refusé");
+    if (!sheet && !(await isAdmin(db, context.userId))) {
+      throw new Error("Fiche chantier introuvable ou accès refusé");
+    }
 
     const { tryCreatePrivateFileUrl } = await import("@/lib/private-file-access.server");
     const privateUrl = await tryCreatePrivateFileUrl({
