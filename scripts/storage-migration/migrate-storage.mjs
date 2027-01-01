@@ -15,13 +15,24 @@ import { Readable } from "node:stream";
 const BUCKETS = ["ap-orders","chantier-photos","chat-attachments","client-plannings","client-premium","intervention-reports","pp-backups"];
 const PAGE = 500, MIN_FREE = 2 * 1024 ** 3;
 const argv = process.argv.slice(2);
+const projectArg = argv.find(x => x.startsWith("--project="))?.slice(10) || "production";
 const copyMode = argv.includes("--copy");
 const bucketArg = argv.find(x => x.startsWith("--bucket="))?.slice(9);
 const maxNewArg = argv.find(x => x.startsWith("--max-new="))?.slice(10);
 const maxNew = maxNewArg === undefined ? 0 : Number(maxNewArg);
 const home = process.env.HOME || ".";
 const root = join(home, "pp-private-storage");
-const configPath = process.env.PP_STORAGE_MIGRATION_ENV || join(home, ".config/pp-storage-migration.env");
+const PROJECTS = {
+  production: { id: "wdygsbmivqxvgkgpbrqc", host: "wdygsbmivqxvgkgpbrqc.supabase.co", buckets: BUCKETS, namespace: "" },
+  "pp-secours": { id: "twvtczjoepbufltsqzzm", host: "twvtczjoepbufltsqzzm.supabase.co", buckets: BUCKETS.filter(x => x !== "pp-backups"), namespace: "pp-secours" },
+};
+const project = PROJECTS[projectArg];
+const configPath = process.env.PP_STORAGE_MIGRATION_ENV ||
+  (projectArg === "production"
+    ? join(home, ".config/pp-storage-migration.env")
+    : join(home, ".config/pp-storage-migration-secondary.env"));
+const objectRoot = project?.namespace ? join(root, "objects", project.namespace) : join(root, "objects");
+const manifestPrefix = "storage-migration-" + (project?.namespace ? project.namespace + "-" : "");
 
 function log(s) { process.stdout.write(new Date().toISOString() + " " + s + "\n"); }
 function fail(s) { console.error("ERREUR: " + s); process.exit(1); }
@@ -114,7 +125,7 @@ async function loadResumeIndex() {
 async function resumeOne(item, prior, manifestPath) {
   if(!prior || !["copied","already-identical","replaced-and-quarantined","resumed-verified"].includes(prior.status)) return false;
   if((prior.updated_at||null)!==(item.updatedAt||null) || !/^[a-f0-9]{64}$/.test(prior.sha256||"")) return false;
-  const target=join(root,"objects",item.bucket,...safeParts(item.key));
+  const target=join(objectRoot,item.bucket,...safeParts(item.key));
   try {
     const st=await lstat(target);
     if(!st.isFile() || st.isSymbolicLink() || st.size!==Number(prior.bytes)) return false;
@@ -165,16 +176,19 @@ async function main() {
     console.log("Usage: node scripts/storage-migration/migrate-storage.mjs [--copy] [--bucket=NAME] [--max-new=N]\nSans --copy : inventaire seulement. --copy : copie + SHA-256 avec reprise vérifiée. --max-new limite les nouvelles copies par exécution. Aucune suppression Supabase.");
     return;
   }
-  if(bucketArg && !BUCKETS.includes(bucketArg)) fail("Bucket inconnu: "+bucketArg);
+  if(!project) fail("--project doit être production ou pp-secours.");
+  if(bucketArg && !project.buckets.includes(bucketArg)) fail("Bucket inconnu pour "+projectArg+": "+bucketArg);
   if(maxNewArg !== undefined && (!Number.isSafeInteger(maxNew) || maxNew < 1)) fail("--max-new doit être un entier positif.");
   const {url,key}=await config();
-  const buckets=bucketArg?[bucketArg]:BUCKETS;
+  const host = new URL(url).host.toLowerCase();
+  if(host !== project.host) fail("La configuration "+configPath+" ne correspond pas au projet "+projectArg+" attendu ("+project.host+"). Aucun transfert lancé.");
+  const buckets=bucketArg?[bucketArg]:project.buckets;
   await Promise.all(["objects","staging","quarantine","manifests","logs"].map(d=>mkdir(join(root,d),{recursive:true,mode:0o700})));
   const fs=await statfs(root), free=Number(fs.bavail)*Number(fs.bsize);
-  log("Mode "+(copyMode?"COPIE AVEC SHA-256":"INVENTAIRE SEUL")+"; stockage "+root+"; libre "+free+" octets");
+  log("Projet "+projectArg+" ("+project.id+"); mode "+(copyMode?"COPIE AVEC SHA-256":"INVENTAIRE SEUL")+"; destination "+objectRoot+"; libre "+free+" octets");
   if(copyMode && free<MIN_FREE) fail("Espace libre inférieur à la réserve de sécurité de 2 Gio.");
   const stamp=new Date().toISOString().replace(/[:.]/g,"-");
-  const manifestPath=join(root,"manifests","storage-migration-"+stamp+".jsonl");
+  const manifestPath=join(root,"manifests",manifestPrefix+stamp+".jsonl");
   const handle=copyMode?await open(manifestPath,"a",0o600):null;
   const resumeIndex=copyMode?await loadResumeIndex():new Map();
   let total=0,totalBytes=0,copied=0,identical=0,resumed=0,errors=0,newObjects=0;
