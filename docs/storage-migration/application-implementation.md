@@ -10,7 +10,7 @@ The migration must be reversible. No Supabase object is deleted during developme
 
 This implementation branch is based on the current `main` branch, not the older preparation branch. The previous preparation branch had diverged from `main` (58 commits ahead and 4 behind at branch creation), so its migration-only files were copied onto a fresh branch to avoid basing application work on stale application code.
 
-Branch: `feat/o2switch-private-storage`.
+Branch: `feat/o2switch-private-storage-current` (recreated from the latest `main` so the branch has no commits missing from the current application baseline).
 
 ## Direct Storage consumers found in current main
 
@@ -93,10 +93,10 @@ A server-only filesystem provider now exists at `src/lib/private-storage.server.
 - validates relative object paths and rejects traversal, absolute paths, NUL bytes and backslashes;
 - checks path components for symlinks and verifies resolved paths remain under the private root;
 - writes with mode 0600 into a random temporary file, fsyncs, and uses an exclusive hard link so an existing object cannot be overwritten;
-- computes SHA-256, exposes server-side stat/open/remove primitives, and enforces the known PDF bucket limits;
+- computes SHA-256, exposes server-side stat/open/remove primitives, and enforces the known bucket size limits;\n- validates file signatures for the audited formats, including JPEG, PNG, WEBP, HEIC, PDF, JSON, ZIP and XLSX; the SQL audit found two XLSX files in `pp-backups`.
 - never creates public URLs or serves files itself.
 
-Focused Bun tests were added in `src/lib/__tests__/private-storage.test.ts` for SHA-256, write/read metadata, duplicate prevention, traversal, MIME mismatch and size limits. GitHub Actions run 53109829411 completed successfully: dependency installation, private storage unit tests, migration utility syntax, CLI smoke test and project-isolation guards all passed. A subsequent run (53109893734), including the public-webroot guard, also completed successfully; dependency installation, private storage tests, syntax validation, CLI smoke test and project-isolation guards all passed. The run 53111105578 also succeeded after the symlink test was corrected.
+Focused Bun tests were added in `src/lib/__tests__/private-storage.test.ts` for SHA-256, write/read metadata, duplicate prevention, traversal, symlink rejection, MIME mismatch, file signatures, streaming reads, deletion, size limits and XLSX backup objects. GitHub Actions run 53109829411 completed successfully: dependency installation, private storage unit tests, migration utility syntax, CLI smoke test and project-isolation guards all passed. A subsequent run (53109893734), including the public-webroot guard, also completed successfully; dependency installation, private storage tests, syntax validation, CLI smoke test and project-isolation guards all passed. The run 53111105578 also succeeded after the symlink test was corrected.
 
 This is deliberately a provider prototype, not an application cutover. No existing browser or server Storage consumer has been switched to it. Authorization, opaque download-token issuance, signed-link compatibility and consumer-by-consumer migration remain mandatory before it can be used by production.
 
@@ -111,3 +111,12 @@ La suite CI 53111105578 a réussi les tests du provider, la syntaxe du script de
 ## Validation boundary
 
 The successful CI runs validate the isolated provider prototype and migration utility only. They do not prove full application compatibility, authorization correctness, production storage parity, or a successful o2switch transfer. The provider currently accepts an in-memory `Uint8Array`; a production integration still needs streaming upload handling and all existing Storage consumers must be migrated behind authenticated server functions. No production deployment has been attempted.
+
+
+## Latest branch validation
+
+The implementation work has been carried onto `feat/o2switch-private-storage-current`, based on the latest `main` commit `f93c6fc8206035f1ac21ae7782ba09c04eaf5ad1`. The branch is currently 22 commits ahead and zero behind `main`; no PR or merge has been created.
+
+Run 53114100073 passed all existing focused checks after adding XLSX support: dependency installation, private-storage tests, migration script syntax, shell syntax, CLI help and project-isolation guards. The workflow was then extended to include the repository TypeScript check, ESLint and production build; run 53114193869 is validating those additional checks.
+
+The provider remains an isolated server-side primitive. It is not yet a production storage service: no browser or server consumer has been redirected, and there is no authenticated download/upload boundary or revocable token system.
