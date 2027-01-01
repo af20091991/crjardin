@@ -173,7 +173,7 @@ async function copyOne(base,key,item,manifestPath) {
 
 async function main() {
   if(argv.includes("--help")) {
-    console.log("Usage: node scripts/storage-migration/migrate-storage.mjs [--copy] [--bucket=NAME] [--max-new=N]\nSans --copy : inventaire seulement. --copy : copie + SHA-256 avec reprise vérifiée. --max-new limite les nouvelles copies par exécution. Aucune suppression Supabase.");
+    console.log("Usage: node scripts/storage-migration/migrate-storage.mjs [--project=production|pp-secours] [--copy] [--bucket=NAME] [--max-new=N]\nSans --copy : inventaire uniquement. --copy : copie + SHA-256 avec reprise vérifiée. --max-new limite les nouveaux transferts. pp-secours utilise une configuration et un namespace séparés. Aucune suppression Supabase.");
     return;
   }
   if(!project) fail("--project doit être production ou pp-secours.");
