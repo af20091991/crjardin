@@ -437,6 +437,16 @@ export const getSharedMessageAttachmentUrl = createServerFn({ method: "POST" })
       attachment_name: string | null;
     } | null;
     if (!found?.attachment_path) throw new Error("Aucune pièce jointe");
+    const { tryCreatePrivateFileUrl } = await import("@/lib/private-file-access.server");
+    const privateUrl = await tryCreatePrivateFileUrl({
+      bucket: PREMIUM_BUCKET,
+      objectPath: found.attachment_path,
+      audience: "share-token",
+      resource: { type: "client", id: client.id, token: data.token },
+      purpose: "espace client — pièce jointe",
+      expiresInSeconds: 60 * 60,
+    });
+    if (privateUrl) return { url: privateUrl };
     const { data: signed, error } = await supabaseAdmin.storage
       .from(PREMIUM_BUCKET)
       .createSignedUrl(found.attachment_path, 60 * 60);
@@ -674,10 +684,21 @@ export const getSharedPremium = createServerFn({ method: "GET" })
         .maybeSingle();
       // Une photo retirée du CR ne doit plus apparaître en couverture côté client.
       if (photo?.storage_path && photo.include_in_report) {
-        const { data: signed } = await supabaseAdmin.storage
-          .from(BUCKET)
-          .createSignedUrl(photo.storage_path, PREMIUM_URL_SECONDS);
-        coverPhotoUrl = signed?.signedUrl ?? null;
+        const { tryCreatePrivateFileUrl } = await import("@/lib/private-file-access.server");
+        coverPhotoUrl = await tryCreatePrivateFileUrl({
+          bucket: BUCKET,
+          objectPath: photo.storage_path,
+          audience: "share-token",
+          resource: { type: "client", id: client.id, token: data.token },
+          purpose: "espace Premium — photo de couverture",
+          expiresInSeconds: PREMIUM_URL_SECONDS,
+        });
+        if (!coverPhotoUrl) {
+          const { data: signed } = await supabaseAdmin.storage
+            .from(BUCKET)
+            .createSignedUrl(photo.storage_path, PREMIUM_URL_SECONDS);
+          coverPhotoUrl = signed?.signedUrl ?? null;
+        }
       }
     }
     if (!coverPhotoUrl) {
@@ -695,10 +716,21 @@ export const getSharedPremium = createServerFn({ method: "GET" })
           .eq("id", coverDocumentId)
           .maybeSingle();
         if (doc?.storage_path) {
-          const { data: signed } = await supabaseAdmin.storage
-            .from(PREMIUM_BUCKET)
-            .createSignedUrl(doc.storage_path, PREMIUM_URL_SECONDS);
-          coverPhotoUrl = signed?.signedUrl ?? null;
+          const { tryCreatePrivateFileUrl } = await import("@/lib/private-file-access.server");
+          coverPhotoUrl = await tryCreatePrivateFileUrl({
+            bucket: PREMIUM_BUCKET,
+            objectPath: doc.storage_path,
+            audience: "share-token",
+            resource: { type: "client", id: client.id, token: data.token },
+            purpose: "espace Premium — document de couverture",
+            expiresInSeconds: PREMIUM_URL_SECONDS,
+          });
+          if (!coverPhotoUrl) {
+            const { data: signed } = await supabaseAdmin.storage
+              .from(PREMIUM_BUCKET)
+              .createSignedUrl(doc.storage_path, PREMIUM_URL_SECONDS);
+            coverPhotoUrl = signed?.signedUrl ?? null;
+          }
         }
       }
     }
@@ -762,12 +794,27 @@ export const getSharedPremium = createServerFn({ method: "GET" })
     const docPaths = syncedDocuments.map((d) => d.storage_path);
     const docUrlMap = new Map<string, string>();
     if (docPaths.length > 0) {
-      const { data: signed } = await supabaseAdmin.storage
-        .from(PREMIUM_BUCKET)
-        .createSignedUrls(docPaths, PREMIUM_URL_SECONDS);
-      (signed ?? []).forEach((s) => {
-        if (s.path && s.signedUrl) docUrlMap.set(s.path, s.signedUrl);
-      });
+      const { tryCreatePrivateFileUrl } = await import("@/lib/private-file-access.server");
+      for (const storagePath of [...new Set(docPaths)]) {
+        const privateUrl = await tryCreatePrivateFileUrl({
+          bucket: PREMIUM_BUCKET,
+          objectPath: storagePath,
+          audience: "share-token",
+          resource: { type: "client", id: client.id, token: data.token },
+          purpose: "espace Premium — document",
+          expiresInSeconds: PREMIUM_URL_SECONDS,
+        });
+        if (privateUrl) docUrlMap.set(storagePath, privateUrl);
+      }
+      const fallbackPaths = [...new Set(docPaths)].filter((storagePath) => !docUrlMap.has(storagePath));
+      if (fallbackPaths.length > 0) {
+        const { data: signed } = await supabaseAdmin.storage
+          .from(PREMIUM_BUCKET)
+          .createSignedUrls(fallbackPaths, PREMIUM_URL_SECONDS);
+        (signed ?? []).forEach((s) => {
+          if (s.path && s.signedUrl) docUrlMap.set(s.path, s.signedUrl);
+        });
+      }
     }
 
     const { data: latestGardenReport } = await supabaseAdmin
