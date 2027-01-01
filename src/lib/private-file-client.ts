@@ -72,3 +72,30 @@ export async function tryRemovePrivateFile(
   if (!response.ok) throw new Error("Suppression du fichier privé impossible.");
   return true;
 }
+
+/** Share-token upload bridge; false means the private migration is not active yet. */
+export async function tryUploadSharedPrivateFile(
+  token: string,
+  bucket: "chantier-photos" | "client-premium",
+  path: string,
+  file: File,
+): Promise<boolean> {
+  const form = new FormData();
+  form.set("token", token);
+  form.set("bucket", bucket);
+  form.set("path", path);
+  form.set("file", file);
+  const response = await fetch("/api/private-file-upload-share", {
+    method: "POST",
+    body: form,
+  });
+  const result = (await response.json().catch(() => ({}))) as { error?: string };
+  if (
+    (response.status === 503 && result.error === "private_storage_unavailable") ||
+    (response.status === 415 && result.error === "unsupported_file_type")
+  ) {
+    return false;
+  }
+  if (!response.ok) throw new Error("Échec de l'envoi du fichier privé.");
+  return true;
+}
