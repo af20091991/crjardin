@@ -119,14 +119,6 @@ export const Route = createFileRoute("/api/private-file-upload-share")({
         if (parts.length !== 2 || parts[0] !== client.id || !/^client-[a-z0-9-]+\.[a-z0-9]{2,8}$/i.test(parts[1])) {
           return Response.json({ error: "invalid_path" }, { status: 400 });
         }
-        if (bucket === "client-premium") {
-          const { data: premium } = await supabaseAdmin
-            .from("client_premium")
-            .select("enabled")
-            .eq("client_id", client.id)
-            .maybeSingle();
-          if (!premium?.enabled) return Response.json({ error: "premium_disabled" }, { status: 403 });
-        }
         try {
           const { revokePrivateFileTokensForObject } = await import("@/lib/private-file-access.server");
           await revokePrivateFileTokensForObject(bucket, objectPath).catch(() => undefined);
