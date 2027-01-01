@@ -40,6 +40,18 @@ describe("private filesystem storage", () => {
     await expect(storage.putPrivateObject("chantier-photos", "folder\\escape.jpg", bytes, "image/jpeg")).rejects.toThrow();
   });
 
+  test("accepts existing XLSX backup objects with the Office MIME type", async () => {
+    const storage = await setup();
+    const xlsxHeader = new Uint8Array([0x50, 0x4b, 0x03, 0x04, 0x14, 0x00]);
+    const result = await storage.putPrivateObject(
+      "pp-backups",
+      "backup.xlsx",
+      xlsxHeader,
+      "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+    );
+    expect(result.contentType).toBe("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
+  });
+
   test("rejects a file whose signature does not match its extension", async () => {
     const storage = await setup();
     await expect(storage.putPrivateObject("chantier-photos", "fake.jpg", new TextEncoder().encode("not an image"), "image/jpeg")).rejects.toThrow("signature");
