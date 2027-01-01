@@ -103,9 +103,6 @@ export const sendApSupplierOrder = createServerFn({ method: "POST" })
           if (privateUrl) {
             const baseUrl = process.env.APP_BASE_URL || process.env.PUBLIC_APP_URL || "https://pp.delagraineaujardin.com";
             pdfUrl = new URL(privateUrl, baseUrl).toString();
-          } else {
-            const { removePrivateObject } = await import("@/lib/private-storage.server");
-            await removePrivateObject("ap-orders", pdfPath).catch(() => undefined);
           }
         } catch (error) {
           if (!(error instanceof Error) || !error.message.includes("PP_PRIVATE_STORAGE_ROOT")) throw error;
