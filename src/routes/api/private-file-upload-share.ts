@@ -94,6 +94,55 @@ export const Route = createFileRoute("/api/private-file-upload-share")({
           return Response.json({ error: "upload_rejected" }, { status: 400 });
         }
       },
+      DELETE: async ({ request }) => {
+        let input: { token?: string; bucket?: string; path?: string };
+        try {
+          input = (await request.json()) as { token?: string; bucket?: string; path?: string };
+        } catch {
+          return Response.json({ error: "invalid_json" }, { status: 400 });
+        }
+        const token = input.token ?? "";
+        const bucket = input.bucket ?? "";
+        const objectPath = input.path ?? "";
+        if (!/^[0-9a-f-]{36}$/i.test(token) || !["chantier-photos", "client-premium"].includes(bucket)) {
+          return Response.json({ error: "invalid_share" }, { status: 404 });
+        }
+        const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+        const { data: client, error: clientError } = await supabaseAdmin
+          .from("clients")
+          .select("id,espace_client_suspendu")
+          .eq("share_token", token)
+          .maybeSingle();
+        if (clientError || !client) return Response.json({ error: "invalid_share" }, { status: 404 });
+        if (client.espace_client_suspendu) return Response.json({ error: "share_suspended" }, { status: 403 });
+        const parts = objectPath.split("/");
+        if (parts.length !== 2 || parts[0] !== client.id || !/^client-[a-z0-9-]+\.[a-z0-9]{2,8}$/i.test(parts[1])) {
+          return Response.json({ error: "invalid_path" }, { status: 400 });
+        }
+        if (bucket === "client-premium") {
+          const { data: premium } = await supabaseAdmin
+            .from("client_premium")
+            .select("enabled")
+            .eq("client_id", client.id)
+            .maybeSingle();
+          if (!premium?.enabled) return Response.json({ error: "premium_disabled" }, { status: 403 });
+        }
+        try {
+          const { removePrivateObject } = await import("@/lib/private-storage.server");
+          await removePrivateObject(bucket, objectPath);
+          return Response.json({ ok: true }, { status: 200, headers: { "Cache-Control": "no-store" } });
+        } catch (error) {
+          const code = error && typeof error === "object" && "code" in error
+            ? String((error as { code: unknown }).code)
+            : "";
+          const message = error instanceof Error ? error.message : "";
+          if (code === "ENOENT") return Response.json({ error: "not_found" }, { status: 404 });
+          if (message.includes("PP_PRIVATE_STORAGE_ROOT")) {
+            return Response.json({ error: "private_storage_unavailable" }, { status: 503 });
+          }
+          return Response.json({ error: "delete_rejected" }, { status: 400 });
+        }
+      },
     },
   },
 });
