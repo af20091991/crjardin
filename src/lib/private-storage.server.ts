@@ -8,6 +8,12 @@ const BUCKETS = new Set(["ap-orders","chantier-photos","client-plannings","clien
 const LIMITS: Record<string, number> = {"ap-orders":5*1024*1024,"client-plannings":15*1024*1024,"client-premium":25*1024*1024,"pp-backups":200*1024*1024};
 const TYPES: Record<string,string> = {".jpg":"image/jpeg",".jpeg":"image/jpeg",".png":"image/png",".webp":"image/webp",".gif":"image/gif",".heic":"image/heic",".heif":"image/heif",".pdf":"application/pdf",".json":"application/json",".zip":"application/zip",".xlsx":"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",".xls":"application/vnd.ms-excel",".docx":"application/vnd.openxmlformats-officedocument.wordprocessingml.document",".doc":"application/msword",".pptx":"application/vnd.openxmlformats-officedocument.presentationml.presentation",".csv":"text/csv",".txt":"text/plain"};
 
+function assertPrivateWritesEnabled(): void {
+  if (process.env.PP_PRIVATE_STORAGE_WRITES_ENABLED !== "true") {
+    throw new Error("PP_PRIVATE_STORAGE_WRITES_DISABLED");
+  }
+}
+
 function rootDir(): string {
   const value = process.env.PP_PRIVATE_STORAGE_ROOT;
   if (!value || !path.isAbsolute(value)) throw new Error("PP_PRIVATE_STORAGE_ROOT must be an absolute private directory");
@@ -170,6 +176,7 @@ async function assertNoSymlink(root: string, target: string): Promise<void> {
 }
 
 export async function putPrivateObject(bucket: string, key: string, bytes: Uint8Array, contentType?: string) {
+  assertPrivateWritesEnabled();
   const target = safePath(bucket, key);
   const ext = path.extname(key).toLowerCase();
   const detected = TYPES[ext];
@@ -215,6 +222,7 @@ export async function putPrivateObjectStream(
   source: AsyncIterable<Uint8Array>,
   contentType?: string,
 ) {
+  assertPrivateWritesEnabled();
   const target = safePath(bucket, key);
   const detected = TYPES[path.extname(key).toLowerCase()];
   if (contentType && contentType.toLowerCase() !== detected) {
@@ -262,6 +270,7 @@ export async function replacePrivateObject(
   bytes: Uint8Array,
   contentType?: string,
 ) {
+  assertPrivateWritesEnabled();
   const target = safePath(bucket, key);
   const ext = path.extname(key).toLowerCase();
   const detected = TYPES[ext];
