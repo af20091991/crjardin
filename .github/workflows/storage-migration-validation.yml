@@ -92,6 +92,15 @@ jobs:
           fi
       - name: TypeScript validation
         run: bun run typecheck
+      - name: Format changed storage TypeScript files
+        run: bunx prettier --write src/lib/private-storage.server.ts src/lib/__tests__/private-storage.test.ts
+      - name: Upload formatted storage source
+        uses: actions/upload-artifact@v4
+        with:
+          name: formatted-private-storage
+          path: |
+            src/lib/private-storage.server.ts
+            src/lib/__tests__/private-storage.test.ts
       - name: ESLint validation for changed TypeScript files
         run: bunx eslint src/lib/private-storage.server.ts src/lib/__tests__/private-storage.test.ts
       - name: Production build
