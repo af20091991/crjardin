@@ -56,9 +56,21 @@ describe("private filesystem storage", () => {
     ).rejects.toThrow("File exceeds bucket size limit");
   });
 
+  test("rejects content whose signature does not match its extension", async () => {
+    const storage = await setup();
+    await expect(
+      storage.putPrivateObject(
+        "chantier-photos",
+        "not-a-photo.jpg",
+        new TextEncoder().encode("this is not a jpeg"),
+        "image/jpeg",
+      ),
+    ).rejects.toThrow("File content does not match extension");
+  });
+
   test("refuses overwrites and path traversal", async () => {
     const storage = await setup();
-    const bytes = new TextEncoder().encode("image");
+    const bytes = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10, 0x4a, 0x46]);
     await storage.putPrivateObject("chantier-photos", "photo.jpg", bytes, "image/jpeg");
     await expect(storage.putPrivateObject("chantier-photos", "photo.jpg", bytes, "image/jpeg")).rejects.toThrow();
     await expect(storage.putPrivateObject("chantier-photos", "../escape.jpg", bytes, "image/jpeg")).rejects.toThrow();
@@ -70,7 +82,7 @@ describe("private filesystem storage", () => {
     const pdf = new Uint8Array(1);
     await expect(storage.putPrivateObject("client-plannings", "plan.pdf", pdf, "image/jpeg")).rejects.toThrow();
     await expect(storage.putPrivateObject("client-plannings", "plan.pdf", new Uint8Array(15 * 1024 * 1024 + 1), "application/pdf")).rejects.toThrow();
-    const workbook = new TextEncoder().encode("xlsx test");
+    const workbook = new Uint8Array([0x50, 0x4b, 0x03, 0x04, 0x14, 0x00, 0x00, 0x00]);
     const backup = await storage.putPrivateObject(
       "pp-backups",
       "ca/Backup_CA_2027-S01.xlsx",
