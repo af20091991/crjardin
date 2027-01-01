@@ -370,8 +370,7 @@ export async function listPrivateObjects(bucket: string, prefix = "") {
 /** Caller must authorize the user/token before opening this stream. */
 export async function openPrivateObject(bucket: string, key: string) {
   const target = safePath(bucket,key);
-  const root = await realpath(rootDir());
-  await assertOutsideWebroot(root);
+  const root = await resolvePrivateRoot();
   await assertNoSymlink(root, target);
   const info = await lstat(target);
   if (info.isSymbolicLink() || !info.isFile()) throw new Error("Stored object not found");
@@ -383,8 +382,7 @@ export async function openPrivateObject(bucket: string, key: string) {
 /** Caller must check that no live database reference remains before removal. */
 export async function removePrivateObject(bucket: string, key: string): Promise<void> {
   const target = safePath(bucket,key);
-  const root = await realpath(rootDir());
-  await assertOutsideWebroot(root);
+  const root = await resolvePrivateRoot();
   await assertNoSymlink(root, target);
   const info = await lstat(target);
   if (info.isSymbolicLink() || !info.isFile()) throw new Error("Invalid stored object");
