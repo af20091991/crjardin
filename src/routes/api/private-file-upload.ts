@@ -42,7 +42,7 @@ export const Route = createFileRoute("/api/private-file-upload")({
         const file = form.get("file");
         if (
           !(file instanceof File) ||
-          !["chantier-photos", "client-premium", "intervention-reports"].includes(bucket) ||
+          !["chantier-photos", "client-premium", "intervention-reports", "client-plannings"].includes(bucket) ||
           !objectPath
         ) {
           return Response.json({ error: "invalid_upload" }, { status: 400 });
@@ -75,6 +75,25 @@ export const Route = createFileRoute("/api/private-file-upload")({
             return Response.json({ error: "client_not_owned" }, { status: 403 });
           }
           if (parts.length !== 2) return Response.json({ error: "invalid_path" }, { status: 400 });
+        } else if (bucket === "client-plannings") {
+          const parts = objectPath.split("/");
+          if (parts.length !== 2 || !/^planning-\d+\.pdf$/i.test(parts[1])) {
+            return Response.json({ error: "invalid_path" }, { status: 400 });
+          }
+          const { data: client } = await supabaseAdmin
+            .from("clients")
+            .select("id,user_id")
+            .eq("id", parts[0])
+            .maybeSingle();
+          const { data: adminRole } = await supabaseAdmin
+            .from("user_roles")
+            .select("role")
+            .eq("user_id", userId)
+            .eq("role", "admin")
+            .maybeSingle();
+          if (!client || (client.user_id !== userId && adminRole?.role !== "admin")) {
+            return Response.json({ error: "client_not_owned" }, { status: 403 });
+          }
         } else {
           const parts = objectPath.split("/");
           if (parts.length !== 3 || parts[0] !== userId || !/^[0-9a-f-]{36}$/i.test(parts[1]) || !parts[2].toLowerCase().endsWith(".pdf")) {
@@ -160,7 +179,7 @@ export const Route = createFileRoute("/api/private-file-upload")({
         }
         const bucket = input.bucket ?? "";
         const objectPath = input.path ?? "";
-        if (!["chantier-photos", "client-premium", "intervention-reports"].includes(bucket) || !objectPath) {
+        if (!["chantier-photos", "client-premium", "intervention-reports", "client-plannings"].includes(bucket) || !objectPath) {
           return Response.json({ error: "invalid_path" }, { status: 400 });
         }
 
@@ -172,6 +191,25 @@ export const Route = createFileRoute("/api/private-file-upload")({
         } else if (bucket === "client-premium") {
           const parts = objectPath.split("/");
           if (parts.length !== 2) return Response.json({ error: "invalid_path" }, { status: 400 });
+          const { data: client } = await supabaseAdmin
+            .from("clients")
+            .select("id,user_id")
+            .eq("id", parts[0])
+            .maybeSingle();
+          const { data: adminRole } = await supabaseAdmin
+            .from("user_roles")
+            .select("role")
+            .eq("user_id", userId)
+            .eq("role", "admin")
+            .maybeSingle();
+          if (!client || (client.user_id !== userId && adminRole?.role !== "admin")) {
+            return Response.json({ error: "client_not_owned" }, { status: 403 });
+          }
+        } else if (bucket === "client-plannings") {
+          const parts = objectPath.split("/");
+          if (parts.length !== 2 || !/^planning-\d+\.pdf$/i.test(parts[1])) {
+            return Response.json({ error: "invalid_path" }, { status: 400 });
+          }
           const { data: client } = await supabaseAdmin
             .from("clients")
             .select("id,user_id")
