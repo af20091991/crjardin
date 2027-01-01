@@ -65,7 +65,9 @@ export async function tryRemovePrivateFile(
   if (response.status === 403 && result.error === "path_not_owned") return false;
   if (
     (response.status === 404 && result.error === "not_found") ||
-    (response.status === 503 && result.error === "private_storage_unavailable")
+    (response.status === 503 && result.error === "private_storage_unavailable") ||
+    (response.status === 403 && result.error === "path_not_owned") ||
+    (response.status === 400 && result.error === "invalid_path")
   ) {
     return false;
   }
