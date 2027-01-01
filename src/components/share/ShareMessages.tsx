@@ -36,10 +36,14 @@ export function PremiumDocumentUpload({
       const target = await createSharedPremiumDocumentUpload({
         data: { token, filename: file.name, size: file.size },
       });
-      const { error: uploadError } = await supabase.storage
-        .from("client-premium")
-        .uploadToSignedUrl(target.path, target.token, file);
-      if (uploadError) throw new Error(`Envoi impossible : ${uploadError.message}`);
+      const { tryUploadSharedPrivateFile } = await import("@/lib/private-file-client");
+      const storedPrivately = await tryUploadSharedPrivateFile(token, "client-premium", target.path, file);
+      if (!storedPrivately) {
+        const { error: uploadError } = await supabase.storage
+          .from("client-premium")
+          .uploadToSignedUrl(target.path, target.token, file);
+        if (uploadError) throw new Error(`Envoi impossible : ${uploadError.message}`);
+      }
       await finalizeSharedPremiumDocumentUpload({
         data: {
           token,
