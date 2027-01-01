@@ -103,7 +103,7 @@ async function loadResumeIndex() {
       if(!line) continue;
       try {
         const row=JSON.parse(line);
-        if(row.bucket && row.key) index.set(row.bucket+"/"+row.key,row);
+        if(row.bucket && row.key && ["copied","already-identical","replaced-and-quarantined","resumed-verified"].includes(row.status)) index.set(row.bucket+"/"+row.key,row);
       } catch {}
     }
   }
