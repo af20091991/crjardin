@@ -56,7 +56,7 @@ function assertFileSignature(ext: string, header: Uint8Array): void {
     case ".heif":
       valid =
         ascii(4, 4) === "ftyp" &&
-        ["heic", "heix", "hevc", "hevx", "mif1", "msf1"].includes(ascii(8, 4));
+        ["heic", "heif", "heix", "hevc", "hevx", "mif1", "msf1"].includes(ascii(8, 4));
       break;
     case ".pdf":
       valid = ascii(0, 5) === "%PDF-";
