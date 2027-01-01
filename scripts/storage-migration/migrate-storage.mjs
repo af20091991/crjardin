@@ -92,6 +92,37 @@ async function hashFile(path) {
   for await(const chunk of createReadStream(path)) h.update(chunk);
   return h.digest("hex");
 }
+async function loadResumeIndex() {
+  const dir=join(root,"manifests");
+  const files=(await (await import("node:fs/promises")).readdir(dir))
+    .filter(n=>/^storage-migration-.*\\.jsonl$/.test(n)).sort();
+  const index=new Map();
+  for(const name of files) {
+    const content=await readFile(join(dir,name),"utf8").catch(()=> "");
+    for(const line of content.split(/\\r?\\n/)) {
+      if(!line) continue;
+      try {
+        const row=JSON.parse(line);
+        if(row.bucket && row.key) index.set(row.bucket+"/"+row.key,row);
+      } catch {}
+    }
+  }
+  return index;
+}
+async function resumeOne(item, prior, manifestPath) {
+  if(!prior || !["copied","already-identical","replaced-and-quarantined","resumed-verified"].includes(prior.status)) return false;
+  if((prior.updated_at||null)!==(item.updatedAt||null) || !/^[a-f0-9]{64}$/.test(prior.sha256||"")) return false;
+  const target=join(root,"objects",item.bucket,...safeParts(item.key));
+  try {
+    const st=await lstat(target);
+    if(!st.isFile() || st.isSymbolicLink() || st.size!==Number(prior.bytes)) return false;
+    const digest=await hashFile(target);
+    if(digest!==prior.sha256) return false;
+    await appendFile(manifestPath,JSON.stringify({bucket:item.bucket,key:item.key,bytes:st.size,sha256:digest,updated_at:item.updatedAt,status:"resumed-verified",metadata:item.metadata,verified_at:new Date().toISOString()})+"\\n",{mode:0o600});
+    return true;
+  } catch { return false; }
+}
+
 async function copyOne(base,key,item,manifestPath) {
   const parts=safeParts(item.key);
   const target=join(root,"objects",item.bucket,...parts);
@@ -142,7 +173,7 @@ async function main() {
   const stamp=new Date().toISOString().replace(/[:.]/g,"-");
   const manifestPath=join(root,"manifests","storage-migration-"+stamp+".jsonl");
   const handle=copyMode?await open(manifestPath,"a",0o600):null;
-  let total=0,totalBytes=0,copied=0,identical=0,errors=0;
+  const resumeIndex=copyMode?await loadResumeIndex():new Map();\n  let total=0,totalBytes=0,copied=0,identical=0,resumed=0,errors=0;
   try {
     for(const bucket of buckets) {
       log("Début bucket "+bucket); let count=0,size=0;
@@ -163,7 +194,7 @@ async function main() {
       log("Bucket "+bucket+": "+count+" objets, "+size+" octets");
     }
   } finally { await handle?.close(); }
-  log("TOTAL "+total+" objets, "+totalBytes+" octets; copiés "+copied+"; déjà identiques "+identical+"; erreurs "+errors);
+  log("TOTAL "+total+" objets, "+totalBytes+" octets; copiés "+copied+"; déjà identiques "+identical+"; repris/vérifiés "+resumed+"; erreurs "+errors);
   if(copyMode) log("Manifeste "+manifestPath);
   else log("Inventaire terminé, aucune copie réalisée. Ajouter --copy pour lancer la copie.");
   if(errors) process.exitCode=2;
