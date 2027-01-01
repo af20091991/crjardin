@@ -72,6 +72,9 @@ async function ownsStorageObject(
         db.from("interventions").select("id").eq("pdf_storage_path", objectPath).eq("user_id", userId),
       )) ||
       (await exists(
+        db.from("interventions").select("id").eq("sent_pdf_storage_path", objectPath).eq("user_id", userId),
+      )) ||
+      (await exists(
         db.from("intervention_report_history").select("id").eq("pdf_storage_path", objectPath).eq("user_id", userId),
       ))
     );
