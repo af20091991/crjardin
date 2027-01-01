@@ -163,6 +163,8 @@ export function ClientForm({
       return;
     }
     setPlanningBusy(true);
+    let targetPath: string | null = null;
+    let finalized = false;
     try {
       const target = await createCeevPlanningUpload({
         data: { clientId: client.id, filename: file.name, size: file.size },
