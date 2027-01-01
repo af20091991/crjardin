@@ -28,7 +28,7 @@ Déplacer les fichiers lourds de Pilot Pro vers un stockage privé o2switch, en 
 - Vérification : stockage hors du webroot.
 - Espace disque disponible au diagnostic : environ 391 Go ; utilisation globale du volume 93 %.
 
-La préparation du répertoire est confirmée. Aucun fichier métier n'y a encore été transféré.
+La préparation du répertoire est confirmée. Une première copie partielle a ensuite été exécutée ; son état détaillé figure dans la section d'exécution ci-dessous.
 
 ## Inventaire Supabase production
 
@@ -115,17 +115,18 @@ curl --fail --location --silent --show-error \\
   -o "$HOME/pp-storage-migration-bootstrap.sh" && bash "$HOME/pp-storage-migration-bootstrap.sh"
 ```
 
-Il réutilise une configuration production déjà conforme ou demande la clé service_role une seule fois en saisie masquée, puis réalise inventaire et copie. Il n'y a pas de déploiement, de mise à jour DB ou de suppression source.
+Il réutilise une configuration production déjà conforme ou demande la clé service_role une seule fois en saisie masquée, puis réalise l'inventaire et un seul lot de copie plafonné à 200 nouveaux objets par défaut (`PP_STORAGE_MAX_NEW` permet de changer cette limite). Relancer le bootstrap reprend les objets vérifiés sans les télécharger à nouveau. Il n'y a pas de déploiement, de mise à jour DB ou de suppression source.
 
 Commande d'inventaire :
 ```bash
 node scripts/storage-migration/migrate-storage.mjs
 ```
 
-Commande de copie après contrôle de l'inventaire :
+Commande de copie par lot après contrôle de l'inventaire :
 ```bash
-node scripts/storage-migration/migrate-storage.mjs --copy
+node scripts/storage-migration/migrate-storage.mjs --copy --max-new=200
 ```
+Relancer pour poursuivre ; les manifestes précédents servent à vérifier localement les fichiers déjà transférés.
 
 L'outil a été exécuté sur o2switch le 1er janvier 2027, mais la première session s'est interrompue sans résumé final : le manifeste contient 1 260 objets traités, dont 1 116 `copied`, 144 `already-identical`, zéro erreur enregistrée. Un contrôle séparé a confirmé 1 260 fichiers locaux. La cause de l'arrêt n'est pas établie. La version reprenable avec `--max-new` est publiée sur la branche isolée ; son contrôle `node --check` sur l'hôte et les lots suivants restent à confirmer par l'utilisateur dans le Terminal, car aucun accès shell distant n'est disponible à l'assistant.
 
@@ -154,10 +155,12 @@ Les sauvegardes quotidiennes complètes existent dans `pp-backups` et doivent ê
 - Audit Storage/RLS et références : **étendu** ; 171 chemins JSON de fiches chantier ont été rapprochés avec succès de 171 objets `chantier-photos`.
 - Le diff de préparation ajoute uniquement des outils et documents ; aucun fichier applicatif ni workflow de déploiement de production n'est modifié.
 - Utilitaire de copie et bootstrap en une commande créés sur branche isolée : **oui**.
-- Contrôles automatisés Node 24 + Bash : **réussis** (run 53088972086).
-- Tests syntaxe et CLI sur GitHub Actions Node 24 : **réussis**.
-- Exécution/inventaire sur l'hôte o2switch : **non**.
-- Copie physique des objets : **non**.
+- Contrôles automatisés d'un commit antérieur : **réussis** (run 53088972086) ; cela ne valide pas les derniers changements.
+- GitHub Actions du commit courant : **lancé, résultat à confirmer**.
+- Exécution sur l'hôte o2switch : **oui, première session partielle** ; manifeste initial avec 1 260 objets traités, dont 1 116 copiés et 144 déjà identiques, sans erreur enregistrée ; 1 260 fichiers locaux confirmés.
+- Copie physique complète des 7 056 objets : **non confirmée**.
+- Contrôle Node 24 de la nouvelle version reprenable sur o2switch : **en attente de résultat du Terminal**.
+- CI du commit courant : **en cours / non encore confirmée**.
 - Service privé intégré à l'application : **non**.
 - Références DB migrées : **non**.
 - Déploiement production : **non**.
