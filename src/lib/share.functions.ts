@@ -320,12 +320,20 @@ export const addClientMessage = createServerFn({ method: "POST" })
     }
     const discardFile = async () => {
       if (premium && attachment) {
-        const { tryRemoveSharedPrivateFile } = await import("@/lib/private-file-client");
-        const removedPrivately = await tryRemoveSharedPrivateFile(
-          data.token,
-          "client-premium",
-          attachment.path,
-        ).catch(() => false);
+        let removedPrivately = false;
+        try {
+          const { revokePrivateFileTokensForObject } = await import("@/lib/private-file-access.server");
+          await revokePrivateFileTokensForObject(PREMIUM_BUCKET, attachment.path).catch(() => undefined);
+          const { removePrivateObject } = await import("@/lib/private-storage.server");
+          await removePrivateObject(PREMIUM_BUCKET, attachment.path);
+          removedPrivately = true;
+        } catch (error) {
+          const code = error && typeof error === "object" && "code" in error
+            ? String((error as { code: unknown }).code)
+            : "";
+          const message = error instanceof Error ? error.message : "";
+          if (code !== "ENOENT" && !message.includes("PP_PRIVATE_STORAGE_ROOT")) throw error;
+        }
         if (!removedPrivately) {
           await premium.supabaseAdmin.storage.from(PREMIUM_BUCKET).remove([attachment.path]);
         }
