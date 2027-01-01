@@ -208,10 +208,10 @@ Aucune bascule ne doit être déclarée réussie tant que tous les consommateurs
 Fichiers de l'outil de copie conservés sur la branche d'implémentation isolée `feat/o2switch-private-storage` :
 - `scripts/storage-migration/migrate-storage.mjs`
 - `scripts/storage-migration/README.md`
-- `scripts/storage-migration/VALIDATION.md
+- `scripts/storage-migration/VALIDATION.md`
 - `scripts/storage-migration/INTEGRITY.md`
 - `scripts/storage-migration/run-on-o2switch.sh` et `BOOTSTRAP.md` (lancement en une commande, saisie masquée de la clé si nécessaire)
-- `scripts/storage-migration/SAFETY.md` et `BOOTSTRAP-CHECK.md``
+- `scripts/storage-migration/SAFETY.md` et `scripts/storage-migration/BOOTSTRAP-CHECK.md`
 - `scripts/storage-migration/audit-references.sql` (requêtes en lecture seule)
 - `.github/workflows/storage-migration-validation.yml`
 
