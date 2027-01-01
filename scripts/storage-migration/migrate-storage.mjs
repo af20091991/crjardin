@@ -108,7 +108,7 @@ async function hashFile(path) {
 async function loadResumeIndex() {
   const dir=join(root,"manifests");
   const files=(await (await import("node:fs/promises")).readdir(dir))
-    .filter(n=>n.startsWith(manifestPrefix) && n.endsWith(".jsonl")).sort();
+    .filter(n=>n.endsWith(".jsonl") && (project.namespace ? n.startsWith(manifestPrefix) : n.startsWith(manifestPrefix) && !n.startsWith("storage-migration-pp-secours-"))).sort();
   const index=new Map();
   for(const name of files) {
     const content=await readFile(join(dir,name),"utf8").catch(()=> "");
