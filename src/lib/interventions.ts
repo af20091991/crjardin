@@ -464,8 +464,8 @@ export async function deleteIntervention(id: string): Promise<void> {
     if (!removedPrivately) await supabase.storage.from("chantier-photos").remove([photo.storage_path]);
   }
   if (intervention?.pdf_storage_path) {
-    await tryRemovePrivateFile("intervention-reports", intervention.pdf_storage_path).catch(() => false);
-    await supabase.storage.from("intervention-reports").remove([intervention.pdf_storage_path]);
+    const removedPrivately = await tryRemovePrivateFile("intervention-reports", intervention.pdf_storage_path).catch(() => false);
+    if (!removedPrivately) await supabase.storage.from("intervention-reports").remove([intervention.pdf_storage_path]);
   }
   await supabase.from("intervention_tasks").delete().eq("intervention_id", id);
   await supabase.from("intervention_photos").delete().eq("intervention_id", id);
