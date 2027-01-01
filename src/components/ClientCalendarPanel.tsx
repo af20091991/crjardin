@@ -52,6 +52,11 @@ export function ClientCalendarPanel({ client, canEdit }: { client: Client; canEd
       await qc.invalidateQueries({ queryKey: ["client-calendar-url", client.id] });
       toast.success("Calendrier enregistré");
     } catch (err) {
+      if (targetPath && !finalized) {
+        const { tryRemovePrivateFile } = await import("@/lib/private-file-client");
+        const removedPrivately = await tryRemovePrivateFile(BUCKET, targetPath).catch(() => false);
+        if (!removedPrivately) await supabase.storage.from(BUCKET).remove([targetPath]).catch(() => undefined);
+      }
       toast.error(err instanceof Error ? err.message : "Impossible d'enregistrer le calendrier");
     } finally {
       setBusy(false);
