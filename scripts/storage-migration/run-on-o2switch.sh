@@ -6,20 +6,46 @@
 set -Eeuo pipefail
 umask 077
 
-HOME_DIR="\${HOME:?HOME absent}"
+HOME_DIR="${HOME:?HOME absent}"
 STORAGE="$HOME_DIR/pp-private-storage"
 TOOLS="$STORAGE/tools"
 CONFIG="$HOME_DIR/.config/pp-storage-migration.env"
-NODE="$HOME_DIR/nodevenv/pp/24/bin/node"
+# Détection robuste du runtime Node.js cPanel.
+NODE=""
+for candidate in \
+  "${PP_NODE_BIN:-}" \
+  "$HOME_DIR/nodevenv/pp/24/bin/node" \
+  "$HOME_DIR/nodevenv/pp/22/bin/node" \
+  "$HOME_DIR/nodevenv/pp/20/bin/node" \
+  "$HOME_DIR"/nodevenv/*/*/bin/node \
+  "$HOME_DIR"/.nvm/versions/node/*/bin/node \
+  "/opt/alt/alt-nodejs24/root/usr/bin/node" \
+  "/opt/alt/alt-nodejs22/root/usr/bin/node" \
+  "/usr/local/bin/node" \
+  "/usr/bin/node" \
+  "$(command -v node 2>/dev/null || true)"
+do
+  [[ -n "$candidate" && -x "$candidate" ]] || continue
+  if "$candidate" --version >/dev/null 2>&1; then
+    NODE="$candidate"
+    break
+  fi
+done
 RAW="https://raw.githubusercontent.com/af20091991/crjardin/chore/storage-migration-preparation/scripts/storage-migration/migrate-storage.mjs"
 SCRIPT="$TOOLS/migrate-storage.mjs"
 LOG="$STORAGE/logs/storage-migration-bootstrap-$(date +%Y%m%d-%H%M%S).log"
 
-if [[ ! -x "$NODE" ]]; then
-  NODE="$(command -v node || true)"
-fi
-if [[ -z "$NODE" || ! -x "$NODE" ]]; then
-  echo "Node.js introuvable. Chemin cPanel attendu : $HOME_DIR/nodevenv/pp/24/bin/node" >&2
+if [[ -z "$NODE" ]]; then
+  echo "Node.js introuvable dans les emplacements cPanel habituels." >&2
+  echo "HOME=$HOME_DIR" >&2
+  echo "PATH=$PATH" >&2
+  if [[ -d "$HOME_DIR/nodevenv" ]]; then
+    echo "Exécutables Node repérés dans nodevenv :" >&2
+    find "$HOME_DIR/nodevenv" -maxdepth 6 -type f -name node -print 2>/dev/null | head -n 30 >&2
+  else
+    echo "Répertoire $HOME_DIR/nodevenv absent." >&2
+  fi
+  echo "Aucun transfert n'a été lancé." >&2
   exit 1
 fi
 if ! command -v curl >/dev/null 2>&1; then
