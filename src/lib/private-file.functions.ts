@@ -233,6 +233,66 @@ export const getPrivateReportPhotoEmailUrl = createServerFn({ method: "POST" })
   });
 
 
+/** Remove private and legacy SST method PDFs when their worksite sheet is deleted. */
+export const deleteWorksiteMethodFiles = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((data: { sheetId: string }) => {
+    if (!/^[0-9a-f-]{36}$/i.test(data.sheetId)) throw new Error("Fiche chantier invalide");
+    return data;
+  })
+  .handler(async ({ data, context }): Promise<{ privateRemoved: number; legacyRemoved: number }> => {
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const db = supabaseAdmin as unknown as AdminDb;
+    const { data: sheet, error } = await db
+      .from("worksite_sheets")
+      .select("id,user_id")
+      .eq("id", data.sheetId)
+      .maybeSingle();
+    if (error || !sheet || typeof sheet.user_id !== "string") throw new Error("Fiche chantier introuvable");
+    if (sheet.user_id !== context.userId && !(await isAdmin(db, context.userId))) {
+      throw new Error("Accès refusé à cette fiche chantier");
+    }
+
+    const prefix = `${sheet.user_id}/sst-mail/${data.sheetId}`;
+    const { listPrivateObjects, removePrivateObject } = await import("@/lib/private-storage.server");
+    const { revokePrivateFileTokensForObject } = await import("@/lib/private-file-access.server");
+    let privateFiles: Awaited<ReturnType<typeof listPrivateObjects>> = [];
+    try {
+      privateFiles = await listPrivateObjects("chantier-photos", prefix);
+    } catch (storageError) {
+      if (!(storageError instanceof Error) || !storageError.message.includes("PP_PRIVATE_STORAGE_ROOT")) {
+        throw storageError;
+      }
+    }
+
+    let privateRemoved = 0;
+    for (const file of privateFiles) {
+      await revokePrivateFileTokensForObject("chantier-photos", file.path).catch(() => undefined);
+      try {
+        await removePrivateObject("chantier-photos", file.path);
+        privateRemoved += 1;
+      } catch (removeError) {
+        if (!(removeError && typeof removeError === "object" && "code" in removeError && removeError.code === "ENOENT")) {
+          throw removeError;
+        }
+      }
+    }
+
+    const { data: legacy, error: listError } = await db.storage
+      .from("chantier-photos")
+      .list(prefix, { limit: 1000 });
+    if (listError) throw listError;
+    const paths = (legacy ?? []).map((file) => `${prefix}/${file.name}`);
+    let legacyRemoved = 0;
+    for (let offset = 0; offset < paths.length; offset += 100) {
+      const batch = paths.slice(offset, offset + 100);
+      const { error: removeError } = await db.storage.from("chantier-photos").remove(batch);
+      if (removeError) throw removeError;
+      legacyRemoved += batch.length;
+    }
+    return { privateRemoved, legacyRemoved };
+  });
+
 /** Remove every client-scoped private and legacy object before deleting a client record. */
 export const deleteClientPrivateStorage = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
