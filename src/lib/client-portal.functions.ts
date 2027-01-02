@@ -114,7 +114,7 @@ export const createCeevPlanningUpload = createServerFn({ method: "POST" })
     return data;
   })
   .handler(async ({ data, context }) => {
-    const { admin, ensurePlanningBucket, BUCKET } = await import("./client-portal.server");
+    const { admin } = await import("./client-portal.server");
     const db = admin();
     await assertClientAccess(db, data.clientId, context.userId);
     const { data: client, error } = await db
@@ -123,16 +123,28 @@ export const createCeevPlanningUpload = createServerFn({ method: "POST" })
       .eq("id", data.clientId)
       .single();
     if (error || !client) throw new Error("Client introuvable");
+    // Do not contact Supabase Storage unless the private upload bridge is unavailable.
+    return { path: `${data.clientId}/planning-${Date.now()}.pdf` };
+  });
+
+export const getCeevPlanningUploadFallbackToken = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((data: { clientId: string; path: string }) => {
+    validateId(data.clientId);
+    const parts = data.path.split("/");
+    if (parts.length !== 2 || parts[0] !== data.clientId || !/^planning-\d+\.pdf$/i.test(parts[1])) {
+      throw new Error("Chemin de fichier invalide");
+    }
+    return data;
+  })
+  .handler(async ({ data, context }) => {
+    const { admin, ensurePlanningBucket, BUCKET } = await import("./client-portal.server");
+    const db = admin();
+    await assertClientAccess(db, data.clientId, context.userId);
     await ensurePlanningBucket(db);
-    const path = `${data.clientId}/planning-${Date.now()}.pdf`;
-    const { data: signed, error: signedError } = await db.storage
-      .from(BUCKET)
-      .createSignedUploadUrl(path);
-    if (signedError || !signed?.token)
-      throw new Error(
-        `Préparation de l'import impossible : ${signedError?.message ?? "URL signée indisponible"}`,
-      );
-    return { path, token: signed.token };
+    const { data: signed, error } = await db.storage.from(BUCKET).createSignedUploadUrl(data.path);
+    if (error || !signed?.token) throw error ?? new Error("URL d'envoi Supabase indisponible");
+    return { token: signed.token };
   });
 
 export const finalizeCeevPlanningUpload = createServerFn({ method: "POST" })
@@ -297,8 +309,7 @@ export const deleteCeevPlanning = createServerFn({ method: "POST" })
       .eq("id", data.clientId)
       .single();
     if (error) throw error;
-    if (client.ceev_planning_path)
-      await db.storage.from(BUCKET).remove([client.ceev_planning_path]);
+    const oldPath = client.ceev_planning_path;
     const { error: updateError } = await db
       .from("clients")
       .update({
@@ -308,6 +319,27 @@ export const deleteCeevPlanning = createServerFn({ method: "POST" })
       })
       .eq("id", data.clientId);
     if (updateError) throw updateError;
+
+    if (oldPath) {
+      const { revokePrivateFileTokensForObject } = await import("@/lib/private-file-access.server");
+      await revokePrivateFileTokensForObject(BUCKET, oldPath).catch(() => undefined);
+      let removedPrivately = false;
+      try {
+        const { removePrivateObject } = await import("@/lib/private-storage.server");
+        await removePrivateObject(BUCKET, oldPath);
+        removedPrivately = true;
+      } catch (cleanupError) {
+        const code = cleanupError && typeof cleanupError === "object" && "code" in cleanupError
+          ? String((cleanupError as { code: unknown }).code)
+          : "";
+        const message = cleanupError instanceof Error ? cleanupError.message : "";
+        if (code !== "ENOENT" && !message.includes("PP_PRIVATE_STORAGE_ROOT")) throw cleanupError;
+      }
+      if (!removedPrivately) {
+        const { error: removeError } = await db.storage.from(BUCKET).remove([oldPath]);
+        if (removeError) throw removeError;
+      }
+    }
     return { ok: true };
   });
 
