@@ -14,5 +14,5 @@ jobs:
     steps:
       - name: Code source meteole
         run: |
-          mkdir -p pkg && python3 -m pip download --no-deps --break-system-packages -q meteole==0.2.8 -d pkg
+          python3 -m pip install --no-deps --break-system-packages -q --target pkg meteole==0.2.8
           python3 scripts/meteole-read.py

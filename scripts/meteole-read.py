@@ -1,11 +1,8 @@
 import glob
-import zipfile
 
-z = zipfile.ZipFile(glob.glob("pkg/*.whl")[0])
-for name in z.namelist():
-    if not name.endswith(".py"):
-        continue
-    src = z.read(name).decode("utf-8", "replace")
+for name in sorted(glob.glob("pkg/meteole/**/*.py", recursive=True)):
+    with open(name, encoding="utf-8", errors="replace") as fh:
+        src = fh.read()
     if "GetCoverage" in src or "subset" in src or "coverageid" in src.lower():
         print("=====", name)
         print(src[:9000])
