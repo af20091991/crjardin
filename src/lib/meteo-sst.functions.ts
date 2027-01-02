@@ -1,6 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
-import { buildOpenMeteoUrl, parseOpenMeteo, type WeatherForecast } from "@/lib/meteo-sst";
+import { fetchAromeForecast } from "@/lib/meteo-arome.server";
+import type { WeatherForecast } from "@/lib/meteo-sst";
 
 const CACHE_TTL_MS = 30 * 60 * 1000;
 const cache = new Map<string, { at: number; value: WeatherForecast }>();
@@ -11,10 +12,8 @@ export type SstForecastResult =
   | { ok: false; reason: string };
 
 /**
- * Prévisions météo sur 16 jours (jour par jour + heure par heure) pour le calendrier SST.
- * Source : Open-Meteo. Sans clé, l'API gratuite (usage non commercial) est utilisée ;
- * si le secret OPEN_METEO_API_KEY existe, l'offre commerciale est utilisée.
- * Ne lève jamais d'erreur pour un échec réseau : le navigateur prend alors le relais.
+ * Prévisions météo Météo-France AROME (≈ 2 jours, heure par heure) pour le calendrier SST.
+ * Source unique : Météo-France. Aucun repli vers un autre fournisseur.
  */
 export const getSstForecast = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
@@ -30,23 +29,18 @@ export const getSstForecast = createServerFn({ method: "POST" })
       return { ok: false, reason: "coordonnées invalides" };
     }
 
-    const key = `${latitude.toFixed(2)},${longitude.toFixed(2)}`;
+    const key = `${latitude.toFixed(3)},${longitude.toFixed(3)}`;
     const hit = cache.get(key);
     if (hit && Date.now() - hit.at < CACHE_TTL_MS) return { ok: true, forecast: hit.value };
 
     try {
-      const apiKey = process.env.OPEN_METEO_API_KEY || undefined;
-      const res = await fetch(buildOpenMeteoUrl(latitude, longitude, apiKey), {
-        signal: AbortSignal.timeout(10_000),
-      });
-      if (!res.ok) {
-        const body = (await res.text().catch(() => "")).slice(0, 160);
-        return { ok: false, reason: `Open-Meteo HTTP ${res.status} ${body}`.trim() };
+      const result = await fetchAromeForecast(latitude, longitude);
+      if (!result.ok) {
+        if (hit) return { ok: true, forecast: hit.value };
+        return { ok: false, reason: `Météo-France : ${result.reason}` };
       }
-      const forecast = parseOpenMeteo(await res.json());
-      if (!forecast) return { ok: false, reason: "réponse Open-Meteo inattendue" };
-      cache.set(key, { at: Date.now(), value: forecast });
-      return { ok: true, forecast };
+      cache.set(key, { at: Date.now(), value: result.forecast });
+      return { ok: true, forecast: result.forecast };
     } catch (error) {
       if (hit) return { ok: true, forecast: hit.value };
       return {
