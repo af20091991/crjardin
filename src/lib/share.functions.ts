@@ -310,12 +310,24 @@ export const addClientMessage = createServerFn({ method: "POST" })
       if (!attachment.path.startsWith(`${premium.client.id}/`)) {
         throw new Error("Chemin de fichier invalide");
       }
-      const stored = attachment.path.split("/").pop()!;
-      const { data: listed, error: listError } = await premium.supabaseAdmin.storage
-        .from(PREMIUM_BUCKET)
-        .list(premium.client.id, { search: stored, limit: 1 });
-      if (listError || !listed?.some((f) => f.name === stored)) {
-        throw new Error("Le fichier n'a pas été reçu par le stockage");
+      let privateExists = false;
+      try {
+        const { openPrivateObject } = await import("@/lib/private-storage.server");
+        const local = await openPrivateObject(PREMIUM_BUCKET, attachment.path);
+        local.stream.destroy();
+        if (local.size !== attachment.size) throw new Error("La taille de la pièce jointe ne correspond pas");
+        privateExists = true;
+      } catch (error) {
+        if (error instanceof Error && error.message.includes("La taille de la pièce jointe")) throw error;
+      }
+      if (!privateExists) {
+        const stored = attachment.path.split("/").pop()!;
+        const { data: listed, error: listError } = await premium.supabaseAdmin.storage
+          .from(PREMIUM_BUCKET)
+          .list(premium.client.id, { search: stored, limit: 1 });
+        if (listError || !listed?.some((f) => f.name === stored)) {
+          throw new Error("Le fichier n'a pas été reçu par le stockage");
+        }
       }
     }
     const discardFile = async () => {
@@ -1084,19 +1096,10 @@ export const createSharedPremiumPhotoUpload = createServerFn({ method: "POST" })
   })
   .handler(async ({ data }) => {
     assertNotApercu();
-    const { supabaseAdmin, client } = await requireSharedClientByToken(data.token);
+    const { client } = await requireSharedClientByToken(data.token);
     const rawExt = data.filename.split(".").pop()?.toLowerCase() || "img";
     const ext = /^[a-z0-9]{2,8}$/.test(rawExt) ? rawExt : "img";
-    const path = `${client.id}/client-${Date.now()}-${Math.random().toString(36).slice(2, 9)}.${ext}`;
-    const { data: signed, error } = await supabaseAdmin.storage
-      .from("chantier-photos")
-      .createSignedUploadUrl(path);
-    if (error || !signed?.token) {
-      throw new Error(
-        `Préparation de l'envoi impossible : ${error?.message ?? "URL signée indisponible"}`,
-      );
-    }
-    return { path, token: signed.token };
+    return { path: `${client.id}/client-${Date.now()}-${Math.random().toString(36).slice(2, 9)}.${ext}` };
   });
 
 /** Vérifie le dépôt puis l'ajoute aux photos libres du client, visibles des deux côtés. */
@@ -1286,18 +1289,32 @@ export const createSharedPremiumDocumentUpload = createServerFn({ method: "POST"
   })
   .handler(async ({ data }) => {
     assertNotApercu();
-    const { supabaseAdmin, client } = await requireEnabledPremiumClient(data.token);
+    const { client } = await requireEnabledPremiumClient(data.token);
     const ext = data.filename.split(".").pop() || "bin";
-    const path = `${client.id}/client-${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${ext}`;
-    const { data: signed, error } = await supabaseAdmin.storage
-      .from(PREMIUM_BUCKET)
-      .createSignedUploadUrl(path);
-    if (error || !signed?.token) {
-      throw new Error(
-        `Préparation de l'envoi impossible : ${error?.message ?? "URL signée indisponible"}`,
-      );
+    return { path: `${client.id}/client-${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${ext}` };
+  });
+
+/** Create a Supabase upload URL only when the private upload bridge is unavailable. */
+export const createSharedSupabaseUploadFallback = createServerFn({ method: "POST" })
+  .inputValidator((data: { token: string; bucket: "chantier-photos" | "client-premium"; path: string }) => {
+    if (!data?.token) throw new Error("Lien invalide");
+    const parts = data.path.split("/");
+    if (parts.length !== 2 || !/^client-[a-z0-9-]+\.[a-z0-9]{2,8}$/i.test(parts[1])) {
+      throw new Error("Chemin de fichier invalide");
     }
-    return { path, token: signed.token };
+    return data;
+  })
+  .handler(async ({ data }) => {
+    assertNotApercu();
+    const access = data.bucket === "client-premium"
+      ? await requireEnabledPremiumClient(data.token)
+      : await requireSharedClientByToken(data.token);
+    if (data.path.split("/")[0] !== access.client.id) throw new Error("Chemin de fichier invalide");
+    const { data: signed, error } = await access.supabaseAdmin.storage
+      .from(data.bucket)
+      .createSignedUploadUrl(data.path);
+    if (error || !signed?.token) throw error ?? new Error("URL d'envoi Supabase indisponible");
+    return { token: signed.token };
   });
 
 /** Étape 2 — vérifie l'upload, enregistre le document et notifie le jardinier. */
