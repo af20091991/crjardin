@@ -120,6 +120,12 @@ async function assertNoSymlinkInPath(targetPath: string): Promise<void> {
   }
 }
 
+function assertPrivatePermissions(mode: number, kind: "directory" | "file"): void {
+  if ((mode & 0o077) !== 0) {
+    throw new Error(`Private storage ${kind} must not be accessible to group or others`);
+  }
+}
+
 async function resolvePrivateRoot(): Promise<string> {
   const configured = rootDir();
   await assertNoSymlinkInPath(configured);
@@ -127,6 +133,7 @@ async function resolvePrivateRoot(): Promise<string> {
   if (info.isSymbolicLink() || !info.isDirectory()) {
     throw new Error("Private storage root must be a real directory");
   }
+  assertPrivatePermissions(info.mode, "directory");
   const resolved = await realpath(configured);
   await assertOutsideWebroot(resolved);
   return resolved;
@@ -141,6 +148,7 @@ async function ensureSafeParent(root: string, bucket: string, key: string): Prom
   if (rootInfo.isSymbolicLink() || !rootInfo.isDirectory()) {
     throw new Error("Private storage root must be a real directory");
   }
+  assertPrivatePermissions(rootInfo.mode, "directory");
   const rootReal = await realpath(root);
   await assertOutsideWebroot(rootReal);
   let cursor = rootReal;
@@ -155,6 +163,7 @@ async function ensureSafeParent(root: string, bucket: string, key: string): Prom
     if (info.isSymbolicLink() || !info.isDirectory()) {
       throw new Error("Symlinked or non-directory storage component is forbidden");
     }
+    assertPrivatePermissions(info.mode, "directory");
     const resolved = await realpath(cursor);
     if (!resolved.startsWith(rootReal + path.sep)) {
       throw new Error("Storage path escapes private root");
@@ -170,8 +179,15 @@ async function assertNoSymlink(root: string, target: string): Promise<void> {
   let cursor = root;
   for (const part of rel.split(path.sep).slice(0, -1)) {
     cursor = path.join(cursor, part);
-    try { const info = await lstat(cursor); if (info.isSymbolicLink()) throw new Error("Symlinks are forbidden"); }
-    catch (error) { if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error; }
+    try {
+      const info = await lstat(cursor);
+      if (info.isSymbolicLink() || !info.isDirectory()) {
+        throw new Error("Symlinked or non-directory storage component is forbidden");
+      }
+      assertPrivatePermissions(info.mode, "directory");
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
+    }
   }
 }
 
@@ -205,6 +221,8 @@ export async function statPrivateObject(bucket: string, key: string) {
   await assertNoSymlink(root, target);
   const info = await lstat(target);
   if (info.isSymbolicLink() || !info.isFile()) throw new Error("Stored object not found");
+  assertPrivatePermissions(info.mode, "file");
+  assertPrivatePermissions(info.mode, "file");
   const resolved = await realpath(target);
   if (!resolved.startsWith(root + path.sep)) throw new Error("Storage path escapes private root");
   const hash = createHash("sha256");
@@ -353,8 +371,10 @@ export async function listPrivateObjects(bucket: string, prefix = "") {
       const info = await lstat(absolute);
       if (info.isSymbolicLink()) throw new Error("Symlinked storage path component is forbidden");
       if (info.isDirectory()) {
+        assertPrivatePermissions(info.mode, "directory");
         results.push(...(await walk(absolute)));
       } else if (info.isFile()) {
+        assertPrivatePermissions(info.mode, "file");
         const resolved = await realpath(absolute);
         if (!resolved.startsWith(root + path.sep)) throw new Error("Storage path escapes private root");
         results.push({
@@ -373,6 +393,7 @@ export async function listPrivateObjects(bucket: string, prefix = "") {
   });
   if (!info) return [];
   if (info.isSymbolicLink() || !info.isDirectory()) throw new Error("Invalid private storage prefix");
+  assertPrivatePermissions(info.mode, "directory");
   return walk(target);
 }
 
@@ -395,6 +416,7 @@ export async function removePrivateObject(bucket: string, key: string): Promise<
   await assertNoSymlink(root, target);
   const info = await lstat(target);
   if (info.isSymbolicLink() || !info.isFile()) throw new Error("Invalid stored object");
+  assertPrivatePermissions(info.mode, "file");
   const resolved = await realpath(target);
   if (!resolved.startsWith(root + path.sep)) throw new Error("Storage path escapes private root");
   await rm(resolved,{force:false});
