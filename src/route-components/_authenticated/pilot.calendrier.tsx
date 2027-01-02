@@ -118,12 +118,7 @@ import {
   type SubcontractorMission,
 } from "@/lib/subcontractors";
 import { getSstForecast } from "@/lib/meteo-sst.functions";
-import {
-  buildOpenMeteoUrl,
-  parseOpenMeteo,
-  referencePoint,
-  type WeatherFields,
-} from "@/lib/meteo-sst";
+import { referencePoint, type WeatherFields } from "@/lib/meteo-sst";
 import { exportCompleteWorksiteSheetPdf } from "@/lib/worksite-pdf-complete";
 import { parseWorksiteIntervenants } from "@/lib/worksite-sst";
 import { cn } from "@/lib/utils";
@@ -246,27 +241,10 @@ function CalendrierSstPage() {
     queryKey: ["sst-weather", weatherPoint?.latitude, weatherPoint?.longitude],
     queryFn: async () => {
       const { latitude, longitude } = weatherPoint!;
-      // 1) Serveur (clé commerciale éventuelle, cache) ; 2) à défaut, appel direct du navigateur.
-      let serverReason = "";
-      try {
-        const result = await getSstForecast({ data: { latitude, longitude } });
-        if (result.ok) return result.forecast;
-        serverReason = result.reason;
-      } catch (error) {
-        serverReason = error instanceof Error ? error.message : String(error);
-      }
-      try {
-        const response = await fetch(buildOpenMeteoUrl(latitude, longitude), {
-          signal: AbortSignal.timeout(10_000),
-        });
-        if (!response.ok) throw new Error(`Open-Meteo HTTP ${response.status}`);
-        const forecast = parseOpenMeteo(await response.json());
-        if (!forecast) throw new Error("réponse Open-Meteo inattendue");
-        return forecast;
-      } catch (error) {
-        const detail = error instanceof Error ? error.message : String(error);
-        throw new Error(`serveur : ${serverReason || "?"} · navigateur : ${detail}`);
-      }
+      // Source unique : Météo-France AROME, calculée côté serveur (cache 30 min).
+      const result = await getSstForecast({ data: { latitude, longitude } });
+      if (result.ok) return result.forecast;
+      throw new Error(result.reason);
     },
     enabled: preferences.weatherEnabled && weatherPoint != null,
     staleTime: 30 * 60 * 1000,
@@ -1081,18 +1059,10 @@ function CalendrierSstPage() {
         )}
         {weatherDays && weatherPoint ? (
           <p className="border-t border-border px-3 py-2 text-[11px] text-muted-foreground sm:px-4">
-            Prévisions météo sur 16 jours (
-            <a
-              href="https://open-meteo.com/"
-              target="_blank"
-              rel="noreferrer"
-              className="underline underline-offset-2 hover:text-foreground"
-            >
-              Open-Meteo.com
-            </a>
-            ) pour la zone des {weatherPoint.count} chantier{weatherPoint.count > 1 ? "s" : ""}{" "}
-            géolocalisé{weatherPoint.count > 1 ? "s" : ""}. Les jours passés ou au-delà de 16 jours
-            n'affichent pas de météo.
+            Prévisions Météo-France AROME (environ 2 jours, heure par heure) pour la zone des{" "}
+            {weatherPoint.count} chantier{weatherPoint.count > 1 ? "s" : ""} géolocalisé
+            {weatherPoint.count > 1 ? "s" : ""}. Au-delà d'environ 2 jours, aucune prévision n'est
+            affichée.
           </p>
         ) : null}
       </section>

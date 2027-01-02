@@ -23,6 +23,17 @@ export const THEME_LABELS: ChangeTheme[] = [
 // Historique des évolutions de l'application — du plus récent au plus ancien.
 export const CHANGELOG: ChangeEntry[] = [
   {
+    date: "2027-01-02",
+    version: "3.10",
+    theme: "Général",
+    title: "Calendrier SST : météo Météo-France AROME",
+    details: [
+      "La météo du calendrier SST vient désormais de Météo-France (modèle AROME).",
+      "Prévisions heure par heure sur environ 2 jours ; au-delà, aucune prévision n'est affichée.",
+      "Le chargement d'une zone peut prendre environ deux minutes ; ensuite, la réponse est immédiate.",
+    ],
+  },
+  {
     date: "2026-12-30",
     version: "3.9",
     theme: "Général",
