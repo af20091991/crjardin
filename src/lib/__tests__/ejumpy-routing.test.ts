@@ -1,6 +1,15 @@
 import { describe, expect, it } from "bun:test";
 import { buildDirectionsBody, parseDirectionsSummary } from "@/lib/ejumpy-routing";
 
+const throws = (fn: () => unknown): boolean => {
+  try {
+    fn();
+    return false;
+  } catch {
+    return true;
+  }
+};
+
 describe("buildDirectionsBody", () => {
   it("envoie longitude puis latitude", () => {
     expect(
@@ -16,15 +25,17 @@ describe("buildDirectionsBody", () => {
     });
   });
   it("refuse moins de deux points", () => {
-    expect(() => buildDirectionsBody([{ lng: 3, lat: 43 }])).toThrow();
+    expect(throws(() => buildDirectionsBody([{ lng: 3, lat: 43 }]))).toBe(true);
   });
   it("refuse une coordonnée hors limites", () => {
-    expect(() =>
-      buildDirectionsBody([
-        { lng: 3, lat: 95 },
-        { lng: 3, lat: 43 },
-      ]),
-    ).toThrow();
+    expect(
+      throws(() =>
+        buildDirectionsBody([
+          { lng: 3, lat: 95 },
+          { lng: 3, lat: 43 },
+        ]),
+      ),
+    ).toBe(true);
   });
 });
 
