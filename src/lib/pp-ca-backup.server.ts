@@ -78,7 +78,10 @@ export async function listBackupFiles() {
   const { listPrivateObjects } = await import("@/lib/private-storage.server");
   const privateFiles = await listPrivateObjects(BUCKET, FOLDER).catch(() => []);
   const { data, error } = await db.storage.from(BUCKET).list(FOLDER, { limit: 100 });
-  if (error) throw error;
+  // Once private copies exist, a Supabase Storage listing outage must not block
+  // backup status, download or retention on the new provider.
+  if (error && privateFiles.length === 0) throw error;
+  if (error) console.warn("[pp-ca-backup] Supabase listing unavailable; using private files", error.message);
   const byName = new Map<string, { name: string; createdAt: string | null; size: number }>();
   for (const file of data ?? []) {
     if (!/^Backup_CA_\d{4}-S\d{2}\.xlsx$/.test(file.name)) continue;
