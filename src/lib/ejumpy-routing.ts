@@ -4,6 +4,7 @@
 // Aucun appel réseau ici : la clé API reste côté serveur.
 
 export const ORS_DIRECTIONS_URL = "https://api.heigit.org/openrouteservice/v2/directions";
+export const ORS_GEOCODE_URL = "https://api.heigit.org/pelias/v1";
 
 export type OrsProfile = "driving-car" | "driving-hgv";
 
@@ -40,4 +41,27 @@ export function parseDirectionsSummary(response: unknown): RouteSummary | null {
     distanceKm: Math.round((summary.distance / 1000) * 10) / 10,
     durationMin: Math.round(summary.duration / 60),
   };
+}
+
+export interface GeocodedPlace {
+  label: string;
+  lat: number;
+  lng: number;
+}
+
+/** Lit le premier résultat du géocodage Pelias (api.heigit.org/pelias/v1/search, format vérifié le 02/01/2027). */
+export function parseGeocodeFirst(response: unknown): GeocodedPlace | null {
+  if (typeof response !== "object" || response === null) return null;
+  const features = (response as { features?: unknown }).features;
+  if (!Array.isArray(features) || features.length === 0) return null;
+  const first = features[0] as {
+    geometry?: { coordinates?: unknown };
+    properties?: { label?: unknown };
+  };
+  const coords = first.geometry?.coordinates;
+  if (!Array.isArray(coords) || typeof coords[0] !== "number" || typeof coords[1] !== "number") {
+    return null;
+  }
+  const label = typeof first.properties?.label === "string" ? first.properties.label : "";
+  return { label, lng: coords[0], lat: coords[1] };
 }
