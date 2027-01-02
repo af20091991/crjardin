@@ -22,7 +22,8 @@ export async function uploadPhoto(file: File): Promise<UploadedPhoto> {
   const { data: auth } = await supabase.auth.getUser();
   if (!auth.user) throw new Error("Non authentifié");
   const ext = compressed ? "jpg" : rawExt;
-  const path = `${auth.user.id}/rapport-chantier/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${ext}`;
+  const suffix = Math.random().toString(36).slice(2, 8);
+  const path = `${auth.user.id}/rapport-chantier/${Date.now()}-${suffix}.${ext}`;
   const { tryUploadPrivateFile } = await import("@/lib/private-file-client");
   const storedPrivately = await tryUploadPrivateFile(
     BUCKET,
@@ -94,7 +95,8 @@ export async function uploadInterventionPhoto(file: File): Promise<string> {
   }
   const { data: auth } = await supabase.auth.getUser();
   if (!auth.user) throw new Error("Non authentifié");
-  const path = `${auth.user.id}/interventions/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${ext}`;
+  const suffix = Math.random().toString(36).slice(2, 8);
+  const path = `${auth.user.id}/interventions/${Date.now()}-${suffix}.${ext}`;
   const { tryUploadPrivateFile } = await import("@/lib/private-file-client");
   const storedPrivately = await tryUploadPrivateFile(BUCKET, path, blob, file.name);
   if (!storedPrivately) {
