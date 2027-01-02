@@ -1,6 +1,9 @@
 // E-Jumpy — Maintenance : échéances, historique et ajout d'interventions du véhicule.
+import type { ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
+import { AppShell } from "@/components/AppShell";
+import { Card, CardContent } from "@/components/ui/card";
 import { AddMaintenanceDialog } from "@/components/pilot/parc-materiel/AddMaintenanceDialog";
 import { CompleteMaintenanceDialog } from "@/components/pilot/parc-materiel/CompleteMaintenanceDialog";
 import { getMyEjumpyVehicle } from "@/lib/ejumpy-vehicle";
@@ -36,78 +39,95 @@ export function EjumpyMaintenancePage() {
     historyQuery.refetch();
   };
 
-  if (vehicleQuery.isLoading || equipmentQuery.isLoading) return <p className="p-4">Chargement…</p>;
+  const notice = (message: ReactNode) => (
+    <AppShell title="E-Jumpy — Maintenance">
+      <div className="mx-auto max-w-3xl space-y-5">
+        <h1 className="font-serif text-2xl font-semibold">E-Jumpy — Maintenance</h1>
+        <Card>
+          <CardContent className="p-5 text-sm">{message}</CardContent>
+        </Card>
+      </div>
+    </AppShell>
+  );
+
+  if (vehicleQuery.isLoading || equipmentQuery.isLoading) return notice("Chargement…");
   if (!vehicle) {
-    return (
-      <p className="p-4">
+    return notice(
+      <>
         Aucun véhicule E-Jumpy. Créez-le dans{" "}
         <Link to="/ejumpy-autonomie" className="underline">
           Autonomie
         </Link>
         .
-      </p>
+      </>,
     );
   }
   if (!equipment) {
-    return <p className="p-4">Le véhicule n'est pas lié à un équipement du Parc matériel.</p>;
+    return notice("Le véhicule n'est pas lié à un équipement du Parc matériel.");
   }
 
   const schedules = schedulesQuery.data ?? [];
   const history = historyQuery.data ?? [];
 
   return (
-    <div className="mx-auto max-w-2xl space-y-6 p-4">
-      <header>
-        <h1 className="text-2xl font-semibold">E-Jumpy — Maintenance</h1>
-        <p className="text-sm text-muted-foreground">{equipment.name}</p>
-      </header>
+    <AppShell title="E-Jumpy — Maintenance">
+      <div className="mx-auto max-w-3xl space-y-5">
+        <header>
+          <h1 className="font-serif text-2xl font-semibold">E-Jumpy — Maintenance</h1>
+          <p className="text-sm text-muted-foreground">{equipment.name}</p>
+        </header>
 
-      <section className="space-y-2">
-        <h2 className="text-base font-medium">Échéances</h2>
-        {schedules.length === 0 ? (
-          <p className="text-sm text-muted-foreground">Aucune échéance prévue.</p>
-        ) : (
-          schedules.map((s) => {
-            const urgency = maintenanceUrgency(s.next_due_date);
-            return (
-              <div key={s.id} className="flex items-center justify-between rounded border p-3">
-                <div>
-                  <p className="font-medium">{s.maintenance_type_name}</p>
-                  <p className="text-sm text-muted-foreground">
-                    Échéance : {new Date(s.next_due_date).toLocaleDateString("fr-FR")}
-                    {urgency === "overdue"
-                      ? " — en retard"
-                      : urgency === "soon"
-                        ? " — bientôt"
-                        : ""}
+        <section className="space-y-3">
+          <h2 className="font-serif text-lg font-semibold">Échéances</h2>
+          {schedules.length === 0 ? (
+            <p className="text-sm text-muted-foreground">Aucune échéance prévue.</p>
+          ) : (
+            schedules.map((s) => {
+              const urgency = maintenanceUrgency(s.next_due_date);
+              return (
+                <Card key={s.id}>
+                  <CardContent className="flex items-center justify-between gap-4 p-4">
+                    <div>
+                      <p className="font-semibold">{s.maintenance_type_name}</p>
+                      <p className="text-sm text-muted-foreground">
+                        Échéance : {new Date(s.next_due_date).toLocaleDateString("fr-FR")}
+                        {urgency === "overdue"
+                          ? " — en retard"
+                          : urgency === "soon"
+                            ? " — bientôt"
+                            : ""}
+                      </p>
+                    </div>
+                    <CompleteMaintenanceDialog scheduleId={s.id} onCompleted={refresh} />
+                  </CardContent>
+                </Card>
+              );
+            })
+          )}
+        </section>
+
+        <section className="space-y-3">
+          <div className="flex items-center justify-between">
+            <h2 className="font-serif text-lg font-semibold">Historique</h2>
+            <AddMaintenanceDialog equipmentId={equipmentId} onCreated={refresh} />
+          </div>
+          {history.length === 0 ? (
+            <p className="text-sm text-muted-foreground">Aucune intervention enregistrée.</p>
+          ) : (
+            history.map((m) => (
+              <Card key={m.id}>
+                <CardContent className="space-y-1 p-4 text-sm">
+                  <p className="font-semibold">
+                    {new Date(m.maintenance_date).toLocaleDateString("fr-FR")}
                   </p>
-                </div>
-                <CompleteMaintenanceDialog scheduleId={s.id} onCompleted={refresh} />
-              </div>
-            );
-          })
-        )}
-      </section>
-
-      <section className="space-y-2">
-        <div className="flex items-center justify-between">
-          <h2 className="text-base font-medium">Historique</h2>
-          <AddMaintenanceDialog equipmentId={equipmentId} onCreated={refresh} />
-        </div>
-        {history.length === 0 ? (
-          <p className="text-sm text-muted-foreground">Aucune intervention enregistrée.</p>
-        ) : (
-          history.map((m) => (
-            <div key={m.id} className="rounded border p-3 text-sm">
-              <p className="font-medium">
-                {new Date(m.maintenance_date).toLocaleDateString("fr-FR")}
-              </p>
-              <p>{m.description}</p>
-              {m.cost !== null && <p className="text-muted-foreground">{m.cost} €</p>}
-            </div>
-          ))
-        )}
-      </section>
-    </div>
+                  <p>{m.description}</p>
+                  {m.cost !== null && <p className="text-muted-foreground">{m.cost} €</p>}
+                </CardContent>
+              </Card>
+            ))
+          )}
+        </section>
+      </div>
+    </AppShell>
   );
 }
