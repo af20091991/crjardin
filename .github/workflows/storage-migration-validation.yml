@@ -18,6 +18,9 @@ on:
       - "src/lib/__tests__/private-storage.test.ts"
       - "tsconfig.json"
       - ".github/workflows/storage-migration-validation.yml"
+  pull_request:
+    branches:
+      - main
   workflow_dispatch:
 
 permissions:
