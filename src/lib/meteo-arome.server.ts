@@ -25,8 +25,6 @@ const TOKEN_URL = "https://portail-api.meteofrance.fr/token?grant_type=client_cr
 const REQUEST_TIMEOUT_MS = 12_000;
 const CONCURRENCY = 3;
 const ATTEMPTS = 3;
-/** Un run reste la référence pendant 3 h (le run suivant arrive à ce moment-là). */
-const RUN_VALIDITY_MS = 3 * 3600_000;
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
@@ -202,8 +200,10 @@ export async function fetchAromeForecast(
 ): Promise<AromeResult> {
   const now = new Date();
   const tile = tileFor(latitude, longitude);
+  const newest = candidateRuns(now, 1)[0];
   const cached = tileCache.get(tile.key);
-  if (cached && now.getTime() - cached.run.getTime() < RUN_VALIDITY_MS) {
+  // Le cache reste valable tant que le run le plus récent n'a pas changé.
+  if (cached && cached.run.getTime() === newest.getTime()) {
     return { ok: true, forecast: buildFromTile(latitude, longitude, cached, now) };
   }
 
