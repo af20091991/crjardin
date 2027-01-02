@@ -248,6 +248,15 @@ export async function updateMission(id: string, patch: Partial<MissionInput>): P
 }
 
 export async function deleteMission(id: string): Promise<void> {
+  const { data: photos } = await supabase
+    .from("subcontractor_mission_photos")
+    .select("storage_path")
+    .eq("mission_id", id);
+  const { tryRemovePrivateFile } = await import("@/lib/private-file-client");
+  for (const photo of photos ?? []) {
+    const removedPrivately = await tryRemovePrivateFile("chantier-photos", photo.storage_path).catch(() => false);
+    if (!removedPrivately) await supabase.storage.from("chantier-photos").remove([photo.storage_path]);
+  }
   const { error } = await supabase.from("subcontractor_missions").delete().eq("id", id);
   if (error) throw error;
 }
@@ -271,9 +280,13 @@ export async function addMissionPhoto(
 ): Promise<MissionPhoto> {
   const user_id = await uid();
   const ext = file.name.split(".").pop() || "jpg";
-  const path = `sst/${user_id}/${missionId}/${Date.now()}.${ext}`;
-  const up = await supabase.storage.from("chantier-photos").upload(path, file, { upsert: false });
-  if (up.error) throw up.error;
+  const path = `${user_id}/sst/${missionId}/${Date.now()}.${ext}`;
+  const { tryUploadPrivateFile } = await import("@/lib/private-file-client");
+  const storedPrivately = await tryUploadPrivateFile("chantier-photos", path, file);
+  if (!storedPrivately) {
+    const up = await supabase.storage.from("chantier-photos").upload(path, file, { upsert: false });
+    if (up.error) throw up.error;
+  }
   const { data, error } = await supabase
     .from("subcontractor_mission_photos")
     .insert({
@@ -286,22 +299,29 @@ export async function addMissionPhoto(
     })
     .select()
     .single();
-  if (error) throw error;
+  if (error) {
+    const { tryRemovePrivateFile } = await import("@/lib/private-file-client");
+    await tryRemovePrivateFile("chantier-photos", path);
+    await supabase.storage.from("chantier-photos").remove([path]);
+    throw error;
+  }
   return data as MissionPhoto;
 }
 
 export async function deleteMissionPhoto(id: string, storagePath: string): Promise<void> {
-  await supabase.storage.from("chantier-photos").remove([storagePath]);
+  const { tryRemovePrivateFile } = await import("@/lib/private-file-client");
+  const removedPrivately = await tryRemovePrivateFile("chantier-photos", storagePath);
+  if (!removedPrivately) await supabase.storage.from("chantier-photos").remove([storagePath]);
   const { error } = await supabase.from("subcontractor_mission_photos").delete().eq("id", id);
   if (error) throw error;
 }
 
 export async function signedMissionPhotoUrl(storagePath: string): Promise<string> {
-  const { data, error } = await supabase.storage
-    .from("chantier-photos")
-    .createSignedUrl(storagePath, 60 * 60);
-  if (error) throw error;
-  return data.signedUrl;
+  const { getAuthenticatedPrivateFileUrl } = await import("@/lib/private-file.functions");
+  const { url } = await getAuthenticatedPrivateFileUrl({
+    data: { bucket: "chantier-photos", path: storagePath },
+  });
+  return url;
 }
 
 /** Prestataires supplémentaires par mission (table mission_prestataires_supplementaires). */

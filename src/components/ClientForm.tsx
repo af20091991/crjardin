@@ -32,8 +32,9 @@ import {
   type ClientLifecycle,
   type ClientType,
 } from "@/lib/clients";
-import { uploadCeevPlanning, deleteCeevPlanning } from "@/lib/client-portal.functions";
+import { createCeevPlanningUpload, finalizeCeevPlanningUpload, deleteCeevPlanning, getCeevPlanningUploadFallbackToken } from "@/lib/client-portal.functions";
 import { toast } from "sonner";
+import { supabase } from "@/integrations/supabase/client";
 import { ClientAcquisitionField } from "@/components/clients/ClientAcquisitionField";
 import { Loader2, Plus, X, FileText, Upload, Trash2 } from "lucide-react";
 
@@ -157,20 +158,41 @@ export function ClientForm({
       toast.error("Le calendrier doit être un PDF");
       return;
     }
+    if (file.size <= 0 || file.size > 15 * 1024 * 1024) {
+      toast.error("Le PDF ne doit pas dépasser 15 Mo");
+      return;
+    }
     setPlanningBusy(true);
+    let targetPath: string | null = null;
+    let finalized = false;
     try {
-      const base64 = await new Promise<string>((resolve, reject) => {
-        const reader = new FileReader();
-        reader.onload = () => resolve(String(reader.result).split(",")[1] ?? "");
-        reader.onerror = () => reject(new Error("Lecture du fichier impossible"));
-        reader.readAsDataURL(file);
+      const target = await createCeevPlanningUpload({
+        data: { clientId: client.id, filename: file.name, size: file.size },
       });
-      await uploadCeevPlanning({
-        data: { clientId: client.id, filename: file.name, contentBase64: base64 },
+      targetPath = target.path;
+      const { tryUploadPrivateFile } = await import("@/lib/private-file-client");
+      const storedPrivately = await tryUploadPrivateFile("client-plannings", target.path, file, file.name);
+      if (!storedPrivately) {
+        const fallback = await getCeevPlanningUploadFallbackToken({
+          data: { clientId: client.id, path: target.path },
+        });
+        const { error: uploadError } = await supabase.storage
+          .from("client-plannings")
+          .uploadToSignedUrl(target.path, fallback.token, file);
+        if (uploadError) throw new Error(`Import du PDF impossible : ${uploadError.message}`);
+      }
+      await finalizeCeevPlanningUpload({
+        data: { clientId: client.id, path: target.path, filename: file.name, size: file.size },
       });
+      finalized = true;
       qc.invalidateQueries({ queryKey: ["client", client.id] });
       toast.success("Calendrier ajouté au portail client");
     } catch (err) {
+      if (targetPath && !finalized) {
+        const { tryRemovePrivateFile } = await import("@/lib/private-file-client");
+        const removedPrivately = await tryRemovePrivateFile("client-plannings", targetPath).catch(() => false);
+        if (!removedPrivately) await supabase.storage.from("client-plannings").remove([targetPath]).catch(() => undefined);
+      }
       toast.error(err instanceof Error ? err.message : "Impossible d'ajouter le calendrier");
     } finally {
       setPlanningBusy(false);

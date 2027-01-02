@@ -129,15 +129,35 @@ export const analyzeInterventionPhotos = createServerFn({ method: "POST" })
       throw new Error("Aucune photo à analyser. Ajoutez des photos du chantier.");
     }
 
-    // Signed URLs (limit to first 6 photos to keep request reasonable)
+    // Private filesystem files are streamed into short-lived data URLs for the AI call.
+    // Legacy files retain the existing short-lived Supabase URL fallback.
     const slice = photos.slice(0, 6);
     const imageBlocks: { type: "image_url"; image_url: { url: string } }[] = [];
+    let privateBytes = 0;
     for (const p of slice) {
-      const { data: signed } = await supabase.storage
-        .from("chantier-photos")
-        .createSignedUrl(p.storage_path, 60 * 10);
-      if (signed?.signedUrl) {
-        imageBlocks.push({ type: "image_url", image_url: { url: signed.signedUrl } });
+      try {
+        const { openPrivateObject } = await import("@/lib/private-storage.server");
+        const local = await openPrivateObject("chantier-photos", p.storage_path);
+        if (!local.contentType?.startsWith("image/") || local.size > 5 * 1024 * 1024 || privateBytes + local.size > 12 * 1024 * 1024) {
+          local.stream.destroy();
+          throw new Error("Image trop volumineuse pour l'analyse IA");
+        }
+        const chunks: Buffer[] = [];
+        for await (const chunk of local.stream) chunks.push(Buffer.from(chunk));
+        const bytes = Buffer.concat(chunks);
+        privateBytes += bytes.byteLength;
+        imageBlocks.push({
+          type: "image_url",
+          image_url: { url: `data:${local.contentType};base64,${bytes.toString("base64")}` },
+        });
+        continue;
+      } catch {
+        const { data: signed } = await supabase.storage
+          .from("chantier-photos")
+          .createSignedUrl(p.storage_path, 60 * 10);
+        if (signed?.signedUrl) {
+          imageBlocks.push({ type: "image_url", image_url: { url: signed.signedUrl } });
+        }
       }
     }
     if (imageBlocks.length === 0) throw new Error("Impossible d'accéder aux photos.");

@@ -358,6 +358,23 @@ export async function updateWorksitePlanning(
 }
 
 export async function deleteWorksiteSheet(id: string): Promise<void> {
+  const { data: sheet } = await supabase
+    .from("worksite_sheets")
+    .select("photos")
+    .eq("id", id)
+    .maybeSingle();
+  const photoPaths = Array.isArray(sheet?.photos)
+    ? sheet.photos.filter((value): value is string => typeof value === "string")
+    : [];
+  const { deleteWorksiteMethodFiles } = await import("@/lib/private-file.functions");
+  await deleteWorksiteMethodFiles({ data: { sheetId: id } });
+  const { tryRemovePrivateFile } = await import("@/lib/private-file-client");
+  for (const storagePath of photoPaths) {
+    const removedPrivately = await tryRemovePrivateFile("chantier-photos", storagePath).catch(
+      () => false,
+    );
+    if (!removedPrivately) await supabase.storage.from("chantier-photos").remove([storagePath]);
+  }
   const { error } = await supabase.from("worksite_sheets").delete().eq("id", id);
   if (error) throw error;
   signalSstCalendarWrite();
@@ -367,18 +384,58 @@ export async function deleteWorksiteSheet(id: string): Promise<void> {
 export async function uploadWorksitePhoto(file: File): Promise<string> {
   const { compressImage } = await import("@/lib/storage");
   const blob = await compressImage(file);
-  const path = `fiches/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.jpg`;
-  const { error } = await supabase.storage.from("chantier-photos").upload(path, blob, {
-    cacheControl: "3600",
-    upsert: false,
-    contentType: "image/jpeg",
-  });
-  if (error) throw error;
+  const mime = blob.type || file.type;
+  const originalExt = file.name.split(".").pop()?.toLowerCase() ?? "jpg";
+  const extensionByMime: Record<string, string> = {
+    "image/jpeg": "jpg",
+    "image/png": "png",
+    "image/webp": "webp",
+    "image/gif": "gif",
+    "image/heic": "heic",
+    "image/heif": "heif",
+  };
+  const ext = extensionByMime[mime] ?? originalExt;
+  if (!["jpg", "jpeg", "png", "webp", "gif", "heic", "heif"].includes(ext)) {
+    throw new Error("Format de photo non pris en charge.");
+  }
+  const { data: auth } = await supabase.auth.getUser();
+  if (!auth.user) throw new Error("Non authentifié");
+  const suffix = Math.random().toString(36).slice(2, 8);
+  const path = `${auth.user.id}/fiches/${Date.now()}-${suffix}.${ext}`;
+  const { tryUploadPrivateFile } = await import("@/lib/private-file-client");
+  const storedPrivately = await tryUploadPrivateFile("chantier-photos", path, blob, file.name);
+  if (!storedPrivately) {
+    const { error } = await supabase.storage.from("chantier-photos").upload(path, blob, {
+      cacheControl: "3600",
+      upsert: false,
+      contentType: mime && mime !== "application/octet-stream" ? mime : undefined,
+    });
+    if (error) throw error;
+  }
   return path;
 }
 
 export async function uploadWorksiteMethodPdf(ficheId: string, blob: Blob): Promise<string> {
-  const path = `sst-mail/${ficheId}/fiche-methode-${Date.now()}.pdf`;
+  const { data: auth } = await supabase.auth.getUser();
+  if (!auth.user) throw new Error("Non authentifié");
+  const path = `${auth.user.id}/sst-mail/${ficheId}/fiche-methode-${Date.now()}.pdf`;
+  const { tryUploadPrivateFile } = await import("@/lib/private-file-client");
+  const storedPrivately = await tryUploadPrivateFile(
+    "chantier-photos",
+    path,
+    blob,
+    "fiche-methode.pdf",
+  );
+  if (storedPrivately) {
+    try {
+      const { getPrivateWorksiteEmailUrl } = await import("@/lib/private-file.functions");
+      const privateLink = await getPrivateWorksiteEmailUrl({ data: { path } });
+      if (privateLink?.url) return privateLink.url;
+    } catch {
+      // Preserve the established Supabase email link if the private capability cannot be issued.
+    }
+  }
+
   const { error } = await supabase.storage.from("chantier-photos").upload(path, blob, {
     cacheControl: "604800",
     upsert: false,
@@ -393,9 +450,9 @@ export async function uploadWorksiteMethodPdf(ficheId: string, blob: Blob): Prom
 }
 
 export async function worksitePhotoUrl(storagePath: string): Promise<string> {
-  const { data, error } = await supabase.storage
-    .from("chantier-photos")
-    .createSignedUrl(storagePath, 60 * 60);
-  if (error) throw error;
-  return data.signedUrl;
+  const { getAuthenticatedPrivateFileUrl } = await import("@/lib/private-file.functions");
+  const { url } = await getAuthenticatedPrivateFileUrl({
+    data: { bucket: "chantier-photos", path: storagePath },
+  });
+  return url;
 }

@@ -18,6 +18,7 @@ import { toast } from "sonner";
 import {
   addClientMessage,
   createSharedPremiumDocumentUpload,
+  createSharedSupabaseUploadFallback,
   getSharedMessageAttachmentUrl,
 } from "@/lib/share.functions";
 import { supabase } from "@/integrations/supabase/client";
@@ -243,21 +244,37 @@ export function PremiumExchange({
   async function sendRequest() {
     if (!message.trim() && !attachment) return;
     setSending(true);
+    let uploaded: { path: string; filename: string; size: number; type: string } | null = null;
+    let messageSaved = false;
     try {
-      let uploaded: { path: string; filename: string; size: number; type: string } | null = null;
       if (attachment) {
         const problem = attachmentError(attachment);
         if (problem) throw new Error(problem);
         const target = await createSharedPremiumDocumentUpload({ data: { token, filename: attachment.name, size: attachment.size } });
-        const { error } = await supabase.storage.from("client-premium").uploadToSignedUrl(target.path, target.token, attachment);
-        if (error) throw new Error(`Envoi de la pièce jointe impossible : ${error.message}`);
+        const { tryUploadSharedPrivateFile } = await import("@/lib/private-file-client");
+        const storedPrivately = await tryUploadSharedPrivateFile(token, "client-premium", target.path, attachment);
+        if (!storedPrivately) {
+          const fallback = await createSharedSupabaseUploadFallback({
+            data: { token, bucket: "client-premium", path: target.path },
+          });
+          const { error } = await supabase.storage.from("client-premium").uploadToSignedUrl(target.path, fallback.token, attachment);
+          if (error) throw new Error(`Envoi de la pièce jointe impossible : ${error.message}`);
+        }
         uploaded = { path: target.path, filename: attachment.name, size: attachment.size, type: attachment.type };
       }
       await addClientMessage({ data: { token, interventionId: null, kind: "question", content: `Demande : ${requestType}${message.trim() ? `\n\n${message.trim()}` : ""}`, authorName: client.name, attachment: uploaded } });
+      messageSaved = true;
       await Promise.all([qc.invalidateQueries({ queryKey: ["shared-messages", token] }), qc.invalidateQueries({ queryKey: ["shared-premium", token] })]);
       toast.success("Votre demande a bien été envoyée.");
       setMessage(""); setAttachment(null);
-    } catch (error) { toast.error(error instanceof Error ? error.message : "Impossible d'envoyer la demande."); }
+    } catch (error) {
+      if (uploaded && !messageSaved) {
+        const { tryRemoveSharedPrivateFile } = await import("@/lib/private-file-client");
+        const removedPrivately = await tryRemoveSharedPrivateFile(token, "client-premium", uploaded.path).catch(() => false);
+        if (!removedPrivately) await supabase.storage.from("client-premium").remove([uploaded.path]).catch(() => undefined);
+      }
+      toast.error(error instanceof Error ? error.message : "Impossible d'envoyer la demande.");
+    }
     finally { setSending(false); }
   }
   const generalMessages = messages.filter((m) => !m.intervention_id);

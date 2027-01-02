@@ -150,6 +150,8 @@ export async function updateClient(id: string, i: ClientInput): Promise<Client> 
   return data as unknown as Client;
 }
 export async function deleteClient(id: string): Promise<void> {
+  const { deleteClientPrivateStorage } = await import("@/lib/private-file.functions");
+  await deleteClientPrivateStorage({ data: { clientId: id } });
   const { error } = await supabase.from("clients").delete().eq("id", id);
   if (error) throw new Error(`Impossible de supprimer le client : ${error.message}`);
 }
