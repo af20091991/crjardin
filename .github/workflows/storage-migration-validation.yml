@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - feat/o2switch-private-storage
+      - feat/o2switch-private-storage-clean
     paths:
       - "scripts/storage-migration/**"
       - "src/lib/**"
