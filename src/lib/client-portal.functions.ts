@@ -110,18 +110,31 @@ export const createOrUpdateClient = createServerFn({ method: "POST" })
     const db = admin();
     if (data.mode === "update") {
       await assertClientAccess(db, data.id!, context.userId);
-      if ("user_id" in data.payload && data.payload.user_id !== context.userId && !(await hasAdminRole(db, context.userId))) {
+      if (
+        "user_id" in data.payload &&
+        data.payload.user_id !== context.userId &&
+        !(await hasAdminRole(db, context.userId))
+      ) {
         throw new Error("Modification du propriétaire réservée à l’administrateur");
       }
     }
-    if (data.mode === "create" && data.userId && data.userId !== context.userId && !(await hasAdminRole(db, context.userId))) {
+    if (
+      data.mode === "create" &&
+      data.userId &&
+      data.userId !== context.userId &&
+      !(await hasAdminRole(db, context.userId))
+    ) {
       throw new Error("Accès refusé pour créer un client sur un autre compte");
     }
     const result =
       data.mode === "create"
         ? await db
             .from("clients")
-            .insert({ ...data.payload, id: data.id ?? crypto.randomUUID(), user_id: data.userId ?? context.userId })
+            .insert({
+              ...data.payload,
+              id: data.id ?? crypto.randomUUID(),
+              user_id: data.userId ?? context.userId,
+            })
             .select()
             .single()
         : await db.from("clients").update(data.payload).eq("id", data.id!).select().single();
@@ -158,7 +171,11 @@ export const getCeevPlanningUploadFallbackToken = createServerFn({ method: "POST
   .inputValidator((data: { clientId: string; path: string }) => {
     validateId(data.clientId);
     const parts = data.path.split("/");
-    if (parts.length !== 2 || parts[0] !== data.clientId || !/^planning-\d+\.pdf$/i.test(parts[1])) {
+    if (
+      parts.length !== 2 ||
+      parts[0] !== data.clientId ||
+      !/^planning-\d+\.pdf$/i.test(parts[1])
+    ) {
       throw new Error("Chemin de fichier invalide");
     }
     return data;
@@ -182,7 +199,11 @@ export const finalizeCeevPlanningUpload = createServerFn({ method: "POST" })
     if (!Number.isFinite(data.size) || data.size <= 0 || data.size > MAX_BYTES)
       throw new Error("PDF invalide ou supérieur à 15 Mo");
     const pathParts = data.path.split("/");
-    if (pathParts.length !== 2 || pathParts[0] !== data.clientId || !/^planning-\d+\.pdf$/i.test(pathParts[1])) {
+    if (
+      pathParts.length !== 2 ||
+      pathParts[0] !== data.clientId ||
+      !/^planning-\d+\.pdf$/i.test(pathParts[1])
+    ) {
       throw new Error("Chemin de fichier invalide");
     }
     return data;
@@ -217,7 +238,12 @@ export const finalizeCeevPlanningUpload = createServerFn({ method: "POST" })
       if (listError || !stored) throw new Error("Le fichier n'a pas été reçu par le stockage");
       actualSize = Number(stored.metadata?.size ?? data.size);
     }
-    if (!Number.isFinite(actualSize) || actualSize <= 0 || actualSize > MAX_BYTES || actualSize !== data.size) {
+    if (
+      !Number.isFinite(actualSize) ||
+      actualSize <= 0 ||
+      actualSize > MAX_BYTES ||
+      actualSize !== data.size
+    ) {
       throw new Error("La taille du PDF reçu ne correspond pas à celle annoncée");
     }
     const { error: saveError } = await db
@@ -270,14 +296,25 @@ export const uploadCeevPlanning = createServerFn({ method: "POST" })
     await ensurePlanningBucket(db);
     const path = `${data.clientId}/planning-${Date.now()}.pdf`;
     let storedPrivately = false;
-    const { error: tokenTableError } = await db.from("private_file_access_tokens").select("id").limit(1);
+    const { error: tokenTableError } = await db
+      .from("private_file_access_tokens")
+      .select("id")
+      .limit(1);
     if (!tokenTableError) {
       try {
         const { putPrivateObject } = await import("@/lib/private-storage.server");
         await putPrivateObject(BUCKET, path, bytes, "application/pdf");
         storedPrivately = true;
       } catch (error) {
-        if (!(error instanceof Error) || !(error.message.includes("PP_PRIVATE_STORAGE_ROOT") || error.message.includes("PP_PRIVATE_STORAGE_WRITES_DISABLED"))) throw error;
+        if (
+          !(error instanceof Error) ||
+          !(
+            error.message.includes("PP_PRIVATE_STORAGE_ROOT") ||
+            error.message.includes("PP_PRIVATE_STORAGE_WRITES_DISABLED")
+          )
+        ) {
+          throw error;
+        }
       }
     }
     if (!storedPrivately) {
