@@ -584,6 +584,14 @@ export function AppShell({ children, title }: { children: ReactNode; title?: str
           primary: false,
         },
         {
+          to: "/ejumpy-trajectoire",
+          label: "Trajectoire",
+          short: "Trajectoire",
+          icon: BatteryCharging,
+          exact: false,
+          primary: false,
+        },
+        {
           to: "/ejumpy-maintenance",
           label: "Maintenance",
           short: "Maintenance",
