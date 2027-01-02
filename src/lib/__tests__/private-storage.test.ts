@@ -152,7 +152,8 @@ describe("private filesystem storage", () => {
   test("rejects directories and objects accessible to group or others", async () => {
     const storage = await setup();
     const bucketRoot = path.join(testRoot, "chantier-photos");
-    await mkdir(bucketRoot, { mode: 0o755 });
+    await mkdir(bucketRoot, { mode: 0o700 });
+    await chmod(bucketRoot, 0o755);
     const bytes = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10, 0x4a, 0x46]);
     await expect(
       storage.putPrivateObject("chantier-photos", "photo.jpg", bytes, "image/jpeg"),
