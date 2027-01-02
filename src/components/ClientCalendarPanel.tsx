@@ -4,7 +4,7 @@ import { CalendarDays, ExternalLink, FileText, Loader2, Trash2, Upload } from "l
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { toast } from "sonner";
-import { createCeevPlanningUpload, deleteCeevPlanning, finalizeCeevPlanningUpload, getCeevPlanningUrl } from "@/lib/client-portal.functions";
+import { createCeevPlanningUpload, deleteCeevPlanning, finalizeCeevPlanningUpload, getCeevPlanningUrl, getCeevPlanningUploadFallbackToken } from "@/lib/client-portal.functions";
 import { supabase } from "@/integrations/supabase/client";
 import type { Client } from "@/lib/clients";
 
@@ -43,7 +43,8 @@ export function ClientCalendarPanel({ client, canEdit }: { client: Client; canEd
       const { tryUploadPrivateFile } = await import("@/lib/private-file-client");
       const storedPrivately = await tryUploadPrivateFile(BUCKET, target.path, file, file.name);
       if (!storedPrivately) {
-        const { error: uploadError } = await supabase.storage.from(BUCKET).uploadToSignedUrl(target.path, target.token, file);
+        const fallback = await getCeevPlanningUploadFallbackToken({ data: { clientId: client.id, path: target.path } });
+        const { error: uploadError } = await supabase.storage.from(BUCKET).uploadToSignedUrl(target.path, fallback.token, file);
         if (uploadError) throw new Error(`Import du PDF impossible : ${uploadError.message}`);
       }
       await finalizeCeevPlanningUpload({ data: { clientId: client.id, path: target.path, filename: file.name, size: file.size } });
