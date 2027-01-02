@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, test } from "bun:test";
-import { chmod, mkdtemp, mkdir, readdir, rm, symlink } from "node:fs/promises";
+import { chmod, lstat, mkdtemp, mkdir, readdir, rm, symlink } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { randomUUID } from "node:crypto";
 import path from "node:path";
@@ -153,7 +153,8 @@ describe("private filesystem storage", () => {
     const storage = await setup();
     const bucketRoot = path.join(testRoot, "chantier-photos");
     await mkdir(bucketRoot, { mode: 0o700 });
-    await chmod(bucketRoot, 0o755);
+    await chmod(bucketRoot, 0o777);
+    expect((await lstat(bucketRoot)).mode & 0o777).toBe(0o777);
     const bytes = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10, 0x4a, 0x46]);
     await expect(
       storage.putPrivateObject("chantier-photos", "photo.jpg", bytes, "image/jpeg"),
