@@ -54,3 +54,24 @@ describe("parseDirectionsSummary", () => {
     expect(parseDirectionsSummary(null)).toBeNull();
   });
 });
+
+import { parseGeocodeFirst } from "@/lib/ejumpy-routing";
+
+describe("parseGeocodeFirst", () => {
+  it("lit le premier résultat (valeurs réelles du test du 02/01/2027 : Sète)", () => {
+    const response = {
+      features: [
+        { geometry: { coordinates: [3.689653, 43.403553] }, properties: { label: "Sete, France" } },
+      ],
+    };
+    expect(parseGeocodeFirst(response)).toEqual({
+      label: "Sete, France",
+      lng: 3.689653,
+      lat: 43.403553,
+    });
+  });
+  it("renvoie null sans résultat", () => {
+    expect(parseGeocodeFirst({ features: [] })).toBeNull();
+    expect(parseGeocodeFirst({})).toBeNull();
+  });
+});
