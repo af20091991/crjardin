@@ -24,7 +24,7 @@ async function setup() {
   return await import("../private-storage.server");
 }
 
-describe("private filesystem storage", () => {
+describe.serial("private filesystem storage", () => {
   test("keeps private writes disabled unless explicitly enabled", async () => {
     const storage = await setup();
     process.env.PP_PRIVATE_STORAGE_WRITES_ENABLED = "false";
