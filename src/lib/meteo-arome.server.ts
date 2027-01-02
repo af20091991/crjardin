@@ -12,7 +12,7 @@ import {
   candidateRuns,
   coverageId,
   gridBox,
-  hourlyPrecipitation,
+  hourlyCoverageId,
 } from "@/lib/meteo-arome";
 import type { WeatherForecast } from "@/lib/meteo-sst";
 
@@ -43,8 +43,7 @@ async function getToken(): Promise<string> {
 /** Une requête GetCoverage → octets GRIB2 (une seule échéance, une seule variable). */
 export async function getCoverage(
   token: string,
-  variable: string,
-  run: Date,
+  coverage: string,
   hour: number,
   box: ReturnType<typeof gridBox>,
   atHeight2m: boolean,
@@ -52,7 +51,7 @@ export async function getCoverage(
   const parts = [
     "service=WCS",
     "version=2.0.1",
-    `coverageid=${coverageId(variable, run)}`,
+    `coverageid=${coverage}`,
     "format=application/wmo-grib",
   ];
   if (atHeight2m) parts.push("subset=height(2)");
@@ -126,7 +125,7 @@ export async function fetchAromeForecast(
   let run: Date | null = null;
   for (const candidate of candidateRuns(now)) {
     const probe = await pool([1], () =>
-      getCoverage(token, AROME_VARIABLES.temperature, candidate, 1, box, true),
+      getCoverage(token, coverageId(AROME_VARIABLES.temperature, candidate), 1, box, true),
     );
     if (probe[0]) {
       run = candidate;
@@ -137,14 +136,24 @@ export async function fetchAromeForecast(
 
   const hours = Array.from({ length: AROME_HORIZON_HOURS }, (_, k) => k + 1);
   const jobs = hours.flatMap((hour) => [
-    { key: "temperature", variable: AROME_VARIABLES.temperature, hour, height: true },
-    { key: "humidity", variable: AROME_VARIABLES.humidity, hour, height: true },
-    { key: "precipitation", variable: AROME_VARIABLES.precipitation, hour, height: false },
-    { key: "cloud", variable: AROME_VARIABLES.cloud, hour, height: false },
-    { key: "snow", variable: AROME_VARIABLES.snow, hour, height: false },
+    {
+      key: "temperature",
+      coverage: coverageId(AROME_VARIABLES.temperature, run!),
+      hour,
+      height: true,
+    },
+    { key: "humidity", coverage: coverageId(AROME_VARIABLES.humidity, run!), hour, height: true },
+    {
+      key: "precipitation",
+      coverage: hourlyCoverageId(AROME_VARIABLES.precipitation, run!),
+      hour,
+      height: false,
+    },
+    { key: "cloud", coverage: coverageId(AROME_VARIABLES.cloud, run!), hour, height: false },
+    { key: "snow", coverage: hourlyCoverageId(AROME_VARIABLES.snow, run!), hour, height: false },
   ]);
   const bytes = await pool(jobs, (job) =>
-    getCoverage(token, job.variable, run!, job.hour, box, job.height),
+    getCoverage(token, job.coverage, job.hour, box, job.height),
   );
 
   const lookup = new Map<string, Uint8Array | null>();

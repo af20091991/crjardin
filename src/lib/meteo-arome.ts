@@ -40,6 +40,14 @@ export function coverageId(variable: string, run: Date): string {
 }
 
 /**
+ * Identifiant d'un cumul horaire (fenêtre d'une heure) : « …___<run>_PT1H ».
+ * Les cumuls (pluie, neige) ne sont pas publiés sans fenêtre dans leur identifiant.
+ */
+export function hourlyCoverageId(variable: string, run: Date): string {
+  return `${coverageId(variable, run)}_PT1H`;
+}
+
+/**
  * Runs candidats, du plus récent au plus ancien, déjà publiés à l'heure `now`.
  * Les runs sont toutes les 3 heures (UTC).
  */
