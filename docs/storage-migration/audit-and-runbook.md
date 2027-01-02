@@ -375,3 +375,14 @@ PP_STORAGE_MIGRATION_ENV="$HOME/.config/pp-storage-migration-secondary.env" \
 ```
 
 Repeat until the source inventory and SHA-256 manifest show all 1,574 objects verified with zero errors. Do not delete the secondary Supabase objects or its empty buckets as part of this migration.
+
+
+## Revue applicative complémentaire — 2 janvier 2027
+
+La revue des consommateurs a identifié et corrigé plusieurs dépendances inutiles à Supabase Storage avant un upload privé : les flux calendrier client, galerie Premium, documents Premium et pièces jointes ne créent plus de jeton d'upload Supabase avant d'essayer o2switch. Le repli Supabase reste disponible uniquement si le pont privé répond qu'il n'est pas activé ou qu'un format n'est pas pris en charge.
+
+Le format des jetons de partage a été vérifié en lecture seule sur la base de production : les 275 clients ont des jetons de 32 caractères hexadécimaux. Les routes de dépôt partagé et de galerie acceptent désormais ce format. Les droits de lecture des pièces jointes de messages sont rattachés au propriétaire du client. Les suppressions de fiche chantier et d'intervention révoquent aussi les liens privés et nettoient les fichiers PDF associés.
+
+La branche de livraison propre est `feat/o2switch-private-storage-clean`, basée sur le `main` courant sans commits divergents. PR brouillon #1020. Les contrôles provider ont réussi ; la génération des types de routes et le typecheck complet restent en cours de validation CI.
+
+**Aucune action de production n'a été faite** : migration SQL non appliquée, variables Passenger non modifiées, aucun déploiement, aucun merge, aucune suppression Supabase. Le transfert physique des objets reste à terminer et à vérifier sur l'hébergement avant toute activation.
