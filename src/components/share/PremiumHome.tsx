@@ -18,6 +18,7 @@ import { toast } from "sonner";
 import {
   addClientMessage,
   createSharedPremiumDocumentUpload,
+  createSharedSupabaseUploadFallback,
   getSharedMessageAttachmentUrl,
 } from "@/lib/share.functions";
 import { supabase } from "@/integrations/supabase/client";
@@ -253,7 +254,10 @@ export function PremiumExchange({
         const { tryUploadSharedPrivateFile } = await import("@/lib/private-file-client");
         const storedPrivately = await tryUploadSharedPrivateFile(token, "client-premium", target.path, attachment);
         if (!storedPrivately) {
-          const { error } = await supabase.storage.from("client-premium").uploadToSignedUrl(target.path, target.token, attachment);
+          const fallback = await createSharedSupabaseUploadFallback({
+            data: { token, bucket: "client-premium", path: target.path },
+          });
+          const { error } = await supabase.storage.from("client-premium").uploadToSignedUrl(target.path, fallback.token, attachment);
           if (error) throw new Error(`Envoi de la pièce jointe impossible : ${error.message}`);
         }
         uploaded = { path: target.path, filename: attachment.name, size: attachment.size, type: attachment.type };
