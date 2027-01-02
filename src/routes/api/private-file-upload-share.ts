@@ -17,7 +17,7 @@ export const Route = createFileRoute("/api/private-file-upload-share")({
         const objectPath = String(form.get("path") ?? "");
         const file = form.get("file");
         if (
-          !/^[0-9a-f-]{36}$/i.test(token) ||
+          !/^(?:[0-9a-f]{32}|[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})$/i.test(token) ||
           !["chantier-photos", "client-premium"].includes(bucket) ||
           !(file instanceof File)
         ) {
@@ -26,7 +26,7 @@ export const Route = createFileRoute("/api/private-file-upload-share")({
         if (file.size <= 0 || file.size > 15 * 1024 * 1024) {
           return Response.json({ error: "file_size_invalid" }, { status: 413 });
         }
-        if (bucket === "chantier-photos" && !file.type.startsWith("image/")) {
+        if (bucket === "chantier-photos" && file.type && !file.type.startsWith("image/") && file.type !== "application/octet-stream") {
           return Response.json({ error: "photo_type_invalid" }, { status: 415 });
         }
 
@@ -74,7 +74,7 @@ export const Route = createFileRoute("/api/private-file-upload-share")({
             bucket,
             objectPath,
             stream,
-            file.type || undefined,
+            file.type && file.type !== "application/octet-stream" ? file.type : undefined,
           );
           return Response.json(
             { path: stored.path, size: stored.size, sha256: stored.sha256 },
@@ -104,7 +104,7 @@ export const Route = createFileRoute("/api/private-file-upload-share")({
         const token = input.token ?? "";
         const bucket = input.bucket ?? "";
         const objectPath = input.path ?? "";
-        if (!/^[0-9a-f-]{36}$/i.test(token) || !["chantier-photos", "client-premium"].includes(bucket)) {
+        if (!/^(?:[0-9a-f]{32}|[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})$/i.test(token) || !["chantier-photos", "client-premium"].includes(bucket)) {
           return Response.json({ error: "invalid_share" }, { status: 404 });
         }
         const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
