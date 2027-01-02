@@ -170,6 +170,9 @@ export const getCeevPlanningUploadFallbackToken = createServerFn({ method: "POST
   .middleware([requireSupabaseAuth])
   .inputValidator((data: { clientId: string; path: string }) => {
     validateId(data.clientId);
+    if (typeof data.path !== "string" || data.path.length > 1024) {
+      throw new Error("Chemin de fichier invalide");
+    }
     const parts = data.path.split("/");
     if (
       parts.length !== 2 ||
