@@ -6,7 +6,7 @@ import {
   categoryFor,
   coverageId,
   formatRunId,
-  gridBox,
+  tileFor,
   localParts,
 } from "@/lib/meteo-arome";
 
@@ -32,13 +32,14 @@ describe("runs AROME", () => {
   });
 });
 
-describe("maille", () => {
-  it("encadre le point par deux mailles de 0,025°, en ordre croissant", () => {
-    const box = gridBox(43.61, 3.8767);
-    expect(box.latMin).toBeCloseTo(43.6, 4);
-    expect(box.latMax).toBeCloseTo(43.625, 4);
-    expect(box.lonMin).toBeCloseTo(3.875, 4);
-    expect(box.lonMax).toBeCloseTo(3.9, 4);
+describe("tuile", () => {
+  it("couvre le point dans une tuile de 0,5° alignée sur la grille", () => {
+    const tile = tileFor(43.6108, 3.8767);
+    expect(tile.latMin).toBe(43.5);
+    expect(tile.latMax).toBe(44);
+    expect(tile.lonMin).toBe(3.5);
+    expect(tile.lonMax).toBe(4);
+    expect(tile.key).toBe("87:7");
   });
 });
 

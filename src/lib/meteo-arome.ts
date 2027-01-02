@@ -58,17 +58,29 @@ export function candidateRuns(now: Date, count = 3): Date[] {
   return Array.from({ length: count }, (_, k) => new Date(latest - k * stepMs));
 }
 
-/** Coordonnées de la maille voisine, encadrée par 2 points (lat/lon en ordre croissant). */
-export function gridBox(latitude: number, longitude: number) {
-  const j = Math.floor((AROME_GRID.latNorth - latitude) / AROME_GRID.step);
-  const i = Math.floor((longitude - AROME_GRID.lonWest) / AROME_GRID.step);
-  const north = AROME_GRID.latNorth - j * AROME_GRID.step;
-  const west = AROME_GRID.lonWest + i * AROME_GRID.step;
+/** Taille d'une tuile (°). Multiple du pas de grille : les bords tombent sur des mailles. */
+export const AROME_TILE_DEG = 0.5;
+
+export interface AromeTile {
+  key: string;
+  latMin: number;
+  latMax: number;
+  lonMin: number;
+  lonMax: number;
+}
+
+/** Tuile de 0,5° qui contient le point : une requête par échéance sert toute la tuile. */
+export function tileFor(latitude: number, longitude: number): AromeTile {
+  const latIndex = Math.floor(latitude / AROME_TILE_DEG);
+  const lonIndex = Math.floor(longitude / AROME_TILE_DEG);
+  const latMin = round(latIndex * AROME_TILE_DEG, 3);
+  const lonMin = round(lonIndex * AROME_TILE_DEG, 3);
   return {
-    latMin: round(north - AROME_GRID.step, 4),
-    latMax: round(north, 4),
-    lonMin: round(west, 4),
-    lonMax: round(west + AROME_GRID.step, 4),
+    key: `${latIndex}:${lonIndex}`,
+    latMin,
+    latMax: round(latMin + AROME_TILE_DEG, 3),
+    lonMin,
+    lonMax: round(lonMin + AROME_TILE_DEG, 3),
   };
 }
 

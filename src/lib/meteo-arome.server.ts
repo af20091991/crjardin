@@ -1,18 +1,23 @@
 /**
  * Accès serveur à Météo-France AROME (WCS). Ne jamais importer depuis le navigateur :
  * le secret METEOFRANCE_APPLICATION_ID reste côté serveur.
+ *
+ * Principe : une requête par variable et par échéance couvre toute une tuile de 0,5°.
+ * Les champs décodés sont gardés en mémoire par tuile (le run le plus récent seulement) :
+ * les visiteurs suivants de la même zone sont servis sans nouvel appel à Météo-France.
  */
-import { decodeGrib2Simple, valueAtNearest } from "@/lib/grib2-simple";
+import { type GribField, decodeGrib2Simple, valueAtNearest } from "@/lib/grib2-simple";
 import {
   AROME_BASE_URL,
   AROME_HORIZON_HOURS,
   AROME_VARIABLES,
   type AromeHourPoint,
+  type AromeTile,
   buildAromeForecast,
   candidateRuns,
   coverageId,
-  gridBox,
   hourlyCoverageId,
+  tileFor,
 } from "@/lib/meteo-arome";
 import type { WeatherForecast } from "@/lib/meteo-sst";
 
@@ -20,6 +25,9 @@ const TOKEN_URL = "https://portail-api.meteofrance.fr/token?grant_type=client_cr
 const REQUEST_TIMEOUT_MS = 12_000;
 const CONCURRENCY = 3;
 const ATTEMPTS = 3;
+/** Un run reste la référence pendant 3 h (le run suivant arrive à ce moment-là). */
+const RUN_VALIDITY_MS = 3 * 3600_000;
+
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 let tokenCache: { value: string; expiresAt: number } | null = null;
@@ -42,14 +50,14 @@ async function getToken(): Promise<string> {
   return json.access_token;
 }
 
-/** Une requête GetCoverage → octets GRIB2 (une seule échéance, une seule variable). */
-export async function getCoverage(
+/** Une requête GetCoverage → champ GRIB2 décodé, pour une tuile et une échéance. */
+async function getTileField(
   token: string,
   coverage: string,
   hour: number,
-  box: ReturnType<typeof gridBox>,
+  tile: AromeTile,
   atHeight2m: boolean,
-): Promise<Uint8Array> {
+): Promise<GribField> {
   const parts = [
     "service=WCS",
     "version=2.0.1",
@@ -59,8 +67,8 @@ export async function getCoverage(
   if (atHeight2m) parts.push("subset=height(2)");
   parts.push(
     `subset=time(${hour * 3600})`,
-    `subset=lat(${box.latMin},${box.latMax})`,
-    `subset=long(${box.lonMin},${box.lonMax})`,
+    `subset=lat(${tile.latMin},${tile.latMax})`,
+    `subset=long(${tile.lonMin},${tile.lonMax})`,
   );
   const url = `${AROME_BASE_URL}/GetCoverage?${parts.join("&")}`;
 
@@ -73,7 +81,7 @@ export async function getCoverage(
         signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
       });
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      return new Uint8Array(await res.arrayBuffer());
+      return decodeGrib2Simple(new Uint8Array(await res.arrayBuffer()));
     } catch (error) {
       lastError = error;
     }
@@ -103,67 +111,52 @@ async function pool<T, R>(
   return results;
 }
 
-export type AromeResult = { ok: true; forecast: WeatherForecast } | { ok: false; reason: string };
-
-/** Valeur lue à la maille du point, ou `null` si absente. */
-function readAt(bytes: Uint8Array | null, lat: number, lng: number): number | null {
-  if (!bytes) return null;
-  try {
-    return valueAtNearest(decodeGrib2Simple(bytes), lat, lng);
-  } catch {
-    return null;
-  }
+/** Champs décodés d'un run pour une tuile ; clé « variable|heure ». */
+interface TileRun {
+  run: Date;
+  fields: Map<string, GribField | null>;
 }
 
-/** Prévisions AROME (≈ 51 h) au point demandé. Aucune valeur inventée : un échec partiel laisse `null`. */
-export async function fetchAromeForecast(
-  latitude: number,
-  longitude: number,
-): Promise<AromeResult> {
-  let token: string;
-  try {
-    token = await getToken();
-  } catch (error) {
-    return { ok: false, reason: error instanceof Error ? error.message : String(error) };
-  }
+/** Cache mémoire : une entrée par tuile (le run le plus récent seulement). */
+const tileCache = new Map<string, TileRun>();
 
-  const box = gridBox(latitude, longitude);
-  const now = new Date();
-  let run: Date | null = null;
-  for (const candidate of candidateRuns(now)) {
-    const probe = await pool([1], () =>
-      getCoverage(token, coverageId(AROME_VARIABLES.temperature, candidate), 1, box, true),
-    );
-    if (probe[0]) {
-      run = candidate;
-      break;
-    }
-  }
-  if (!run) return { ok: false, reason: "aucun run AROME disponible" };
+export type AromeResult = { ok: true; forecast: WeatherForecast } | { ok: false; reason: string };
 
-  const hours = Array.from({ length: AROME_HORIZON_HOURS }, (_, k) => k + 1);
-  const jobs = hours.flatMap((hour) => [
+/** Charge tous les champs AROME d'une tuile pour un run donné. */
+async function loadTile(token: string, tile: AromeTile, run: Date): Promise<TileRun> {
+  const jobs = Array.from({ length: AROME_HORIZON_HOURS }, (_, k) => k + 1).flatMap((hour) => [
     {
-      key: "temperature",
-      coverage: coverageId(AROME_VARIABLES.temperature, run!),
+      key: `temperature|${hour}`,
+      coverage: coverageId(AROME_VARIABLES.temperature, run),
       hour,
       height: true,
     },
-    { key: "humidity", coverage: coverageId(AROME_VARIABLES.humidity, run!), hour, height: true },
     {
-      key: "precipitation",
-      coverage: hourlyCoverageId(AROME_VARIABLES.precipitation, run!),
+      key: `humidity|${hour}`,
+      coverage: coverageId(AROME_VARIABLES.humidity, run),
+      hour,
+      height: true,
+    },
+    {
+      key: `precipitation|${hour}`,
+      coverage: hourlyCoverageId(AROME_VARIABLES.precipitation, run),
       hour,
       height: false,
     },
-    { key: "cloud", coverage: coverageId(AROME_VARIABLES.cloud, run!), hour, height: false },
-    { key: "snow", coverage: hourlyCoverageId(AROME_VARIABLES.snow, run!), hour, height: false },
+    { key: `cloud|${hour}`, coverage: coverageId(AROME_VARIABLES.cloud, run), hour, height: false },
+    {
+      key: `snow|${hour}`,
+      coverage: hourlyCoverageId(AROME_VARIABLES.snow, run),
+      hour,
+      height: false,
+    },
   ]);
   const fetchJob = (job: (typeof jobs)[number]) =>
-    getCoverage(token, job.coverage, job.hour, box, job.height);
-  const bytes = await pool(jobs, fetchJob);
-  // Seconde passe lente pour les requêtes échouées lors de la rafale initiale.
-  const failed = jobs.map((_, index) => index).filter((index) => bytes[index] === null);
+    getTileField(token, job.coverage, job.hour, tile, job.height);
+
+  const results = await pool(jobs, fetchJob);
+  // Seconde passe, plus lente, pour les requêtes échouées lors de la rafale initiale.
+  const failed = jobs.map((_, index) => index).filter((index) => results[index] === null);
   if (failed.length > 0) {
     const retried = await pool(
       failed.map((index) => jobs[index]),
@@ -174,27 +167,71 @@ export async function fetchAromeForecast(
       1,
     );
     failed.forEach((index, k) => {
-      bytes[index] = retried[k];
+      results[index] = retried[k];
     });
   }
 
-  const lookup = new Map<string, Uint8Array | null>();
-  jobs.forEach((job, index) => lookup.set(`${job.key}|${job.hour}`, bytes[index]));
-  if (!hours.some((h) => lookup.get(`temperature|${h}`))) {
-    return { ok: false, reason: "aucune température AROME lue" };
+  const fields = new Map<string, GribField | null>();
+  jobs.forEach((job, index) => fields.set(job.key, results[index]));
+  return { run, fields };
+}
+
+function buildFromTile(latitude: number, longitude: number, data: TileRun, now: Date) {
+  const read = (key: string): number | null => {
+    const field = data.fields.get(key);
+    return field ? valueAtNearest(field, latitude, longitude) : null;
+  };
+  const points: AromeHourPoint[] = Array.from({ length: AROME_HORIZON_HOURS }, (_, k) => {
+    const hour = k + 1;
+    return {
+      validTime: new Date(data.run.getTime() + hour * 3600_000),
+      temperatureK: read(`temperature|${hour}`),
+      humidityPct: read(`humidity|${hour}`),
+      precipitationMm: read(`precipitation|${hour}`),
+      cloudPct: read(`cloud|${hour}`),
+      snowMm: read(`snow|${hour}`),
+    };
+  });
+  return buildAromeForecast({ latitude, longitude, points, fetchedAt: now });
+}
+
+/** Prévisions AROME (≈ 51 h) au point demandé. Aucune valeur inventée : un échec partiel laisse `null`. */
+export async function fetchAromeForecast(
+  latitude: number,
+  longitude: number,
+): Promise<AromeResult> {
+  const now = new Date();
+  const tile = tileFor(latitude, longitude);
+  const cached = tileCache.get(tile.key);
+  if (cached && now.getTime() - cached.run.getTime() < RUN_VALIDITY_MS) {
+    return { ok: true, forecast: buildFromTile(latitude, longitude, cached, now) };
   }
 
-  const points: AromeHourPoint[] = hours.map((h) => ({
-    validTime: new Date(run!.getTime() + h * 3600_000),
-    temperatureK: readAt(lookup.get(`temperature|${h}`) ?? null, latitude, longitude),
-    humidityPct: readAt(lookup.get(`humidity|${h}`) ?? null, latitude, longitude),
-    precipitationMm: readAt(lookup.get(`precipitation|${h}`) ?? null, latitude, longitude),
-    cloudPct: readAt(lookup.get(`cloud|${h}`) ?? null, latitude, longitude),
-    snowMm: readAt(lookup.get(`snow|${h}`) ?? null, latitude, longitude),
-  }));
+  let token: string;
+  try {
+    token = await getToken();
+  } catch (error) {
+    return { ok: false, reason: error instanceof Error ? error.message : String(error) };
+  }
 
-  return {
-    ok: true,
-    forecast: buildAromeForecast({ latitude, longitude, points, fetchedAt: now }),
-  };
+  let run: Date | null = null;
+  for (const candidate of candidateRuns(now)) {
+    const probe = await pool([1], () =>
+      getTileField(token, coverageId(AROME_VARIABLES.temperature, candidate), 1, tile, true),
+    );
+    if (probe[0]) {
+      run = candidate;
+      break;
+    }
+  }
+  if (!run) return { ok: false, reason: "aucun run AROME disponible" };
+
+  const loaded = await loadTile(token, tile, run);
+  const hasTemperature = Array.from({ length: AROME_HORIZON_HOURS }, (_, k) =>
+    loaded.fields.get(`temperature|${k + 1}`),
+  ).some((field) => field);
+  if (!hasTemperature) return { ok: false, reason: "aucune température AROME lue" };
+
+  tileCache.set(tile.key, loaded);
+  return { ok: true, forecast: buildFromTile(latitude, longitude, loaded, now) };
 }

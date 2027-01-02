@@ -1,17 +1,15 @@
-import { AROME_BASE_URL, AROME_VARIABLES, candidateRuns, coverageId, gridBox, hourlyCoverageId } from "../src/lib/meteo-arome";
-const secret = process.env.METEOFRANCE_APPLICATION_ID!.trim();
-const tok = (await (await fetch("https://portail-api.meteofrance.fr/token?grant_type=client_credentials", { method: "POST", headers: { Authorization: `Basic ${secret}` } })).json()) as { access_token: string };
-const box = gridBox(43.6108, 3.8767);
-const run = candidateRuns(new Date(), 1)[0];
-const tests: [string, string, string][] = [
-  ["temp_range", coverageId(AROME_VARIABLES.temperature, run), "subset=height(2)&subset=time(3600,183600)"],
-  ["precip_range", hourlyCoverageId(AROME_VARIABLES.precipitation, run), "subset=time(3600,183600)"],
-  ["cloud_range", coverageId(AROME_VARIABLES.cloud, run), "subset=time(3600,183600)"],
-];
-for (const [name, cov, sub] of tests) {
-  const url = `${AROME_BASE_URL}/GetCoverage?service=WCS&version=2.0.1&coverageid=${cov}&format=application/wmo-grib&${sub}&subset=lat(${box.latMin},${box.latMax})&subset=long(${box.lonMin},${box.lonMax})`;
-  const res = await fetch(url, { headers: { Authorization: `Bearer ${tok.access_token}` } });
-  const bytes = new Uint8Array(await res.arrayBuffer());
-  const text = new TextDecoder("latin1").decode(bytes);
-  console.log("RANGE", name, res.status, "bytes", bytes.length, "GRIB_markers", text.split("GRIB").length - 1, res.status !== 200 ? text.slice(0, 120) : "");
+import { fetchAromeForecast } from "../src/lib/meteo-arome.server";
+
+const t0 = Date.now();
+const first = await fetchAromeForecast(43.6108, 3.8767);
+console.log("T1_S", Math.round((Date.now() - t0) / 1000));
+const t1 = Date.now();
+const second = await fetchAromeForecast(43.55, 3.62);
+console.log("T2_MS", Date.now() - t1);
+for (const [label, r] of [["P1", first], ["P2", second]] as const) {
+  if (!r.ok) { console.log(label, "FAIL", r.reason); continue; }
+  const all = Object.values(r.forecast.days).flatMap((d) => d.hours);
+  const c = (f: (h: (typeof all)[number]) => boolean) => all.filter(f).length;
+  console.log(label, "hours", all.length, "temp", c((h) => h.temperature !== null), "hum", c((h) => h.humidity !== null), "rain", c((h) => h.precipitation !== null), "cat", c((h) => h.category !== null));
+  console.log(label, "Tmin/Tmax", Math.min(...all.map((h) => h.temperature ?? 99)), Math.max(...all.map((h) => h.temperature ?? -99)), "RHmax", Math.max(...all.map((h) => h.humidity ?? 0)));
 }
