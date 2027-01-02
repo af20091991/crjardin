@@ -204,3 +204,12 @@ Corrections complémentaires :
 La branche propre `feat/o2switch-private-storage-clean` est basée directement sur le `main` courant et porte la PR brouillon **#1020**. Cette branche évite d'embarquer l'historique divergent de l'ancienne branche de préparation. Les tests provider ont déjà passé dans le workflow de validation ; la génération des types de routes et la validation TypeScript sont en cours.
 
 Les étapes hébergement restent externes : fin de copie et contrôle de tous les objets sur o2switch, configuration Passenger, application contrôlée de la migration SQL, tests fonctionnels sur le site, puis bascule. Aucun de ces changements de production n'a été exécuté.
+
+
+## Exécution secondaire et contraintes de liens historiques — 2 janvier 2027
+
+Un lanceur autonome a été ajouté pour le projet Supabase secondaire : `scripts/storage-migration/run-secondary-on-o2switch.sh`. Il demande la clé `service_role` dans le terminal (saisie masquée), la conserve uniquement dans `~/.config/pp-storage-migration-secondary.env` en mode 0600, vérifie l'URL exacte du projet secondaire, puis exécute huit lots reprenables de 200 objets vers `objects/pp-secours`. Il ne touche jamais au projet de production et ne supprime aucun objet source.
+
+Le provider privé impose maintenant aussi les permissions POSIX : répertoires sans accès groupe/autres (mode 0700) et fichiers sans accès groupe/autres (mode 0600). Les tests couvrent les répertoires et fichiers trop permissifs.
+
+**Attention aux anciens liens signés Supabase :** certains liens envoyés avant le basculement ont une durée de validité pouvant atteindre un an. Ils pointent directement vers le domaine Supabase et ne peuvent pas être redirigés vers o2switch. Les objets source correspondants doivent donc rester disponibles jusqu'à expiration de ces anciens liens, sauf décision explicite d'accepter leur invalidation. La copie privée ne signifie pas que les objets Supabase peuvent être supprimés immédiatement.
