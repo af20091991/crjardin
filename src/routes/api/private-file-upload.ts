@@ -131,7 +131,7 @@ export const Route = createFileRoute("/api/private-file-upload")({
             bucket,
             objectPath,
             stream,
-            file.type || undefined,
+            file.type && file.type !== "application/octet-stream" ? file.type : undefined,
           );
           return Response.json(
             { path: stored.path, size: stored.size, sha256: stored.sha256 },
