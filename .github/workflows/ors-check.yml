@@ -39,7 +39,7 @@ jobs:
         run: |
           curl -sS -D geo-headers.txt -o geo.json -G \
             -H "Authorization: $ORS_API_KEY" \
-            "https://api.heigit.org/openrouteservice/geocode/search" \
+            "https://api.heigit.org/pelias/v1/search" \
             --data-urlencode "text=Sète" --data-urlencode "size=1" --data-urlencode "boundary.country=FR"
           echo "Géocodage, statut :"; head -1 geo-headers.txt
           python3 -c "import json;d=json.load(open('geo.json'));f=d['features'][0];print('type:',f['type']);print('coordonnées (lng,lat):',f['geometry']['coordinates']);print('propriétés:',sorted(f['properties'].keys()));print('libellé:',f['properties'].get('label'))" || head -c 300 geo.json
