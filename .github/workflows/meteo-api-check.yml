@@ -22,7 +22,7 @@ jobs:
           TOKEN=$(python3 -c "import json;print(json.load(open('token.json'))['access_token'])")
           W="https://public-api.meteofrance.fr/public/arome/1.0/wcs/MF-NWP-HIGHRES-AROME-001-FRANCE-WCS"
           curl $C -o caps.xml -H "Authorization: Bearer $TOKEN" "$W/GetCapabilities?service=WCS&version=2.0.1"
-          ID=$(grep -oE "<wcs:CoverageId>TEMPERATURE__SPECIFIC_HEIGHT_LEVEL_ABOVE_GROUND___[^<]*</wcs:CoverageId>" caps.xml | sed -E 's/<[^>]+>//g' | grep -E "T00.00.00Z" | sort -r | head -1)
+          ID=$(grep -oE "<wcs:CoverageId>TEMPERATURE__SPECIFIC_HEIGHT_LEVEL_ABOVE_GROUND___[^<]*</wcs:CoverageId>" caps.xml | sed -E 's/<[^>]+>//g' | sort -r | head -1)
           echo "DIAG couche=$ID"
           for T in 86400 97200; do
             code=$(curl $C -o t.bin -w "%{http_code}" -G -H "Authorization: Bearer $TOKEN" "$W/GetCoverage" \
