@@ -9,7 +9,7 @@ temp = [i for i in ids if i.startswith("TEMPERATURE__SPECIFIC_HEIGHT_LEVEL_ABOVE
 runs = sorted({i.split("___")[-1] for i in temp})
 for r in runs[-4:]:
     print("RUN", r, sum(1 for i in temp if i.endswith("___" + r)))
-for run in runs[-3:]:
+for run in runs[-4:]:
   cov = "TEMPERATURE__SPECIFIC_HEIGHT_LEVEL_ABOVE_GROUND___" + run
   print("=== RUN", run)
   for hours in [1, 24, 36, 42, 48, 54, 60, 72, 96, 120]:
