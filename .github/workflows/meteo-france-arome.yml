@@ -57,8 +57,10 @@ jobs:
           print(f"{len(names)} indicateurs disponibles.")
 
           if os.environ["MODE"] == "forecast":
-              wanted = [n for n in names if "TEMPERATURE" in n and "2" in n][:1] + \
-                       [n for n in names if "PRECIPITATION" in n or "RAIN" in n][:1]
+              wanted = [
+                  "TEMPERATURE__SPECIFIC_HEIGHT_LEVEL_ABOVE_GROUND",
+                  "TOTAL_WATER_PRECIPITATION__GROUND_OR_WATER_SURFACE",
+              ]
               print("Indicateurs retenus :", wanted)
               frames = []
               for ind in wanted:
