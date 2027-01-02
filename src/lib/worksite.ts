@@ -358,7 +358,11 @@ export async function updateWorksitePlanning(
 }
 
 export async function deleteWorksiteSheet(id: string): Promise<void> {
-  const { data: sheet } = await supabase.from("worksite_sheets").select("photos").eq("id", id).maybeSingle();
+  const { data: sheet } = await supabase
+    .from("worksite_sheets")
+    .select("photos")
+    .eq("id", id)
+    .maybeSingle();
   const photoPaths = Array.isArray(sheet?.photos)
     ? sheet.photos.filter((value): value is string => typeof value === "string")
     : [];
@@ -366,7 +370,9 @@ export async function deleteWorksiteSheet(id: string): Promise<void> {
   await deleteWorksiteMethodFiles({ data: { sheetId: id } });
   const { tryRemovePrivateFile } = await import("@/lib/private-file-client");
   for (const storagePath of photoPaths) {
-    const removedPrivately = await tryRemovePrivateFile("chantier-photos", storagePath).catch(() => false);
+    const removedPrivately = await tryRemovePrivateFile("chantier-photos", storagePath).catch(
+      () => false,
+    );
     if (!removedPrivately) await supabase.storage.from("chantier-photos").remove([storagePath]);
   }
   const { error } = await supabase.from("worksite_sheets").delete().eq("id", id);
@@ -394,7 +400,8 @@ export async function uploadWorksitePhoto(file: File): Promise<string> {
   }
   const { data: auth } = await supabase.auth.getUser();
   if (!auth.user) throw new Error("Non authentifié");
-  const path = `${auth.user.id}/fiches/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${ext}`;
+  const suffix = Math.random().toString(36).slice(2, 8);
+  const path = `${auth.user.id}/fiches/${Date.now()}-${suffix}.${ext}`;
   const { tryUploadPrivateFile } = await import("@/lib/private-file-client");
   const storedPrivately = await tryUploadPrivateFile("chantier-photos", path, blob, file.name);
   if (!storedPrivately) {
@@ -413,7 +420,12 @@ export async function uploadWorksiteMethodPdf(ficheId: string, blob: Blob): Prom
   if (!auth.user) throw new Error("Non authentifié");
   const path = `${auth.user.id}/sst-mail/${ficheId}/fiche-methode-${Date.now()}.pdf`;
   const { tryUploadPrivateFile } = await import("@/lib/private-file-client");
-  const storedPrivately = await tryUploadPrivateFile("chantier-photos", path, blob, "fiche-methode.pdf");
+  const storedPrivately = await tryUploadPrivateFile(
+    "chantier-photos",
+    path,
+    blob,
+    "fiche-methode.pdf",
+  );
   if (storedPrivately) {
     try {
       const { getPrivateWorksiteEmailUrl } = await import("@/lib/private-file.functions");
