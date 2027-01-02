@@ -25,7 +25,7 @@ jobs:
           curl -sS -D headers.txt -o response.json \
             -H "Authorization: $ORS_API_KEY" \
             -H "Content-Type: application/json" \
-            -X POST "https://api.openrouteservice.org/v2/directions/driving-car" \
+            -X POST "https://api.heigit.org/openrouteservice/v2/directions/driving-car" \
             -d '{"coordinates":[[3.8767,43.6108],[3.6970,43.4000]]}'
           echo "Statut HTTP :"
           head -1 headers.txt
