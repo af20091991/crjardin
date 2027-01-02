@@ -25,8 +25,16 @@ variants = {
   "E_single": "&subset=height(2)&subset=time(86400)&subset=lat(43.6)&subset=long(3.85)",
   "F_order": "&subset=long(3.85,3.875)&subset=lat(43.6,43.625)&subset=height(2)&subset=time(86400)",
 }
-sub = variants["A_current"]
-print("G1", get(base + "?request=GetCoverage&" + body + sub))
-print("G2", get(base + "/GetCoverage?" + body + sub))
-print("G3", get(base + "?" + body + sub + "&request=GetCoverage"))
-print("G4", get(base + "/GetCoverage?service=WCS&version=2.0.1&request=GetCoverage&coverageid=" + cov + "&format=application/wmo-grib&subset=height(2)&subset=time(86400)&subset=lat(43.6,43.625)&subset=long(3.85,3.875)"))
+import base64, hashlib
+FIX = "R1JJQv//AAIAAAAAAAAAuwAAABUBAFUAAA8AAQfrAQIJAAAAAQAAAEgDAAAAAAQAAAAABv///////////////////wAAAAIAAAACAAAAAP////8CmaooADq/EDACmUiAADsguAAAYagAAGGoAAAAACIEAAAAAAAAAv/MAAAAAQAAABhnAAAAAAL///////8AAAAVBQAAAAQAAEOLpDCAEAAAEAAAAAAGBv8AAAANBwSAVQAAAIdANzc3Nw=="
+def raw(hours):
+    u = base + "/GetCoverage?" + body + "&subset=height(2)&subset=time(%d)&subset=lat(43.6,43.625)&subset=long(3.85,3.875)" % (hours * 3600)
+    try:
+        return urllib.request.urlopen(urllib.request.Request(u, headers=H), timeout=120).read()
+    except urllib.error.HTTPError as e:
+        return ("HTTP %d" % e.code).encode()
+g = raw(24)
+print("SAME_AS_FIXTURE", g == base64.b64decode(FIX), len(g), hashlib.sha256(g).hexdigest()[:12])
+for hh in [1, 2, 24, 51, 52, 53]:
+    b = raw(hh)
+    print("HOUR", hh, len(b), b[:4])
