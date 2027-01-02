@@ -1,5 +1,4 @@
-# Météo-France AROME — vérification de l'accès API (jeton puis liste des couches disponibles).
-# Le secret METEOFRANCE_APPLICATION_ID n'est jamais affiché ; seules les formes de réponse sont imprimées.
+# Lecture du code public de la bibliothèque meteole (forme exacte des requêtes GetCoverage).
 name: meteo-api-check
 
 on:
@@ -13,20 +12,17 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - name: Jeton puis GetCapabilities
-        env:
-          MF_APP_ID: ${{ secrets.METEOFRANCE_APPLICATION_ID }}
+      - name: Code source meteole
         run: |
-          if [ -z "$MF_APP_ID" ]; then echo "Secret absent."; exit 1; fi
-          curl -sS -o token.json -w "Jeton, statut HTTP : %{http_code}\n" \
-            -X POST "https://portail-api.meteofrance.fr/token?grant_type=client_credentials" \
-            -H "Authorization: Basic $MF_APP_ID"
-          python3 -c "import json;d=json.load(open('token.json'));print('clés du jeton:',sorted(d.keys()))" || head -c 200 token.json | sed -E 's/[A-Za-z0-9_-]{20,}/<masque>/g'
-          TOKEN=$(python3 -c "import json;print(json.load(open('token.json'))['access_token'])")
-          curl -sS -o caps.xml -w "GetCapabilities, statut HTTP : %{http_code}\n" \
-            -H "Authorization: Bearer $TOKEN" \
-            "https://public-api.meteofrance.fr/public/arome/1.0/wcs/MF-NWP-HIGHRES-AROME-001-FRANCE-WCS/GetCapabilities"
-          echo "Taille : $(wc -c < caps.xml) octets"
-          grep -oE "<wcs:CoverageId>[^<]*</wcs:CoverageId>|<CoverageId>[^<]*</CoverageId>" caps.xml | head -5 || true
-          grep -oE "CoverageId>[^<]*TEMPERATURE[^<]*<" caps.xml | head -5 || true
-          head -c 400 caps.xml | sed -E 's/[A-Za-z0-9_-]{30,}/<masque>/g'; echo
+          python3 -m pip download --no-deps -q meteole==0.2.8 -d pkg 2>/dev/null || pip download --no-deps -q meteole==0.2.8 -d pkg --break-system-packages
+          cd pkg && python3 -c "import zipfile,glob;z=zipfile.ZipFile(glob.glob('*.whl')[0]);[print(n) for n in z.namelist() if n.endswith('.py')]"
+          python3 - <<'PY'
+import zipfile,glob
+z=zipfile.ZipFile(glob.glob('*.whl')[0])
+for n in z.namelist():
+    if not n.endswith('.py'): continue
+    src=z.read(n).decode('utf-8','replace')
+    if 'GetCoverage' in src or 'subset' in src or 'coverageid' in src.lower():
+        print('=====',n)
+        print(src[:9000])
+PY
