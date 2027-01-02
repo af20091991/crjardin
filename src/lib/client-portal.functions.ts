@@ -6,6 +6,32 @@ import {
   validateClientId as validateId,
 } from "./client-portal-validation";
 
+async function removePlanningObject(
+  db: PremiumPlanningDb,
+  bucket: string,
+  objectPath: string,
+): Promise<void> {
+  const { revokePrivateFileTokensForObject } = await import("@/lib/private-file-access.server");
+  await revokePrivateFileTokensForObject(bucket, objectPath).catch(() => undefined);
+  try {
+    const { removePrivateObject } = await import("@/lib/private-storage.server");
+    await removePrivateObject(bucket, objectPath);
+  } catch (error) {
+    const code = error && typeof error === "object" && "code" in error
+      ? String((error as { code: unknown }).code)
+      : "";
+    const message = error instanceof Error ? error.message : "";
+    if (code !== "ENOENT" && !message.includes("PP_PRIVATE_STORAGE_ROOT")) throw error;
+  }
+  const { error } = await db.storage.from(bucket).remove([objectPath]);
+  if (error) {
+    console.warn("[client-planning] Legacy Supabase cleanup deferred", {
+      path: objectPath,
+      message: error.message,
+    });
+  }
+}
+
 async function resyncPremiumCalendar(db: PremiumPlanningDb, clientId: string) {
   try {
     const { data: premium } = await db
@@ -213,11 +239,7 @@ export const finalizeCeevPlanningUpload = createServerFn({ method: "POST" })
       throw new Error(`PDF importé mais association impossible : ${saveError.message}`);
     }
     if (client.ceev_planning_path && client.ceev_planning_path !== data.path) {
-      const { revokePrivateFileTokensForObject } = await import("@/lib/private-file-access.server");
-      await revokePrivateFileTokensForObject(BUCKET, client.ceev_planning_path).catch(() => undefined);
-      const { removePrivateObject } = await import("@/lib/private-storage.server");
-      await removePrivateObject(BUCKET, client.ceev_planning_path).catch(() => undefined);
-      await db.storage.from(BUCKET).remove([client.ceev_planning_path]);
+      await removePlanningObject(db, BUCKET, client.ceev_planning_path);
     }
     await resyncPremiumCalendar(db, data.clientId);
     return { path: data.path, filename: data.filename };
@@ -283,11 +305,7 @@ export const uploadCeevPlanning = createServerFn({ method: "POST" })
       throw new Error(`PDF importé mais association impossible : ${saveError.message}`);
     }
     if (client.ceev_planning_path) {
-      const { revokePrivateFileTokensForObject } = await import("@/lib/private-file-access.server");
-      await revokePrivateFileTokensForObject(BUCKET, client.ceev_planning_path).catch(() => undefined);
-      const { removePrivateObject } = await import("@/lib/private-storage.server");
-      await removePrivateObject(BUCKET, client.ceev_planning_path).catch(() => undefined);
-      await db.storage.from(BUCKET).remove([client.ceev_planning_path]);
+      await removePlanningObject(db, BUCKET, client.ceev_planning_path);
     }
     await resyncPremiumCalendar(db, data.clientId);
     return { path, filename: data.filename };
@@ -320,26 +338,7 @@ export const deleteCeevPlanning = createServerFn({ method: "POST" })
       .eq("id", data.clientId);
     if (updateError) throw updateError;
 
-    if (oldPath) {
-      const { revokePrivateFileTokensForObject } = await import("@/lib/private-file-access.server");
-      await revokePrivateFileTokensForObject(BUCKET, oldPath).catch(() => undefined);
-      let removedPrivately = false;
-      try {
-        const { removePrivateObject } = await import("@/lib/private-storage.server");
-        await removePrivateObject(BUCKET, oldPath);
-        removedPrivately = true;
-      } catch (cleanupError) {
-        const code = cleanupError && typeof cleanupError === "object" && "code" in cleanupError
-          ? String((cleanupError as { code: unknown }).code)
-          : "";
-        const message = cleanupError instanceof Error ? cleanupError.message : "";
-        if (code !== "ENOENT" && !message.includes("PP_PRIVATE_STORAGE_ROOT")) throw cleanupError;
-      }
-      if (!removedPrivately) {
-        const { error: removeError } = await db.storage.from(BUCKET).remove([oldPath]);
-        if (removeError) throw removeError;
-      }
-    }
+    if (oldPath) await removePlanningObject(db, BUCKET, oldPath);
     return { ok: true };
   });
 
