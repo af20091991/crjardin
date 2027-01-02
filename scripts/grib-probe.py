@@ -10,7 +10,13 @@ def get(url):
     except urllib.error.HTTPError as e:
         return "HTTP %d %s" % (e.code, e.read()[:200].decode("utf-8", "replace"))
 cov = "TEMPERATURE__SPECIFIC_HEIGHT_LEVEL_ABOVE_GROUND___2027-01-02T00.00.00Z"
-for u in [base + "?service=WCS&version=2.0.1&request=DescribeCoverage&coverageid=" + cov, base + "/DescribeCoverage?service=WCS&version=2.0.1&coverageid=" + cov]:
+for u in [base + "/DescribeCoverage?service=WCS&version=2.0.1&coverageid=" + cov]:
     x = get(u)
     print("DESC", u[-60:], len(x))
-    print("DESCBODY", re.sub(r"\s+", " ", x)[:1500])
+    t = re.sub(r"\s+", " ", x)
+    i = t.find("<gml:domainSet>")
+    print("DOMAIN", t[i:i+1800])
+    j = t.find("<gmlrgrid:SequenceRule")
+    print("RULE", t[j:j+400] if j>=0 else "none")
+    k = t.find("<gml:rangeSet")
+    print("RANGE", t[k:k+300])
