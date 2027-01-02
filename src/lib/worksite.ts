@@ -362,6 +362,8 @@ export async function deleteWorksiteSheet(id: string): Promise<void> {
   const photoPaths = Array.isArray(sheet?.photos)
     ? sheet.photos.filter((value): value is string => typeof value === "string")
     : [];
+  const { deleteWorksiteMethodFiles } = await import("@/lib/private-file.functions");
+  await deleteWorksiteMethodFiles({ data: { sheetId: id } });
   const { tryRemovePrivateFile } = await import("@/lib/private-file-client");
   for (const storagePath of photoPaths) {
     const removedPrivately = await tryRemovePrivateFile("chantier-photos", storagePath).catch(() => false);
