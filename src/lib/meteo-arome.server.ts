@@ -82,10 +82,14 @@ export async function getCoverage(
 }
 
 /** Exécute des tâches avec une concurrence limitée ; une erreur donne `null` pour ce résultat. */
-async function pool<T, R>(items: T[], worker: (item: T) => Promise<R>): Promise<(R | null)[]> {
+async function pool<T, R>(
+  items: T[],
+  worker: (item: T) => Promise<R>,
+  concurrency = CONCURRENCY,
+): Promise<(R | null)[]> {
   const results: (R | null)[] = new Array(items.length).fill(null);
   let next = 0;
-  const runners = Array.from({ length: Math.min(CONCURRENCY, items.length) }, async () => {
+  const runners = Array.from({ length: Math.min(concurrency, items.length) }, async () => {
     while (next < items.length) {
       const index = next++;
       try {
@@ -155,9 +159,24 @@ export async function fetchAromeForecast(
     { key: "cloud", coverage: coverageId(AROME_VARIABLES.cloud, run!), hour, height: false },
     { key: "snow", coverage: hourlyCoverageId(AROME_VARIABLES.snow, run!), hour, height: false },
   ]);
-  const bytes = await pool(jobs, (job) =>
-    getCoverage(token, job.coverage, job.hour, box, job.height),
-  );
+  const fetchJob = (job: (typeof jobs)[number]) =>
+    getCoverage(token, job.coverage, job.hour, box, job.height);
+  const bytes = await pool(jobs, fetchJob);
+  // Seconde passe lente pour les requêtes échouées lors de la rafale initiale.
+  const failed = jobs.map((_, index) => index).filter((index) => bytes[index] === null);
+  if (failed.length > 0) {
+    const retried = await pool(
+      failed.map((index) => jobs[index]),
+      async (job) => {
+        await sleep(250);
+        return fetchJob(job);
+      },
+      2,
+    );
+    failed.forEach((index, k) => {
+      bytes[index] = retried[k];
+    });
+  }
 
   const lookup = new Map<string, Uint8Array | null>();
   jobs.forEach((job, index) => lookup.set(`${job.key}|${job.hour}`, bytes[index]));
