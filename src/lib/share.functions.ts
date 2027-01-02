@@ -315,10 +315,12 @@ export const addClientMessage = createServerFn({ method: "POST" })
         const { openPrivateObject } = await import("@/lib/private-storage.server");
         const local = await openPrivateObject(PREMIUM_BUCKET, attachment.path);
         local.stream.destroy();
-        if (local.size !== attachment.size) throw new Error("La taille de la pièce jointe ne correspond pas");
+        if (local.size !== attachment.size)
+          throw new Error("La taille de la pièce jointe ne correspond pas");
         privateExists = true;
       } catch (error) {
-        if (error instanceof Error && error.message.includes("La taille de la pièce jointe")) throw error;
+        if (error instanceof Error && error.message.includes("La taille de la pièce jointe"))
+          throw error;
       }
       if (!privateExists) {
         const stored = attachment.path.split("/").pop()!;
@@ -334,15 +336,19 @@ export const addClientMessage = createServerFn({ method: "POST" })
       if (premium && attachment) {
         let removedPrivately = false;
         try {
-          const { revokePrivateFileTokensForObject } = await import("@/lib/private-file-access.server");
-          await revokePrivateFileTokensForObject(PREMIUM_BUCKET, attachment.path).catch(() => undefined);
+          const { revokePrivateFileTokensForObject } =
+            await import("@/lib/private-file-access.server");
+          await revokePrivateFileTokensForObject(PREMIUM_BUCKET, attachment.path).catch(
+            () => undefined,
+          );
           const { removePrivateObject } = await import("@/lib/private-storage.server");
           await removePrivateObject(PREMIUM_BUCKET, attachment.path);
           removedPrivately = true;
         } catch (error) {
-          const code = error && typeof error === "object" && "code" in error
-            ? String((error as { code: unknown }).code)
-            : "";
+          const code =
+            error && typeof error === "object" && "code" in error
+              ? String((error as { code: unknown }).code)
+              : "";
           const message = error instanceof Error ? error.message : "";
           if (code !== "ENOENT" && !message.includes("PP_PRIVATE_STORAGE_ROOT")) throw error;
         }
@@ -472,7 +478,7 @@ export const getSharedMessageAttachmentUrl = createServerFn({ method: "POST" })
       audience: "share-token",
       resource: { type: "client", id: client.id, token: data.token },
       purpose: "espace client — pièce jointe",
-      requiresPremium: true,
+          requiresPremium: true,
       expiresInSeconds: 60 * 60,
     });
     if (privateUrl) return { url: privateUrl };
@@ -720,7 +726,7 @@ export const getSharedPremium = createServerFn({ method: "GET" })
           audience: "share-token",
           resource: { type: "client", id: client.id, token: data.token },
           purpose: "espace Premium — photo de couverture",
-      requiresPremium: true,
+          requiresPremium: true,
           expiresInSeconds: PREMIUM_URL_SECONDS,
         });
         if (!coverPhotoUrl) {
@@ -753,7 +759,7 @@ export const getSharedPremium = createServerFn({ method: "GET" })
             audience: "share-token",
             resource: { type: "client", id: client.id, token: data.token },
             purpose: "espace Premium — document de couverture",
-      requiresPremium: true,
+          requiresPremium: true,
             expiresInSeconds: PREMIUM_URL_SECONDS,
           });
           if (!coverPhotoUrl) {
@@ -833,12 +839,14 @@ export const getSharedPremium = createServerFn({ method: "GET" })
           audience: "share-token",
           resource: { type: "client", id: client.id, token: data.token },
           purpose: "espace Premium — document",
-      requiresPremium: true,
+          requiresPremium: true,
           expiresInSeconds: PREMIUM_URL_SECONDS,
         });
         if (privateUrl) docUrlMap.set(storagePath, privateUrl);
       }
-      const fallbackPaths = [...new Set(docPaths)].filter((storagePath) => !docUrlMap.has(storagePath));
+      const fallbackPaths = [...new Set(docPaths)].filter(
+        (storagePath) => !docUrlMap.has(storagePath),
+      );
       if (fallbackPaths.length > 0) {
         const { data: signed } = await supabaseAdmin.storage
           .from(PREMIUM_BUCKET)
@@ -1300,31 +1308,36 @@ export const createSharedPremiumDocumentUpload = createServerFn({ method: "POST"
     assertNotApercu();
     const { client } = await requireEnabledPremiumClient(data.token);
     const ext = data.filename.split(".").pop() || "bin";
-    return { path: `${client.id}/client-${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${ext}` };
+    return {
+      path: `${client.id}/client-${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${ext}`,
+    };
   });
 
 /** Create a Supabase upload URL only when the private upload bridge is unavailable. */
 export const createSharedSupabaseUploadFallback = createServerFn({ method: "POST" })
-  .inputValidator((data: { token: string; bucket: "chantier-photos" | "client-premium"; path: string }) => {
-    if (!data?.token) throw new Error("Lien invalide");
-    if (
-      (data.bucket !== "chantier-photos" && data.bucket !== "client-premium") ||
-      typeof data.path !== "string" ||
-      data.path.length > 1024
-    ) {
-      throw new Error("Chemin de fichier invalide");
-    }
-    const parts = data.path.split("/");
-    if (parts.length !== 2 || !/^client-[a-z0-9-]+\.[a-z0-9]{2,8}$/i.test(parts[1])) {
-      throw new Error("Chemin de fichier invalide");
-    }
-    return data;
-  })
+  .inputValidator(
+    (data: { token: string; bucket: "chantier-photos" | "client-premium"; path: string }) => {
+      if (!data?.token) throw new Error("Lien invalide");
+      if (
+        (data.bucket !== "chantier-photos" && data.bucket !== "client-premium") ||
+        typeof data.path !== "string" ||
+        data.path.length > 1024
+      ) {
+        throw new Error("Chemin de fichier invalide");
+      }
+      const parts = data.path.split("/");
+      if (parts.length !== 2 || !/^client-[a-z0-9-]+\.[a-z0-9]{2,8}$/i.test(parts[1])) {
+        throw new Error("Chemin de fichier invalide");
+      }
+      return data;
+    },
+  )
   .handler(async ({ data }) => {
     assertNotApercu();
-    const access = data.bucket === "client-premium"
-      ? await requireEnabledPremiumClient(data.token)
-      : await requireSharedClientByToken(data.token);
+    const access =
+      data.bucket === "client-premium"
+        ? await requireEnabledPremiumClient(data.token)
+        : await requireSharedClientByToken(data.token);
     if (data.path.split("/")[0] !== access.client.id) throw new Error("Chemin de fichier invalide");
     const { data: signed, error } = await access.supabaseAdmin.storage
       .from(data.bucket)
