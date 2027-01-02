@@ -1,0 +1,15 @@
+# E-Jumpy — Moteur de routage (OSRM, logiciel libre) sur Oracle Cloud Always Free.
+# À coller tel quel dans le champ « Cloud-init script » lors de la création de l'instance Ubuntu.
+# Extrait régional : Occitanie (Geofabrik). Port 5000, profil voiture.
+#cloud-config
+package_update: true
+packages:
+  - docker.io
+runcmd:
+  - systemctl enable --now docker
+  - mkdir -p /opt/osrm
+  - curl -L -o /opt/osrm/occitanie.osm.pbf https://download.geofabrik.de/europe/france/occitanie-latest.osm.pbf
+  - docker run --rm -v /opt/osrm:/data osrm/osrm-backend osrm-extract -p /opt/car.lua /data/occitanie.osm.pbf
+  - docker run --rm -v /opt/osrm:/data osrm/osrm-backend osrm-partition /data/occitanie.osrm
+  - docker run --rm -v /opt/osrm:/data osrm/osrm-backend osrm-customize /data/occitanie.osrm
+  - docker run -d --restart always --name osrm -p 5000:5000 -v /opt/osrm:/data osrm/osrm-backend osrm-routed --algorithm mld /data/occitanie.osrm
