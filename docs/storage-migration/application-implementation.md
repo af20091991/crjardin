@@ -188,3 +188,19 @@ The migration now has a guarded dual-read/dual-write path for a first set of app
 - The token-table migration must be applied to the production database, the private root configured in the live Passenger environment, and the complete 7,056-object transfer verified against source hashes before production cutover.
 
 No production data has been deleted, no Supabase Storage bucket has been changed, and no deployment or branch merge has been performed.
+
+
+## Revue fonctionnelle complémentaire — 2 janvier 2027
+
+Les derniers parcours d'upload ont été revus pour éviter tout appel préalable à Supabase Storage lorsqu'un dépôt privé peut être utilisé : calendrier client, photos Premium, documents Premium et pièces jointes de messages. Une URL d'upload Supabase n'est désormais demandée qu'en solution de repli, après échec d'indisponibilité du pont privé. Les pièces jointes de messages sont vérifiées dans le stockage privé avant l'enregistrement de leur référence.
+
+Corrections complémentaires :
+- prise en charge du format réel des jetons de partage clients (32 caractères hexadécimaux, vérifié sur les 275 clients de production) ;
+- vérification des droits du propriétaire pour l'ouverture des pièces jointes de messages ;
+- révocation et suppression des PDF SST associés à une fiche chantier supprimée ;
+- suppression de toutes les versions de compte-rendu (PDF courant, PDF envoyé et historique) lors de la suppression d'une intervention ;
+- maintien des sauvegardes CA et complètes lorsque la liste Supabase Storage devient indisponible mais que les fichiers privés sont présents.
+
+La branche propre `feat/o2switch-private-storage-clean` est basée directement sur le `main` courant et porte la PR brouillon **#1020**. Cette branche évite d'embarquer l'historique divergent de l'ancienne branche de préparation. Les tests provider ont déjà passé dans le workflow de validation ; la génération des types de routes et la validation TypeScript sont en cours.
+
+Les étapes hébergement restent externes : fin de copie et contrôle de tous les objets sur o2switch, configuration Passenger, application contrôlée de la migration SQL, tests fonctionnels sur le site, puis bascule. Aucun de ces changements de production n'a été exécuté.
