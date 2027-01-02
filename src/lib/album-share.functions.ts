@@ -14,7 +14,7 @@ export interface SharedAlbum {
 /** Lecture publique d'un album partagé par lien. Le jeton est aléatoire et révocable. */
 export const getSharedAlbum = createServerFn({ method: "GET" })
   .inputValidator((data: { token: string }) => {
-    if (!data?.token || !/^[0-9a-f-]{36}$/i.test(data.token)) throw new Error("Lien invalide");
+    if (!data?.token || !/^(?:[0-9a-f]{32}|[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})$/i.test(data.token)) throw new Error("Lien invalide");
     return { token: data.token };
   })
   .handler(async ({ data }): Promise<SharedAlbum | null> => {
