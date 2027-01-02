@@ -26,12 +26,13 @@ jobs:
           echo "Nombre de couches : $(wc -l < ids.txt)"
           grep -E "^TEMPERATURE__SPECIFIC_HEIGHT_LEVEL_ABOVE_GROUND___" ids.txt | head -2 | sed -E 's/___/ | /'
           grep -E "^TOTAL_WATER_PRECIPITATION__GROUND_OR_WATER_SURFACE___" ids.txt | head -2 | sed -E 's/___/ | /'
-          ID=$(grep -E "^TEMPERATURE__SPECIFIC_HEIGHT_LEVEL_ABOVE_GROUND___" ids.txt | head -1)
-          for variant in "path" "root"; do
-            if [ "$variant" = "path" ]; then U="$W/GetCoverage"; else U="$W"; fi
-            code=$(curl $C -o gc.bin -w "%{http_code}" -G -H "Authorization: Bearer $TOKEN" "$U" \
+          ID=$(grep -E "^TEMPERATURE__SPECIFIC_HEIGHT_LEVEL_ABOVE_GROUND___" ids.txt | sort -r | head -1)
+          echo "Dernière couche température : $ID"
+          for variant in "Lat-cap" "lat-low-nc"; do
+            if [ "$variant" = "Lat-cap" ]; then S1="Lat(43.6,43.62)"; S2="Long(3.86,3.88)"; FMT="image/netcdf"; else S1="lat(43.6,43.62)"; S2="long(3.86,3.88)"; FMT="application/x-netcdf"; fi
+            code=$(curl $C -o gc.bin -w "%{http_code}" -G -H "Authorization: Bearer $TOKEN" "$W/GetCoverage" \
               --data-urlencode "service=WCS" --data-urlencode "version=2.0.1" --data-urlencode "request=GetCoverage" \
-              --data-urlencode "coverageId=$ID" --data-urlencode "subset=lat(43.6,43.62)" --data-urlencode "subset=long(3.86,3.88)" --data-urlencode "format=image/netcdf")
+              --data-urlencode "coverageId=$ID" --data-urlencode "subset=$S1" --data-urlencode "subset=$S2" --data-urlencode "format=$FMT")
             echo "Variante [$variant] statut HTTP : $code, $(wc -c < gc.bin) octets"
-            head -c 120 gc.bin | tr -c '[:print:]' '.'; echo
+            head -c 500 gc.bin | sed -E 's/<[^>]+>/ /g' | tr -s ' ' | head -c 300; echo
           done
