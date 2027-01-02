@@ -7,7 +7,6 @@ import {
   coverageId,
   formatRunId,
   gridBox,
-  hourlyPrecipitation,
   localParts,
 } from "@/lib/meteo-arome";
 
@@ -40,16 +39,6 @@ describe("maille", () => {
     expect(box.latMax).toBeCloseTo(43.625, 4);
     expect(box.lonMin).toBeCloseTo(3.875, 4);
     expect(box.lonMax).toBeCloseTo(3.9, 4);
-  });
-});
-
-describe("précipitations", () => {
-  it("transforme le cumul en valeurs horaires", () => {
-    expect(hourlyPrecipitation([0.5, 0.8, 0.8, 1.3])).toEqual([0.5, 0.3, 0, 0.5]);
-  });
-
-  it("renvoie null pour une valeur manquante, sans inventer de zéro", () => {
-    expect(hourlyPrecipitation([0.5, null, 1])).toEqual([0.5, null, null]);
   });
 });
 

@@ -1,20 +1,14 @@
-import { getCoverage } from "../src/lib/meteo-arome.server";
-import { AROME_VARIABLES, candidateRuns, gridBox, hourlyCoverageId } from "../src/lib/meteo-arome";
-const secret = process.env.METEOFRANCE_APPLICATION_ID!.trim();
-const tok = (await (await fetch("https://portail-api.meteofrance.fr/token?grant_type=client_credentials", { method: "POST", headers: { Authorization: `Basic ${secret}` } })).json()) as { access_token: string };
-const box = gridBox(43.6108, 3.8767);
-const run = candidateRuns(new Date(), 1)[0];
-for (const [name, v] of [["precip", AROME_VARIABLES.precipitation], ["snow", AROME_VARIABLES.snow]] as const) {
-  const errs: string[] = [];
-  let ok = 0;
-  for (const hour of [1, 2, 10, 25, 40, 51]) {
-    try {
-      const b = await getCoverage(tok.access_token, hourlyCoverageId(v, run), hour, box, false);
-      ok++;
-      if (hour === 2) console.log("SAMPLE", name, b.length);
-    } catch (e) {
-      errs.push(`h${hour}:${e instanceof Error ? e.message : String(e)}`);
-    }
-  }
-  console.log("VAR", name, "ok", ok, "/ 6", errs.slice(0, 3).join(" | "));
+import { fetchAromeForecast } from "../src/lib/meteo-arome.server";
+
+const result = await fetchAromeForecast(43.6108, 3.8767);
+if (!result.ok) {
+  console.log("RESULT_FAIL", result.reason);
+  process.exit(1);
 }
+const days = Object.values(result.forecast.days);
+const all = days.flatMap((d) => d.hours);
+const count = (f: (h: (typeof all)[number]) => boolean) => all.filter(f).length;
+console.log("RESULT_OK days", days.length, "hours", all.length);
+console.log("COUNT temp", count((h) => h.temperature !== null), "hum", count((h) => h.humidity !== null), "rain", count((h) => h.precipitation !== null), "cat", count((h) => h.category !== null));
+console.log("RAIN_MAX", Math.max(...all.map((h) => h.precipitation ?? 0)), "RAIN_SUM_DAYS", days.map((d) => d.precipitationSum).join("/"));
+for (const d of days) console.log("DAY", d.date, "max", d.temperatureMax, "min", d.temperatureMin, "cat", d.category, "hours", d.hours.length);

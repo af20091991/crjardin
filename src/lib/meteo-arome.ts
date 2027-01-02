@@ -74,20 +74,6 @@ export function gridBox(latitude: number, longitude: number) {
 
 const round = (value: number, digits: number) => Number(value.toFixed(digits));
 
-/**
- * Précipitations par heure à partir du cumul depuis le début du run.
- * Une valeur manquante ou négative produit `null` (jamais de zéro inventé).
- */
-export function hourlyPrecipitation(cumulative: (number | null)[]): (number | null)[] {
-  return cumulative.map((value, index) => {
-    if (value === null || !Number.isFinite(value)) return null;
-    const previous = index === 0 ? 0 : cumulative[index - 1];
-    if (previous === null || !Number.isFinite(previous)) return null;
-    const delta = value - previous;
-    return delta >= 0 ? round(delta, 2) : 0;
-  });
-}
-
 export interface AromeHourPoint {
   /** Instant de validité (UTC). */
   validTime: Date;

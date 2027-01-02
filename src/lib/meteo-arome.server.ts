@@ -162,16 +162,11 @@ export async function fetchAromeForecast(
     return { ok: false, reason: "aucune température AROME lue" };
   }
 
-  const cumulative = hours.map((h) =>
-    readAt(lookup.get(`precipitation|${h}`) ?? null, latitude, longitude),
-  );
-  const hourlyRain = hourlyPrecipitation(cumulative);
-
-  const points: AromeHourPoint[] = hours.map((h, index) => ({
+  const points: AromeHourPoint[] = hours.map((h) => ({
     validTime: new Date(run!.getTime() + h * 3600_000),
     temperatureK: readAt(lookup.get(`temperature|${h}`) ?? null, latitude, longitude),
     humidityPct: readAt(lookup.get(`humidity|${h}`) ?? null, latitude, longitude),
-    precipitationMm: hourlyRain[index],
+    precipitationMm: readAt(lookup.get(`precipitation|${h}`) ?? null, latitude, longitude),
     cloudPct: readAt(lookup.get(`cloud|${h}`) ?? null, latitude, longitude),
     snowMm: readAt(lookup.get(`snow|${h}`) ?? null, latitude, longitude),
   }));
