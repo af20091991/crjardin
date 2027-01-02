@@ -33,3 +33,19 @@ jobs:
           grep -iE "ratelimit|quota" headers.txt || echo "aucun en-tête de quota"
           echo "Forme de la réponse :"
           python3 -c "import json;d=json.load(open('response.json'));print('clés:',list(d.keys()));r=d['routes'][0]['summary'];print('résumé:',r)" || head -c 300 response.json
+      - name: Géocodage et itinéraire à étapes
+        env:
+          ORS_API_KEY: ${{ secrets.ORS_API_KEY }}
+        run: |
+          curl -sS -D geo-headers.txt -o geo.json -G \
+            -H "Authorization: $ORS_API_KEY" \
+            "https://api.heigit.org/openrouteservice/geocode/search" \
+            --data-urlencode "text=Sète" --data-urlencode "size=1" --data-urlencode "boundary.country=FR"
+          echo "Géocodage, statut :"; head -1 geo-headers.txt
+          python3 -c "import json;d=json.load(open('geo.json'));f=d['features'][0];print('type:',f['type']);print('coordonnées (lng,lat):',f['geometry']['coordinates']);print('propriétés:',sorted(f['properties'].keys()));print('libellé:',f['properties'].get('label'))" || head -c 300 geo.json
+          curl -sS -D route-headers.txt -o route.json \
+            -H "Authorization: $ORS_API_KEY" -H "Content-Type: application/json" \
+            -X POST "https://api.heigit.org/openrouteservice/v2/directions/driving-car" \
+            -d '{"coordinates":[[3.8767,43.6108],[3.6970,43.4000],[3.6990,43.6000]]}'
+          echo "Itinéraire à étapes, statut :"; head -1 route-headers.txt
+          python3 -c "import json;d=json.load(open('route.json'));print('résumé:',d['routes'][0]['summary']);print('segments:',len(d['routes'][0]['segments']))" || head -c 300 route.json
