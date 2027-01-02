@@ -24,7 +24,7 @@ jobs:
           curl $C -o caps.xml -H "Authorization: Bearer $TOKEN" "$W/GetCapabilities?service=WCS&version=2.0.1"
           ID=$(grep -oE "<wcs:CoverageId>TEMPERATURE__SPECIFIC_HEIGHT_LEVEL_ABOVE_GROUND___[^<]*</wcs:CoverageId>" caps.xml | sed -E 's/<[^>]+>//g' | grep -E "T00.00.00Z" | sort -r | head -1)
           echo "DIAG couche=$ID"
-          for T in 3600 0 10800; do
+          for T in 86400 97200; do
             code=$(curl $C -o t.bin -w "%{http_code}" -G -H "Authorization: Bearer $TOKEN" "$W/GetCoverage" \
               --data-urlencode "service=WCS" --data-urlencode "version=2.0.1" --data-urlencode "coverageid=$ID" \
               --data-urlencode "format=application/wmo-grib" --data-urlencode "subset=time($T)" \
