@@ -1,4 +1,4 @@
-# Météo-France AROME — liste des couches, puis données de test sur Montpellier (secret jamais affiché).
+# Météo-France AROME — couches exactes et variantes de requête de données (secret jamais affiché).
 name: meteo-api-check
 
 on:
@@ -12,22 +12,26 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 8
     steps:
-      - name: Couches et données de test
+      - name: Couches et variantes de requête
         env:
           MF_APP_ID: ${{ secrets.METEOFRANCE_APPLICATION_ID }}
         run: |
           if [ -z "$MF_APP_ID" ]; then echo "Secret absent."; exit 1; fi
-          curl -sS -o token.json -X POST "https://portail-api.meteofrance.fr/token?grant_type=client_credentials" -H "Authorization: Basic $MF_APP_ID"
+          C="--retry 4 --retry-delay 5 --retry-all-errors -sS"
+          curl $C -o token.json -X POST "https://portail-api.meteofrance.fr/token?grant_type=client_credentials" -H "Authorization: Basic $MF_APP_ID"
           TOKEN=$(python3 -c "import json;print(json.load(open('token.json'))['access_token'])")
           W="https://public-api.meteofrance.fr/public/arome/1.0/wcs/MF-NWP-HIGHRES-AROME-001-FRANCE-WCS"
-          curl -sS --retry 4 --retry-delay 5 --retry-all-errors -o caps.xml -H "Authorization: Bearer $TOKEN" "$W/GetCapabilities?service=WCS&version=2.0.1"
-          echo "Couches contenant TEMPERATURE (5 premières) :"
-          grep -oE "<wcs:CoverageId>[^<]*</wcs:CoverageId>" caps.xml | grep -E "TEMPERATURE__SPECIFIC_HEIGHT|TOTAL_WATER_PRECIPITATION__GROUND" | head -5 | sed -E 's/<[^>]+>//g' | cut -c1-200
-          grep -oE "<wcs:CoverageId>[^<]*</wcs:CoverageId>" caps.xml | wc -l
-          ID=$(grep -oE "<wcs:CoverageId>[^<]*</wcs:CoverageId>" caps.xml | grep "TEMPERATURE__SPECIFIC_HEIGHT" | head -1 | sed -E 's/<[^>]+>//g')
-          echo "Couche de test : $ID"
-          curl -sS --retry 4 --retry-delay 5 --retry-all-errors -D gc-h.txt -o gc.bin -G -H "Authorization: Bearer $TOKEN" "$W" \
-            --data-urlencode "service=WCS" --data-urlencode "version=2.0.1" --data-urlencode "request=GetCoverage" \
-            --data-urlencode "coverageId=$ID" --data-urlencode "subset=Lat(43.6,43.62)" --data-urlencode "subset=Long(3.86,3.88)"
-          head -1 gc-h.txt; grep -i "content-type" gc-h.txt
-          echo "Taille : $(wc -c < gc.bin) octets"; head -c 200 gc.bin | tr -c '[:print:]\n' '.'; echo
+          curl $C -o caps.xml -H "Authorization: Bearer $TOKEN" "$W/GetCapabilities?service=WCS&version=2.0.1"
+          grep -oE "<wcs:CoverageId>[^<]*</wcs:CoverageId>" caps.xml | sed -E 's/<[^>]+>//g' > ids.txt
+          echo "Nombre de couches : $(wc -l < ids.txt)"
+          grep -E "^TEMPERATURE__SPECIFIC_HEIGHT_LEVEL_ABOVE_GROUND___" ids.txt | head -2 | sed -E 's/___/ | /'
+          grep -E "^TOTAL_WATER_PRECIPITATION__GROUND_OR_WATER_SURFACE___" ids.txt | head -2 | sed -E 's/___/ | /'
+          ID=$(grep -E "^TEMPERATURE__SPECIFIC_HEIGHT_LEVEL_ABOVE_GROUND___" ids.txt | head -1)
+          for variant in "path" "root"; do
+            if [ "$variant" = "path" ]; then U="$W/GetCoverage"; else U="$W"; fi
+            code=$(curl $C -o gc.bin -w "%{http_code}" -G -H "Authorization: Bearer $TOKEN" "$U" \
+              --data-urlencode "service=WCS" --data-urlencode "version=2.0.1" --data-urlencode "request=GetCoverage" \
+              --data-urlencode "coverageId=$ID" --data-urlencode "subset=lat(43.6,43.62)" --data-urlencode "subset=long(3.86,3.88)" --data-urlencode "format=image/netcdf")
+            echo "Variante [$variant] statut HTTP : $code, $(wc -c < gc.bin) octets"
+            head -c 120 gc.bin | tr -c '[:print:]' '.'; echo
+          done
