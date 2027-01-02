@@ -63,8 +63,8 @@ else
   printf "\\n"
   if [[ -z "$SERVICE_ROLE_KEY" ]]; then echo "Clé vide : arrêt." >&2; exit 2; fi
   {
-    printf '%s\\n' 'SUPABASE_URL=https://twvtczjoepbufltsqzzm.supabase.co'
-    printf 'SUPABASE_SERVICE_ROLE_KEY=%s\\n' "$SERVICE_ROLE_KEY"
+    printf '%s\n' 'SUPABASE_URL=https://twvtczjoepbufltsqzzm.supabase.co'
+    printf 'SUPABASE_SERVICE_ROLE_KEY=%s\n' "$SERVICE_ROLE_KEY"
   } > "$CONFIG"
   unset SERVICE_ROLE_KEY
   chmod 600 "$CONFIG"
