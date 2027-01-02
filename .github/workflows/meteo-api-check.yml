@@ -28,7 +28,7 @@ jobs:
             code=$(curl $C -o t.bin -w "%{http_code}" -G -H "Authorization: Bearer $TOKEN" "$W/GetCoverage" \
               --data-urlencode "service=WCS" --data-urlencode "version=2.0.1" --data-urlencode "coverageid=$ID" \
               --data-urlencode "format=application/wmo-grib" --data-urlencode "subset=time($T)" \
-              --data-urlencode "subset=lat(43.6,43.62)" --data-urlencode "subset=long(3.86,3.88)")
+              --data-urlencode "subset=lat(43.4,43.8)" --data-urlencode "subset=long(3.7,4.1)")
             echo "DIAG time($T) statut=$code octets=$(wc -c < t.bin) debut=$(head -c 4 t.bin | od -An -c | tr -d ' \n')"
             if [ "$code" != "200" ]; then echo "DIAG corps=$(head -c 300 t.bin | tr -d '\n' | sed -E 's/<[^>]+>/ /g')"; fi
           done
