@@ -25,5 +25,8 @@ variants = {
   "E_single": "&subset=height(2)&subset=time(86400)&subset=lat(43.6)&subset=long(3.85)",
   "F_order": "&subset=long(3.85,3.875)&subset=lat(43.6,43.625)&subset=height(2)&subset=time(86400)",
 }
-for k, v in variants.items():
-    print("V", k, get(base + "?" + body + v))
+sub = variants["A_current"]
+print("G1", get(base + "?request=GetCoverage&" + body + sub))
+print("G2", get(base + "/GetCoverage?" + body + sub))
+print("G3", get(base + "?" + body + sub + "&request=GetCoverage"))
+print("G4", get(base + "/GetCoverage?service=WCS&version=2.0.1&request=GetCoverage&coverageid=" + cov + "&format=application/wmo-grib&subset=height(2)&subset=time(86400)&subset=lat(43.6,43.625)&subset=long(3.85,3.875)"))
