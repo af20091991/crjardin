@@ -583,6 +583,14 @@ export function AppShell({ children, title }: { children: ReactNode; title?: str
           exact: false,
           primary: false,
         },
+        {
+          to: "/ejumpy-maintenance",
+          label: "Maintenance",
+          short: "Maintenance",
+          icon: BatteryCharging,
+          exact: false,
+          primary: false,
+        },
       ],
     },
     {
