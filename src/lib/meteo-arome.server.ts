@@ -18,7 +18,7 @@ import type { WeatherForecast } from "@/lib/meteo-sst";
 
 const TOKEN_URL = "https://portail-api.meteofrance.fr/token?grant_type=client_credentials";
 const REQUEST_TIMEOUT_MS = 12_000;
-const CONCURRENCY = 6;
+const CONCURRENCY = 3;
 const ATTEMPTS = 3;
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
@@ -168,10 +168,10 @@ export async function fetchAromeForecast(
     const retried = await pool(
       failed.map((index) => jobs[index]),
       async (job) => {
-        await sleep(250);
+        await sleep(300);
         return fetchJob(job);
       },
-      2,
+      1,
     );
     failed.forEach((index, k) => {
       bytes[index] = retried[k];

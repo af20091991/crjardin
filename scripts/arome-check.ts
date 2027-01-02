@@ -1,6 +1,8 @@
 import { fetchAromeForecast } from "../src/lib/meteo-arome.server";
 
+const t0 = Date.now();
 const result = await fetchAromeForecast(43.6108, 3.8767);
+console.log("DURATION_S", Math.round((Date.now() - t0) / 1000));
 if (!result.ok) {
   console.log("RESULT_FAIL", result.reason);
   process.exit(1);
