@@ -10,6 +10,7 @@ import { trackPremiumView } from "@/lib/share.functions";
 import {
   setSharedPremiumCover,
   createSharedPremiumPhotoUpload,
+  createSharedSupabaseUploadFallback,
   finalizeSharedPremiumPhotoUpload,
   createSharedPremiumPhotoAlbum,
   moveSharedPhotoToAlbum,
@@ -204,9 +205,12 @@ export function PremiumPhotos({
         const { tryUploadSharedPrivateFile } = await import("@/lib/private-file-client");
         const storedPrivately = await tryUploadSharedPrivateFile(token, "chantier-photos", target.path, file);
         if (!storedPrivately) {
+          const fallback = await createSharedSupabaseUploadFallback({
+            data: { token, bucket: "chantier-photos", path: target.path },
+          });
           const { error: uploadError } = await supabase.storage
             .from("chantier-photos")
-            .uploadToSignedUrl(target.path, target.token, file, {
+            .uploadToSignedUrl(target.path, fallback.token, file, {
               contentType: file.type || original.type || "image/jpeg",
             });
           if (uploadError) throw new Error(`Envoi impossible : ${uploadError.message}`);
