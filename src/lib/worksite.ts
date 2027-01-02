@@ -380,7 +380,15 @@ export async function uploadWorksitePhoto(file: File): Promise<string> {
   const blob = await compressImage(file);
   const mime = blob.type || file.type;
   const originalExt = file.name.split(".").pop()?.toLowerCase() ?? "jpg";
-  const ext = mime === "image/jpeg" ? "jpg" : mime === "image/png" ? "png" : mime === "image/webp" ? "webp" : mime === "image/gif" ? "gif" : mime === "image/heic" ? "heic" : mime === "image/heif" ? "heif" : originalExt;
+  const extensionByMime: Record<string, string> = {
+    "image/jpeg": "jpg",
+    "image/png": "png",
+    "image/webp": "webp",
+    "image/gif": "gif",
+    "image/heic": "heic",
+    "image/heif": "heif",
+  };
+  const ext = extensionByMime[mime] ?? originalExt;
   if (!["jpg", "jpeg", "png", "webp", "gif", "heic", "heif"].includes(ext)) {
     throw new Error("Format de photo non pris en charge.");
   }
