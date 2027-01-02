@@ -244,6 +244,14 @@ export const Route = createFileRoute("/api/private-file-upload")({
           await revokePrivateFileTokensForObject(bucket, objectPath).catch(() => undefined);
           const { removePrivateObject } = await import("@/lib/private-storage.server");
           await removePrivateObject(bucket, objectPath);
+          const { error: legacyRemoveError } = await supabaseAdmin.storage.from(bucket).remove([objectPath]);
+          if (legacyRemoveError) {
+            console.warn("[private-storage] Legacy Supabase object cleanup deferred", {
+              bucket,
+              path: objectPath,
+              message: legacyRemoveError.message,
+            });
+          }
           return Response.json({ ok: true }, { status: 200, headers: { "Cache-Control": "no-store" } });
         } catch (error) {
           const code = error && typeof error === "object" && "code" in error
