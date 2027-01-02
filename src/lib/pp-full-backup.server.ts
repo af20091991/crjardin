@@ -58,7 +58,14 @@ async function purgeOld(now: Date) {
   }
 
   const { data, error } = await db.storage.from(BUCKET).list(ROOT, { limit: 1000 });
-  if (error) throw error;
+  // Private retention has already been applied above. If legacy Supabase
+  // listing is unavailable, keep the backup job healthy rather than failing
+  // after successfully writing all private files.
+  if (error) {
+    if (privateFiles.length === 0) throw error;
+    console.warn("[pp-full-backup] Supabase listing unavailable; private retention completed", error.message);
+    return;
+  }
   for (const folder of data ?? []) {
     if (!/^\d{4}-\d{2}-\d{2}$/.test(folder.name) || folder.name >= limit) continue;
     const { data: files } = await db.storage
