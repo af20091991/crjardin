@@ -1,40 +1,47 @@
-import os, re, json, urllib.request, urllib.error
-secret = os.environ["MF_APP_ID"]
-req = urllib.request.Request("https://portail-api.meteofrance.fr/token?grant_type=client_credentials", method="POST", headers={"Authorization": "Basic " + secret.strip()})
-token = json.load(urllib.request.urlopen(req, timeout=30))["access_token"]
-base = "https://public-api.meteofrance.fr/public/arome/1.0/wcs/MF-NWP-HIGHRES-AROME-0025-FRANCE-WCS"
-H = {"Authorization": "Bearer " + token}
-def get(url):
-    try:
-        b = urllib.request.urlopen(urllib.request.Request(url, headers=H), timeout=120).read()
-        return "OK %d %s" % (len(b), b[:4])
-    except urllib.error.HTTPError as e:
-        return "HTTP %d %s" % (e.code, e.read()[:90])
-cov = "TEMPERATURE__SPECIFIC_HEIGHT_LEVEL_ABOVE_GROUND___2027-01-02T00.00.00Z"
-d = re.sub(r"\s+", " ", get.__globals__["urllib"].request.urlopen(urllib.request.Request(base + "/DescribeCoverage?service=WCS&version=2.0.1&coverageid=" + cov, headers=H), timeout=120).read().decode())
-i = d.find('axisLabels="lat long height time"')
-print("TIMEAXIS", d[i:i+120] if i>=0 else "none")
-for m in re.finditer(r'offsetVector srsDimension="4" axisLabels="[^"]*time"[^>]*>([^<]*)<', d):
-    print("VEC", m.group(1))
-body = "service=WCS&version=2.0.1&coverageid=" + cov + "&format=application/wmo-grib"
-variants = {
-  "A_current": "&subset=height(2)&subset=time(86400)&subset=lat(43.6,43.625)&subset=long(3.85,3.875)",
-  "B_noheight": "&subset=time(86400)&subset=lat(43.6,43.625)&subset=long(3.85,3.875)",
-  "C_time3600": "&subset=height(2)&subset=time(3600)&subset=lat(43.6,43.625)&subset=long(3.85,3.875)",
-  "D_iso": "&subset=height(2)&subset=time(\"2027-01-03T00:00:00Z\")&subset=lat(43.6,43.625)&subset=long(3.85,3.875)",
-  "E_single": "&subset=height(2)&subset=time(86400)&subset=lat(43.6)&subset=long(3.85)",
-  "F_order": "&subset=long(3.85,3.875)&subset=lat(43.6,43.625)&subset=height(2)&subset=time(86400)",
-}
-import base64, hashlib
-FIX = "R1JJQv//AAIAAAAAAAAAuwAAABUBAFUAAA8AAQfrAQIJAAAAAQAAAEgDAAAAAAQAAAAABv///////////////////wAAAAIAAAACAAAAAP////8CmaooADq/EDACmUiAADsguAAAYagAAGGoAAAAACIEAAAAAAAAAv/MAAAAAQAAABhnAAAAAAL///////8AAAAVBQAAAAQAAEOLpDCAEAAAEAAAAAAGBv8AAAANBwSAVQAAAIdANzc3Nw=="
-def raw(hours):
-    u = base + "/GetCoverage?" + body + "&subset=height(2)&subset=time(%d)&subset=lat(43.6,43.625)&subset=long(3.85,3.875)" % (hours * 3600)
-    try:
-        return urllib.request.urlopen(urllib.request.Request(u, headers=H), timeout=120).read()
-    except urllib.error.HTTPError as e:
-        return ("HTTP %d" % e.code).encode()
-g = raw(24)
-print("SAME_AS_FIXTURE", g == base64.b64decode(FIX), len(g), hashlib.sha256(g).hexdigest()[:12])
-for hh in [1, 2, 24, 51, 52, 53]:
-    b = raw(hh)
-    print("HOUR", hh, len(b), b[:4])
+import datetime as dt
+import os
+import struct
+
+import requests
+from meteole import AromeForecast
+
+captured = {}
+orig = requests.Session.send
+
+
+def spy(self, request, **kwargs):
+    response = orig(self, request, **kwargs)
+    if "GetCoverage" in request.url:
+        captured["bytes"] = response.content
+    return response
+
+
+requests.Session.send = spy
+arome = AromeForecast(application_id=os.environ["MF_APP_ID"], precision=0.025, territory="FRANCE")
+arome.get_coverage(
+    indicator="TEMPERATURE__SPECIFIC_HEIGHT_LEVEL_ABOVE_GROUND",
+    lat=(43.6, 43.625),
+    lon=(3.85, 3.875),
+    forecast_horizons=[dt.timedelta(days=1)],
+)
+data = captured["bytes"]
+print("taille GRIB :", len(data), "octets")
+pos = 0
+while pos < len(data):
+    if data[pos:pos + 4] != b"GRIB":
+        pos += 1
+        continue
+    total = struct.unpack(">Q", data[pos + 8:pos + 16])[0]
+    sec = pos + 16
+    while sec < pos + total - 4:
+        length = struct.unpack(">I", data[sec:sec + 4])[0]
+        num = data[sec + 4]
+        if num == 3:
+            print("section 3 : modele de grille =", struct.unpack(">H", data[sec + 12:sec + 14])[0], "; points =", struct.unpack(">I", data[sec + 6:sec + 10])[0])
+        if num == 4:
+            print("section 4 : produit =", struct.unpack(">H", data[sec + 7:sec + 9])[0])
+        if num == 5:
+            print("section 5 : codage des donnees =", struct.unpack(">H", data[sec + 9:sec + 11])[0])
+        sec += length
+    pos += total
+    break
