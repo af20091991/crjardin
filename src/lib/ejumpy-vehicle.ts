@@ -129,3 +129,37 @@ export async function getEjumpyParameter(
     source: data.source,
   };
 }
+
+/**
+ * Modifie le véhicule E-Jumpy et répercute le nom dans le Parc matériel.
+ * Même règle que la création : capacité « confirmée » seulement si valeur et source sont fournies.
+ */
+export async function updateEjumpyVehicle(
+  vehicleId: string,
+  input: CreateVehicleInput,
+): Promise<void> {
+  const confirmed =
+    input.usableBatteryKwh !== null &&
+    input.usableBatteryKwh > 0 &&
+    input.usableBatterySource !== null &&
+    input.usableBatterySource.trim() !== "";
+  const label = input.label.trim();
+  const { error } = await supabase
+    .from("ejumpy_vehicles")
+    .update({
+      label,
+      nominal_battery_kwh: input.nominalBatteryKwh,
+      usable_battery_kwh: confirmed ? input.usableBatteryKwh : null,
+      usable_battery_status: confirmed ? "confirmee" : "non_confirmee",
+      usable_battery_source: confirmed ? input.usableBatterySource!.trim() : null,
+    })
+    .eq("id", vehicleId);
+  if (error) throw new Error(error.message);
+
+  const { error: parcError } = await supabase
+    .from("equipment")
+    .update({ name: label })
+    .eq("ejumpy_vehicle_id", vehicleId);
+  if (parcError)
+    throw new Error(`Véhicule mis à jour, mais pas le Parc matériel : ${parcError.message}`);
+}
