@@ -18,7 +18,9 @@ import type { WeatherForecast } from "@/lib/meteo-sst";
 
 const TOKEN_URL = "https://portail-api.meteofrance.fr/token?grant_type=client_credentials";
 const REQUEST_TIMEOUT_MS = 12_000;
-const CONCURRENCY = 8;
+const CONCURRENCY = 6;
+const ATTEMPTS = 3;
+const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 let tokenCache: { value: string; expiresAt: number } | null = null;
 
@@ -63,7 +65,8 @@ export async function getCoverage(
   const url = `${AROME_BASE_URL}/GetCoverage?${parts.join("&")}`;
 
   let lastError: unknown = null;
-  for (let attempt = 0; attempt < 2; attempt++) {
+  for (let attempt = 0; attempt < ATTEMPTS; attempt++) {
+    if (attempt > 0) await sleep(400 * attempt);
     try {
       const res = await fetch(url, {
         headers: { Authorization: `Bearer ${token}` },
