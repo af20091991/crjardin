@@ -191,7 +191,7 @@ export function PremiumPhotos({
     setUploadProgress({ done: 0, total: selected.length });
     let added = 0;
     for (const original of selected) {
-      let target: { path: string; token: string } | null = null;
+      let target: { path: string } | null = null;
       let finalized = false;
       try {
         const file = await prepareClientPhoto(original);
