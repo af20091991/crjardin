@@ -193,27 +193,16 @@ function buildFromTile(latitude: number, longitude: number, data: TileRun, now: 
   return buildAromeForecast({ latitude, longitude, points, fetchedAt: now });
 }
 
-/** Prévisions AROME (≈ 51 h) au point demandé. Aucune valeur inventée : un échec partiel laisse `null`. */
-export async function fetchAromeForecast(
-  latitude: number,
-  longitude: number,
-): Promise<AromeResult> {
-  const now = new Date();
-  const tile = tileFor(latitude, longitude);
-  const newest = candidateRuns(now, 1)[0];
-  const cached = tileCache.get(tile.key);
-  // Le cache reste valable tant que le run le plus récent n'a pas changé.
-  if (cached && cached.run.getTime() === newest.getTime()) {
-    return { ok: true, forecast: buildFromTile(latitude, longitude, cached, now) };
-  }
+type TileLoad = { ok: true; data: TileRun } | { ok: false; reason: string };
 
+/** Chargement complet d'une tuile : jeton, run publié, toutes les échéances. */
+async function buildTile(tile: AromeTile, now: Date): Promise<TileLoad> {
   let token: string;
   try {
     token = await getToken();
   } catch (error) {
     return { ok: false, reason: error instanceof Error ? error.message : String(error) };
   }
-
   let run: Date | null = null;
   for (const candidate of candidateRuns(now)) {
     const probe = await pool([1], () =>
@@ -231,7 +220,42 @@ export async function fetchAromeForecast(
     loaded.fields.get(`temperature|${k + 1}`),
   ).some((field) => field);
   if (!hasTemperature) return { ok: false, reason: "aucune température AROME lue" };
-
   tileCache.set(tile.key, loaded);
-  return { ok: true, forecast: buildFromTile(latitude, longitude, loaded, now) };
+  return { ok: true, data: loaded };
+}
+
+/** Chargements en cours, une seule fois par tuile (évite les appels doublons). */
+const inflight = new Map<string, Promise<TileLoad>>();
+
+/** Attente bornée : au-delà, la réponse indique « en cours » et le chargement continue. */
+const WAIT_MS = 40_000;
+
+/** Prévisions AROME (≈ 51 h) au point demandé. Aucune valeur inventée : un échec partiel laisse `null`. */
+export async function fetchAromeForecast(
+  latitude: number,
+  longitude: number,
+): Promise<AromeResult> {
+  const now = new Date();
+  const tile = tileFor(latitude, longitude);
+  const newest = candidateRuns(now, 1)[0];
+  const cached = tileCache.get(tile.key);
+  // Le cache reste valable tant que le run le plus récent n'a pas changé.
+  if (cached && cached.run.getTime() === newest.getTime()) {
+    return { ok: true, forecast: buildFromTile(latitude, longitude, cached, now) };
+  }
+
+  let job = inflight.get(tile.key);
+  if (!job) {
+    job = buildTile(tile, now).finally(() => inflight.delete(tile.key));
+    inflight.set(tile.key, job);
+  }
+  const outcome = await Promise.race([job, sleep(WAIT_MS).then((): "timeout" => "timeout")]);
+  if (outcome === "timeout") {
+    return {
+      ok: false,
+      reason: "Météo-France : chargement en cours, réessayez dans une minute",
+    };
+  }
+  if (!outcome.ok) return { ok: false, reason: outcome.reason };
+  return { ok: true, forecast: buildFromTile(latitude, longitude, outcome.data, now) };
 }

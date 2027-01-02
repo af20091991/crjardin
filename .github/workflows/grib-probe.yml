@@ -1,4 +1,4 @@
-# Contrôle du chemin serveur AROME (secret jamais affiché).
+# Sonde GRIB2 : type de grille et de codage des prévisions AROME (secret jamais affiché).
 name: grib-probe
 
 on:
@@ -10,13 +10,16 @@ permissions:
 jobs:
   probe:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 8
     steps:
       - uses: actions/checkout@v4
-      - uses: oven-sh/setup-bun@v2
-      - name: Contrôle AROME
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Sonde GRIB2
         env:
-          METEOFRANCE_APPLICATION_ID: ${{ secrets.METEOFRANCE_APPLICATION_ID }}
+          MF_APP_ID: ${{ secrets.METEOFRANCE_APPLICATION_ID }}
         run: |
-          test -n "$METEOFRANCE_APPLICATION_ID" || { echo "Secret absent."; exit 1; }
-          bun run scripts/arome-check.ts
+          test -n "$MF_APP_ID" || { echo "Secret absent."; exit 1; }
+          pip install "meteole==0.2.8"
+          python scripts/grib-probe.py
