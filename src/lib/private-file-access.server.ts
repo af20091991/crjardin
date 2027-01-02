@@ -170,7 +170,7 @@ async function assertShareCapabilityActive(capability: TokenRow): Promise<void> 
   if (capability.resource_type === "client") {
     const { data: client, error } = await db
       .from("clients")
-      .select("id,share_token,espace_client_suspendu")
+      .select("id,share_token,espace_client_suspendu,ceev_enabled,ceev_planning_path")
       .eq("id", capability.resource_id)
       .maybeSingle();
     if (
@@ -191,6 +191,12 @@ async function assertShareCapabilityActive(capability: TokenRow): Promise<void> 
       if (premiumError || premium?.enabled !== true) {
         throw new Error("Espace Premium désactivé");
       }
+    }
+    if (
+      capability.purpose.toLowerCase().includes("calendrier travaux") &&
+      (client.ceev_enabled !== true || client.ceev_planning_path !== capability.object_path)
+    ) {
+      throw new Error("Calendrier client désactivé ou remplacé");
     }
     return;
   }
