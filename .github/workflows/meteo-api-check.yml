@@ -15,14 +15,4 @@ jobs:
       - name: Code source meteole
         run: |
           mkdir -p pkg && python3 -m pip download --no-deps --break-system-packages -q meteole==0.2.8 -d pkg
-          ls pkg
-          python3 - <<'PY'
-import zipfile,glob
-z=zipfile.ZipFile(glob.glob('pkg/*.whl')[0])
-for n in z.namelist():
-    if not n.endswith('.py'): continue
-    src=z.read(n).decode('utf-8','replace')
-    if 'GetCoverage' in src or 'subset' in src or 'coverageid' in src.lower():
-        print('=====',n)
-        print(src[:9000])
-PY
+          python3 scripts/meteole-read.py
