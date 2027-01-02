@@ -386,3 +386,12 @@ Le format des jetons de partage a été vérifié en lecture seule sur la base d
 La branche de livraison propre est `feat/o2switch-private-storage-clean`, basée sur le `main` courant sans commits divergents. PR brouillon #1020. Les contrôles provider ont réussi ; la génération des types de routes et le typecheck complet restent en cours de validation CI.
 
 **Aucune action de production n'a été faite** : migration SQL non appliquée, variables Passenger non modifiées, aucun déploiement, aucun merge, aucune suppression Supabase. Le transfert physique des objets reste à terminer et à vérifier sur l'hébergement avant toute activation.
+
+
+## Complément d'exploitation — 2 janvier 2027
+
+Pour archiver aussi les 1 574 objets du projet secondaire sans les mélanger aux objets de production, utiliser le lanceur `scripts/storage-migration/run-secondary-on-o2switch.sh`. Il crée/reprend le fichier de configuration secondaire en mode 0600, demande la clé service_role sans l'afficher, vérifie l'hôte `twvtczjoepbufltsqzzm.supabase.co`, puis copie par lots de 200 vers `objects/pp-secours`. Les cinq buckets legacy vides ne sont ni copiés ni supprimés. Le script est reprenable et n'efface aucune source.
+
+Le provider refuse maintenant les répertoires privés accessibles au groupe ou aux autres (mode 0700 requis) et les objets fichiers accessibles au groupe ou aux autres (mode 0600 requis). Les contrôles s'appliquent aux lectures, écritures, listes et suppressions.
+
+**Rétention des liens historiques :** des URL signées Supabase déjà envoyées peuvent rester valides jusqu'à un an. Elles ciblent directement Supabase et ne peuvent pas être redirigées par l'application vers o2switch. Ne supprimer aucun objet source encore susceptible d'être visé par un lien historique. La date de fin de validité maximale doit être calculée à partir de la dernière émission de liens Supabase avant basculement ; à défaut de traçabilité suffisante, conserver les objets concernés pendant toute la durée maximale. La copie privée n'autorise donc pas une suppression immédiate du stockage Supabase.
