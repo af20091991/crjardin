@@ -32,7 +32,7 @@ import {
   type ClientLifecycle,
   type ClientType,
 } from "@/lib/clients";
-import { createCeevPlanningUpload, finalizeCeevPlanningUpload, deleteCeevPlanning } from "@/lib/client-portal.functions";
+import { createCeevPlanningUpload, finalizeCeevPlanningUpload, deleteCeevPlanning, getCeevPlanningUploadFallbackToken } from "@/lib/client-portal.functions";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { ClientAcquisitionField } from "@/components/clients/ClientAcquisitionField";
@@ -173,9 +173,12 @@ export function ClientForm({
       const { tryUploadPrivateFile } = await import("@/lib/private-file-client");
       const storedPrivately = await tryUploadPrivateFile("client-plannings", target.path, file, file.name);
       if (!storedPrivately) {
+        const fallback = await getCeevPlanningUploadFallbackToken({
+          data: { clientId: client.id, path: target.path },
+        });
         const { error: uploadError } = await supabase.storage
           .from("client-plannings")
-          .uploadToSignedUrl(target.path, target.token, file);
+          .uploadToSignedUrl(target.path, fallback.token, file);
         if (uploadError) throw new Error(`Import du PDF impossible : ${uploadError.message}`);
       }
       await finalizeCeevPlanningUpload({
