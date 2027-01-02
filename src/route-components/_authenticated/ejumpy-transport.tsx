@@ -1,5 +1,10 @@
 // E-Jumpy — Transport : contrôle de la charge utile, de la remorque et de la charge verticale.
 import { useEffect, useState } from "react";
+import { AppShell } from "@/components/AppShell";
+import { Card, CardContent } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Alert, AlertDescription } from "@/components/ui/alert";
 import { getEjumpyParameter, getMyEjumpyVehicle } from "@/lib/ejumpy-vehicle";
 import { checkTransport, type CheckResult, type TransportLimits } from "@/lib/ejumpy-transport";
 
@@ -11,9 +16,9 @@ const LIMIT_KEYS = {
 } as const;
 
 const STATUS_STYLE: Record<CheckResult["status"], string> = {
-  conforme: "text-emerald-700",
-  depassement: "text-red-700 font-semibold",
-  donnees_insuffisantes: "text-amber-700",
+  conforme: "text-primary font-medium",
+  depassement: "text-destructive font-semibold",
+  donnees_insuffisantes: "text-muted-foreground",
 };
 
 function parseKg(text: string): number | null {
@@ -55,76 +60,96 @@ export function EjumpyTransportPage() {
     };
   }, []);
 
-  if (error) return <p className="p-4 text-red-700">{error}</p>;
-  if (!limits) return <p className="p-4">Chargement…</p>;
+  const body = (() => {
+    if (error) {
+      return (
+        <Alert variant="destructive">
+          <AlertDescription>{error}</AlertDescription>
+        </Alert>
+      );
+    }
+    if (!limits) return <p className="text-sm text-muted-foreground">Chargement…</p>;
 
-  const result = checkTransport(limits, {
-    loadKg: parseKg(loadKg),
-    trailerMassKg: parseKg(trailerKg),
-    trailerBraked,
-    verticalLoadKg: parseKg(verticalKg),
-  });
-  const rows: { label: string; check: CheckResult }[] = [
-    { label: "Charge utile", check: result.payload },
-    { label: "Remorque", check: result.towing },
-    { label: "Charge verticale", check: result.vertical },
-  ];
+    const result = checkTransport(limits, {
+      loadKg: parseKg(loadKg),
+      trailerMassKg: parseKg(trailerKg),
+      trailerBraked,
+      verticalLoadKg: parseKg(verticalKg),
+    });
+    const rows: { label: string; check: CheckResult }[] = [
+      { label: "Charge utile", check: result.payload },
+      { label: "Remorque", check: result.towing },
+      { label: "Charge verticale", check: result.vertical },
+    ];
+
+    return (
+      <>
+        <Card>
+          <CardContent className="space-y-4 p-5">
+            <div className="space-y-2">
+              <Label htmlFor="ej-load">Charge transportée (kg)</Label>
+              <Input
+                id="ej-load"
+                inputMode="decimal"
+                value={loadKg}
+                onChange={(e) => setLoadKg(e.target.value)}
+              />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="ej-trailer">Masse de la remorque (kg)</Label>
+              <Input
+                id="ej-trailer"
+                inputMode="decimal"
+                value={trailerKg}
+                onChange={(e) => setTrailerKg(e.target.value)}
+              />
+            </div>
+            <label className="flex items-center gap-2 text-sm">
+              <input
+                type="checkbox"
+                checked={trailerBraked}
+                onChange={(e) => setTrailerBraked(e.target.checked)}
+              />
+              Remorque freinée
+            </label>
+            <div className="space-y-2">
+              <Label htmlFor="ej-vertical">Charge verticale à l'attelage (kg)</Label>
+              <Input
+                id="ej-vertical"
+                inputMode="decimal"
+                value={verticalKg}
+                onChange={(e) => setVerticalKg(e.target.value)}
+              />
+            </div>
+          </CardContent>
+        </Card>
+
+        <div className="space-y-3">
+          {rows.map((row) => (
+            <Card key={row.label}>
+              <CardContent className="space-y-1 p-4">
+                <p className="font-semibold">{row.label}</p>
+                <p className={`text-sm ${STATUS_STYLE[row.check.status]}`}>{row.check.message}</p>
+              </CardContent>
+            </Card>
+          ))}
+        </div>
+      </>
+    );
+  })();
 
   return (
-    <div className="mx-auto max-w-2xl space-y-6 p-4">
-      <header>
-        <h1 className="text-2xl font-semibold">E-Jumpy — Transport</h1>
-        <p className="text-sm text-muted-foreground">
-          Vérifie la charge, la remorque et la charge verticale par rapport aux limites du véhicule.
-        </p>
-      </header>
-
-      <section className="space-y-3">
-        <label className="block">
-          <span className="text-sm">Charge transportée (kg)</span>
-          <input
-            inputMode="decimal"
-            className="mt-1 w-full rounded border px-3 py-2"
-            value={loadKg}
-            onChange={(e) => setLoadKg(e.target.value)}
-          />
-        </label>
-        <label className="block">
-          <span className="text-sm">Masse de la remorque (kg)</span>
-          <input
-            inputMode="decimal"
-            className="mt-1 w-full rounded border px-3 py-2"
-            value={trailerKg}
-            onChange={(e) => setTrailerKg(e.target.value)}
-          />
-        </label>
-        <label className="flex items-center gap-2 text-sm">
-          <input
-            type="checkbox"
-            checked={trailerBraked}
-            onChange={(e) => setTrailerBraked(e.target.checked)}
-          />
-          Remorque freinée
-        </label>
-        <label className="block">
-          <span className="text-sm">Charge verticale à l'attelage (kg)</span>
-          <input
-            inputMode="decimal"
-            className="mt-1 w-full rounded border px-3 py-2"
-            value={verticalKg}
-            onChange={(e) => setVerticalKg(e.target.value)}
-          />
-        </label>
-      </section>
-
-      <section className="space-y-2">
-        {rows.map((row) => (
-          <div key={row.label} className="rounded border p-3">
-            <p className="text-sm font-medium">{row.label}</p>
-            <p className={`text-sm ${STATUS_STYLE[row.check.status]}`}>{row.check.message}</p>
-          </div>
-        ))}
-      </section>
-    </div>
+    <AppShell title="E-Jumpy — Transport">
+      <div className="mx-auto max-w-3xl space-y-5">
+        <header>
+          <h1 className="font-serif text-2xl font-semibold">E-Jumpy — Transport</h1>
+          <p className="text-sm text-muted-foreground">
+            Vérifie la charge, la remorque et la charge verticale par rapport aux limites du
+            véhicule.
+          </p>
+        </header>
+        {body}
+      </div>
+    </AppShell>
   );
 }

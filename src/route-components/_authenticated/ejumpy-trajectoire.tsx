@@ -1,6 +1,12 @@
 // E-Jumpy — Trajectoire : itinéraire en voiture par adresses, avec étapes intermédiaires.
 // Une étape peut aussi être saisie par coordonnées (latitude, longitude) si l'adresse ne suffit pas.
 import { useState } from "react";
+import { AppShell } from "@/components/AppShell";
+import { Card, CardContent } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Alert, AlertDescription } from "@/components/ui/alert";
 import { geocodeAddress, getDrivingRoute } from "@/lib/ejumpy-routing.functions";
 import type { LngLat, RouteSummary } from "@/lib/ejumpy-routing";
 
@@ -85,97 +91,102 @@ export function EjumpyTrajectoirePage() {
     }
   }
 
-  const field = "mt-1 w-full rounded border px-3 py-2";
-
   return (
-    <div className="mx-auto max-w-2xl space-y-6 p-4">
-      <header>
-        <h1 className="text-2xl font-semibold">E-Jumpy — Trajectoire</h1>
-        <p className="text-sm text-muted-foreground">
-          Itinéraire en voiture avec étapes intermédiaires. Saisissez une adresse, ou des
-          coordonnées si besoin.
-        </p>
-      </header>
+    <AppShell title="E-Jumpy — Trajectoire">
+      <div className="mx-auto max-w-3xl space-y-5">
+        <header>
+          <h1 className="font-serif text-2xl font-semibold">E-Jumpy — Trajectoire</h1>
+          <p className="text-sm text-muted-foreground">
+            Itinéraire en voiture avec étapes intermédiaires. Saisissez une adresse, ou des
+            coordonnées si besoin.
+          </p>
+        </header>
 
-      <section className="space-y-4">
         {stops.map((stop, index) => {
           const label =
             index === 0 ? "Départ" : index === stops.length - 1 ? "Arrivée" : `Étape ${index}`;
+          const isIntermediate = index > 0 && index < stops.length - 1;
           return (
-            <div key={stop.id} className="space-y-2 rounded border p-3">
-              <div className="flex items-center justify-between">
-                <span className="text-sm font-medium">{label}</span>
-                {index > 0 && index < stops.length - 1 && (
-                  <button
-                    type="button"
-                    className="text-sm underline"
-                    onClick={() => removeStop(stop.id)}
-                  >
-                    Supprimer
-                  </button>
-                )}
-              </div>
-              <label className="block text-sm">
-                Adresse
-                <input
-                  className={field}
-                  value={stop.address}
-                  placeholder="Ex. : Sète, France"
-                  onChange={(e) => update(stop.id, { address: e.target.value })}
-                />
-              </label>
-              <details className="text-sm">
-                <summary className="cursor-pointer">Saisir des coordonnées à la place</summary>
-                <div className="mt-2 grid grid-cols-2 gap-2">
-                  <label>
-                    Latitude
-                    <input
-                      className={field}
-                      value={stop.lat}
-                      onChange={(e) => update(stop.id, { lat: e.target.value })}
-                    />
-                  </label>
-                  <label>
-                    Longitude
-                    <input
-                      className={field}
-                      value={stop.lng}
-                      onChange={(e) => update(stop.id, { lng: e.target.value })}
-                    />
-                  </label>
+            <Card key={stop.id}>
+              <CardContent className="space-y-4 p-5">
+                <div className="flex items-center justify-between">
+                  <h2 className="font-serif text-lg font-semibold">{label}</h2>
+                  {isIntermediate && (
+                    <Button variant="outline" size="sm" onClick={() => removeStop(stop.id)}>
+                      Supprimer
+                    </Button>
+                  )}
                 </div>
-              </details>
-            </div>
+                <div className="space-y-2">
+                  <Label htmlFor={`ej-addr-${stop.id}`}>Adresse</Label>
+                  <Input
+                    id={`ej-addr-${stop.id}`}
+                    value={stop.address}
+                    placeholder="Ex. : Sète, France"
+                    onChange={(e) => update(stop.id, { address: e.target.value })}
+                  />
+                </div>
+                <details className="text-sm">
+                  <summary className="cursor-pointer text-muted-foreground">
+                    Saisir des coordonnées à la place
+                  </summary>
+                  <div className="mt-3 grid grid-cols-2 gap-3">
+                    <div className="space-y-2">
+                      <Label htmlFor={`ej-lat-${stop.id}`}>Latitude</Label>
+                      <Input
+                        id={`ej-lat-${stop.id}`}
+                        value={stop.lat}
+                        onChange={(e) => update(stop.id, { lat: e.target.value })}
+                      />
+                    </div>
+                    <div className="space-y-2">
+                      <Label htmlFor={`ej-lng-${stop.id}`}>Longitude</Label>
+                      <Input
+                        id={`ej-lng-${stop.id}`}
+                        value={stop.lng}
+                        onChange={(e) => update(stop.id, { lng: e.target.value })}
+                      />
+                    </div>
+                  </div>
+                </details>
+              </CardContent>
+            </Card>
           );
         })}
-        <button type="button" onClick={addStop} className="rounded border px-4 py-2 text-sm">
-          Ajouter une étape
-        </button>
-      </section>
 
-      <button type="button" onClick={compute} disabled={busy} className="rounded border px-4 py-2">
-        {busy ? "Calcul…" : "Calculer l'itinéraire"}
-      </button>
-
-      {outcome && (
-        <div className="space-y-2 rounded border p-3 text-sm">
-          {outcome.ok ? (
-            <>
-              <p>
-                Distance : {outcome.route.distanceKm} km — Durée estimée :{" "}
-                {outcome.route.durationMin} min
-              </p>
-              <ul className="list-disc pl-5 text-muted-foreground">
-                {outcome.labels.map((l, i) => (
-                  <li key={i}>{l}</li>
-                ))}
-              </ul>
-            </>
-          ) : (
-            <p className="text-red-700">Échec : {outcome.reason}</p>
-          )}
+        <div className="flex flex-wrap gap-3">
+          <Button variant="outline" onClick={addStop}>
+            Ajouter une étape
+          </Button>
+          <Button onClick={compute} disabled={busy}>
+            {busy ? "Calcul…" : "Calculer l'itinéraire"}
+          </Button>
         </div>
-      )}
-    </div>
+
+        {outcome && (
+          <Card>
+            <CardContent className="space-y-3 p-5 text-sm">
+              {outcome.ok ? (
+                <>
+                  <p className="font-semibold">
+                    Distance : {outcome.route.distanceKm} km — Durée estimée :{" "}
+                    {outcome.route.durationMin} min
+                  </p>
+                  <ul className="list-disc pl-5 text-muted-foreground">
+                    {outcome.labels.map((l, i) => (
+                      <li key={i}>{l}</li>
+                    ))}
+                  </ul>
+                </>
+              ) : (
+                <Alert variant="destructive">
+                  <AlertDescription>Échec : {outcome.reason}</AlertDescription>
+                </Alert>
+              )}
+            </CardContent>
+          </Card>
+        )}
+      </div>
+    </AppShell>
   );
 }
