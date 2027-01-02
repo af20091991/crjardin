@@ -35,15 +35,28 @@ export function ClientCalendarPanel({ client, canEdit }: { client: Client; canEd
       return;
     }
     setBusy(true);
+    let targetPath: string | null = null;
+    let finalized = false;
     try {
       const target = await createCeevPlanningUpload({ data: { clientId: client.id, filename: file.name, size: file.size } });
-      const { error: uploadError } = await supabase.storage.from(BUCKET).uploadToSignedUrl(target.path, target.token, file);
-      if (uploadError) throw new Error(`Import du PDF impossible : ${uploadError.message}`);
+      targetPath = target.path;
+      const { tryUploadPrivateFile } = await import("@/lib/private-file-client");
+      const storedPrivately = await tryUploadPrivateFile(BUCKET, target.path, file, file.name);
+      if (!storedPrivately) {
+        const { error: uploadError } = await supabase.storage.from(BUCKET).uploadToSignedUrl(target.path, target.token, file);
+        if (uploadError) throw new Error(`Import du PDF impossible : ${uploadError.message}`);
+      }
       await finalizeCeevPlanningUpload({ data: { clientId: client.id, path: target.path, filename: file.name, size: file.size } });
+      finalized = true;
       await qc.invalidateQueries({ queryKey: ["client", client.id] });
       await qc.invalidateQueries({ queryKey: ["client-calendar-url", client.id] });
       toast.success("Calendrier enregistré");
     } catch (err) {
+      if (targetPath && !finalized) {
+        const { tryRemovePrivateFile } = await import("@/lib/private-file-client");
+        const removedPrivately = await tryRemovePrivateFile(BUCKET, targetPath).catch(() => false);
+        if (!removedPrivately) await supabase.storage.from(BUCKET).remove([targetPath]).catch(() => undefined);
+      }
       toast.error(err instanceof Error ? err.message : "Impossible d'enregistrer le calendrier");
     } finally {
       setBusy(false);

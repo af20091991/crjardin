@@ -32,14 +32,21 @@ export function PremiumDocumentUpload({
     e.target.value = "";
     if (!file) return;
     setBusy(true);
+    let targetPath: string | null = null;
+    let finalized = false;
     try {
       const target = await createSharedPremiumDocumentUpload({
         data: { token, filename: file.name, size: file.size },
       });
-      const { error: uploadError } = await supabase.storage
-        .from("client-premium")
-        .uploadToSignedUrl(target.path, target.token, file);
-      if (uploadError) throw new Error(`Envoi impossible : ${uploadError.message}`);
+      targetPath = target.path;
+      const { tryUploadSharedPrivateFile } = await import("@/lib/private-file-client");
+      const storedPrivately = await tryUploadSharedPrivateFile(token, "client-premium", target.path, file);
+      if (!storedPrivately) {
+        const { error: uploadError } = await supabase.storage
+          .from("client-premium")
+          .uploadToSignedUrl(target.path, target.token, file);
+        if (uploadError) throw new Error(`Envoi impossible : ${uploadError.message}`);
+      }
       await finalizeSharedPremiumDocumentUpload({
         data: {
           token,
@@ -49,10 +56,18 @@ export function PremiumDocumentUpload({
           title: title || file.name,
         },
       });
+      finalized = true;
       setTitle("");
       toast.success("Document envoyé à votre jardinier");
       onUploaded();
     } catch (err) {
+      if (targetPath && !finalized) {
+        const { tryRemoveSharedPrivateFile } = await import("@/lib/private-file-client");
+        const removedPrivately = await tryRemoveSharedPrivateFile(token, "client-premium", targetPath).catch(() => false);
+        if (!removedPrivately) {
+          await supabase.storage.from("client-premium").remove([targetPath]).catch(() => undefined);
+        }
+      }
       toast.error(err instanceof Error ? err.message : "Échec de l'envoi");
     } finally {
       setBusy(false);

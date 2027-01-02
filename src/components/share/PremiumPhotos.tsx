@@ -191,6 +191,7 @@ export function PremiumPhotos({
     let added = 0;
     for (const original of selected) {
       let target: { path: string; token: string } | null = null;
+      let finalized = false;
       try {
         const file = await prepareClientPhoto(original);
         target = await createSharedPremiumPhotoUpload({
@@ -200,22 +201,31 @@ export function PremiumPhotos({
             contentType: file.type || original.type || "image/jpeg",
           },
         });
-        const { error: uploadError } = await supabase.storage
-          .from("chantier-photos")
-          .uploadToSignedUrl(target.path, target.token, file, {
-            contentType: file.type || original.type || "image/jpeg",
-          });
-        if (uploadError) throw new Error(`Envoi impossible : ${uploadError.message}`);
+        const { tryUploadSharedPrivateFile } = await import("@/lib/private-file-client");
+        const storedPrivately = await tryUploadSharedPrivateFile(token, "chantier-photos", target.path, file);
+        if (!storedPrivately) {
+          const { error: uploadError } = await supabase.storage
+            .from("chantier-photos")
+            .uploadToSignedUrl(target.path, target.token, file, {
+              contentType: file.type || original.type || "image/jpeg",
+            });
+          if (uploadError) throw new Error(`Envoi impossible : ${uploadError.message}`);
+        }
         await finalizeSharedPremiumPhotoUpload({
           data: { token, path: target.path, filename: original.name, size: file.size, albumId: selectedAlbumId || null },
         });
+        finalized = true;
         added += 1;
       } catch (error) {
-        if (target?.path) {
-          await supabase.storage
-            .from("chantier-photos")
-            .remove([target.path])
-            .catch(() => undefined);
+        if (target?.path && !finalized) {
+          const { tryRemoveSharedPrivateFile } = await import("@/lib/private-file-client");
+          const removedPrivately = await tryRemoveSharedPrivateFile(token, "chantier-photos", target.path).catch(() => false);
+          if (!removedPrivately) {
+            await supabase.storage
+              .from("chantier-photos")
+              .remove([target.path])
+              .catch(() => undefined);
+          }
         }
         toast.error(
           `« ${original.name} » : ${error instanceof Error ? error.message : "ajout impossible"}`,

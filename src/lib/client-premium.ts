@@ -205,11 +205,15 @@ export async function uploadPremiumDocument(
   const user_id = await uid();
   const ext = file.name.split(".").pop() || "pdf";
   const path = `${clientId}/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${ext}`;
-  const { error: uploadError } = await supabase.storage.from(DOCS_BUCKET).upload(path, file, {
-    cacheControl: "3600",
-    upsert: false,
-  });
-  if (uploadError) throw new Error(`Échec de l'envoi du document : ${uploadError.message}`);
+  const { tryUploadPrivateFile } = await import("@/lib/private-file-client");
+  const storedPrivately = await tryUploadPrivateFile(DOCS_BUCKET, path, file, file.name);
+  if (!storedPrivately) {
+    const { error: uploadError } = await supabase.storage.from(DOCS_BUCKET).upload(path, file, {
+      cacheControl: "3600",
+      upsert: false,
+    });
+    if (uploadError) throw new Error(`Échec de l'envoi du document : ${uploadError.message}`);
+  }
   // Colonne cover_only absente de types.ts (régénération à faire).
   const loose = supabase as unknown as {
     from: (table: string) => {
@@ -235,7 +239,9 @@ export async function uploadPremiumDocument(
     .select()
     .single();
   if (error) {
-    await supabase.storage.from(DOCS_BUCKET).remove([path]);
+    const { tryRemovePrivateFile } = await import("@/lib/private-file-client");
+    const removedPrivately = await tryRemovePrivateFile(DOCS_BUCKET, path);
+    if (!removedPrivately) await supabase.storage.from(DOCS_BUCKET).remove([path]);
     throw new Error(`Impossible d'enregistrer le document : ${error.message}`);
   }
   return data as PremiumDocument;
@@ -280,24 +286,36 @@ export async function replacePremiumDocumentFile(
   if (readError || !current) throw new Error("Document introuvable");
   const ext = file.name.split(".").pop() || "pdf";
   const path = `${clientId}/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${ext}`;
-  const { error: uploadError } = await supabase.storage.from(DOCS_BUCKET).upload(path, file, {
-    cacheControl: "3600",
-    upsert: false,
-  });
-  if (uploadError) throw new Error(`Échec de l'envoi du fichier : ${uploadError.message}`);
+  const { tryUploadPrivateFile } = await import("@/lib/private-file-client");
+  const storedPrivately = await tryUploadPrivateFile(DOCS_BUCKET, path, file, file.name);
+  if (!storedPrivately) {
+    const { error: uploadError } = await supabase.storage.from(DOCS_BUCKET).upload(path, file, {
+      cacheControl: "3600",
+      upsert: false,
+    });
+    if (uploadError) throw new Error(`Échec de l'envoi du fichier : ${uploadError.message}`);
+  }
   const { error } = await supabase
     .from("client_premium_documents")
     .update({ storage_path: path, filename: file.name, size_bytes: file.size })
     .eq("id", id);
   if (error) {
+    const { tryRemovePrivateFile } = await import("@/lib/private-file-client");
+    await tryRemovePrivateFile(DOCS_BUCKET, path);
     await supabase.storage.from(DOCS_BUCKET).remove([path]);
     throw new Error(`Impossible de remplacer le document : ${error.message}`);
   }
-  await supabase.storage.from(DOCS_BUCKET).remove([current.storage_path]);
+  const { tryRemovePrivateFile } = await import("@/lib/private-file-client");
+  const removedPrivately = await tryRemovePrivateFile(DOCS_BUCKET, current.storage_path);
+  if (!removedPrivately) await supabase.storage.from(DOCS_BUCKET).remove([current.storage_path]);
 }
 
 export async function deletePremiumDocument(id: string, storagePath: string): Promise<void> {
-  const { error: storageError } = await supabase.storage.from(DOCS_BUCKET).remove([storagePath]);
+  const { tryRemovePrivateFile } = await import("@/lib/private-file-client");
+  const removedPrivately = await tryRemovePrivateFile(DOCS_BUCKET, storagePath);
+  const { error: storageError } = removedPrivately
+    ? { error: null }
+    : await supabase.storage.from(DOCS_BUCKET).remove([storagePath]);
   if (storageError) {
     throw new Error(`Impossible de supprimer le fichier : ${storageError.message}`);
   }
@@ -313,11 +331,11 @@ export async function deletePremiumDocument(id: string, storagePath: string): Pr
 }
 
 export async function signedPremiumDocumentUrl(storagePath: string): Promise<string> {
-  const { data, error } = await supabase.storage
-    .from(DOCS_BUCKET)
-    .createSignedUrl(storagePath, 60 * 60);
-  if (error) throw error;
-  return data.signedUrl;
+  const { getAuthenticatedPrivateFileUrl } = await import("@/lib/private-file.functions");
+  const { url } = await getAuthenticatedPrivateFileUrl({
+    data: { bucket: DOCS_BUCKET, path: storagePath },
+  });
+  return url;
 }
 
 /** Photos d'interventions du client, candidates pour la couverture de son espace Premium. */

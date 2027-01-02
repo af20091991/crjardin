@@ -43,12 +43,13 @@ export const getSharedAlbum = createServerFn({ method: "GET" })
       .maybeSingle();
     if (!album) return null;
     const row = album as { id: string; name: string; client_id: string };
-    const { data: owner } = await supabaseAdmin
+    const { data: owner, error: ownerError } = await supabaseAdmin
       .from("clients")
-      .select("espace_client_suspendu")
+      .select("id,espace_client_suspendu")
       .eq("id", row.client_id)
       .maybeSingle();
-    if (owner?.espace_client_suspendu) throw new Error("ESPACE_SUSPENDU");
+    if (ownerError || !owner) return null;
+    if (owner.espace_client_suspendu) throw new Error("ESPACE_SUSPENDU");
 
     const { data: photosData } = await db
       .from("intervention_photos")
@@ -63,6 +64,21 @@ export const getSharedAlbum = createServerFn({ method: "GET" })
     }[];
     const photos: SharedAlbumPhoto[] = [];
     for (const photo of rows) {
+      // Prefer the private o2switch copy; retain Supabase as a migration fallback.
+      const { tryCreatePrivateFileUrl } = await import("@/lib/private-file-access.server");
+      const privateUrl = await tryCreatePrivateFileUrl({
+        bucket: "chantier-photos",
+        objectPath: photo.storage_path,
+        audience: "share-token",
+        resource: { type: "album", id: row.id, token: data.token },
+        purpose: "album partagé — photo",
+        expiresInSeconds: 60 * 60,
+      });
+      if (privateUrl) {
+        photos.push({ id: photo.id, url: privateUrl, caption: photo.caption });
+        continue;
+      }
+
       const { data: signed } = await supabaseAdmin.storage
         .from("chantier-photos")
         .createSignedUrl(photo.storage_path, 60 * 60);

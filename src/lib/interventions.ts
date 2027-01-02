@@ -454,6 +454,19 @@ export async function cancelReportWaiver(id: string): Promise<void> {
 }
 
 export async function deleteIntervention(id: string): Promise<void> {
+  const [{ data: photos }, { data: intervention }] = await Promise.all([
+    supabase.from("intervention_photos").select("storage_path").eq("intervention_id", id),
+    supabase.from("interventions").select("pdf_storage_path").eq("id", id).maybeSingle(),
+  ]);
+  const { tryRemovePrivateFile } = await import("@/lib/private-file-client");
+  for (const photo of photos ?? []) {
+    const removedPrivately = await tryRemovePrivateFile("chantier-photos", photo.storage_path).catch(() => false);
+    if (!removedPrivately) await supabase.storage.from("chantier-photos").remove([photo.storage_path]);
+  }
+  if (intervention?.pdf_storage_path) {
+    const removedPrivately = await tryRemovePrivateFile("intervention-reports", intervention.pdf_storage_path).catch(() => false);
+    if (!removedPrivately) await supabase.storage.from("intervention-reports").remove([intervention.pdf_storage_path]);
+  }
   await supabase.from("intervention_tasks").delete().eq("intervention_id", id);
   await supabase.from("intervention_photos").delete().eq("intervention_id", id);
   const { error } = await supabase.from("interventions").delete().eq("id", id);
@@ -560,17 +573,19 @@ export async function reorderPhotos(ids: string[]): Promise<void> {
 }
 
 export async function deletePhoto(id: string, storagePath: string): Promise<void> {
-  await supabase.storage.from("chantier-photos").remove([storagePath]);
+  const { tryRemovePrivateFile } = await import("@/lib/private-file-client");
+  const removedPrivately = await tryRemovePrivateFile("chantier-photos", storagePath);
+  if (!removedPrivately) await supabase.storage.from("chantier-photos").remove([storagePath]);
   const { error } = await supabase.from("intervention_photos").delete().eq("id", id);
   if (error) throw error;
 }
 
 export async function signedPhotoUrl(storagePath: string): Promise<string> {
-  const { data, error } = await supabase.storage
-    .from("chantier-photos")
-    .createSignedUrl(storagePath, 60 * 60);
-  if (error) throw error;
-  return data.signedUrl;
+  const { getAuthenticatedPrivateFileUrl } = await import("@/lib/private-file.functions");
+  const { url } = await getAuthenticatedPrivateFileUrl({
+    data: { bucket: "chantier-photos", path: storagePath },
+  });
+  return url;
 }
 
 /** Photos libres : rattachées au client, sans intervention. */
