@@ -15,7 +15,8 @@ for run in runs[-3:]:
   for hours in [1, 24, 36, 42, 48, 54, 60, 72, 96, 120]:
       q = [("service", "WCS"), ("version", "2.0.1"), ("coverageid", cov), ("format", "application/wmo-grib"),
            ("subset", "height(2)"), ("subset", f"time({hours*3600})"), ("subset", "lat(43.6,43.625)"), ("subset", "long(3.85,3.875)")]
-      url = base + "?" + urllib.parse.urlencode(q, safe="(),")
+      url = base + "?" + "&".join(f"{k}={v}" for k, v in q)
+      if hours == 24: print("URL", url)
       try:
           r = urllib.request.urlopen(urllib.request.Request(url, headers={"Authorization": "Bearer " + token}), timeout=120)
           body = r.read()
