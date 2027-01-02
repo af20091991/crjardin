@@ -12,3 +12,5 @@ console.log("RESULT_OK days", days.length, "hours", all.length);
 console.log("COUNT temp", count((h) => h.temperature !== null), "hum", count((h) => h.humidity !== null), "rain", count((h) => h.precipitation !== null), "cat", count((h) => h.category !== null));
 console.log("RAIN_MAX", Math.max(...all.map((h) => h.precipitation ?? 0)), "RAIN_SUM_DAYS", days.map((d) => d.precipitationSum).join("/"));
 for (const d of days) console.log("DAY", d.date, "max", d.temperatureMax, "min", d.temperatureMin, "cat", d.category, "hours", d.hours.length);
+console.log("MISSING_T", all.filter((h) => h.temperature === null).map((h) => h.time).join(" "));
+console.log("MISSING_C", all.filter((h) => h.category === null).map((h) => h.time).join(" "));
