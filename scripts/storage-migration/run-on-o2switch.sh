@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Bootstrap one-shot for the Pilot Pro o2switch storage copy.
-# Downloads the reviewed Node utility from the isolated preparation branch,
+# Downloads the reviewed Node utility from the isolated delivery branch,
 # reuses a matching private config or prompts once for the service-role key,
 # runs an inventory, then performs one bounded, resumable batch. Supabase source objects are never deleted.
 set -Eeuo pipefail
@@ -31,7 +31,7 @@ do
     break
   fi
 done
-RAW="https://raw.githubusercontent.com/af20091991/crjardin/chore/storage-migration-preparation/scripts/storage-migration/migrate-storage.mjs"
+RAW="https://raw.githubusercontent.com/af20091991/crjardin/feat/o2switch-private-storage-clean/scripts/storage-migration/migrate-storage.mjs"
 SCRIPT="$TOOLS/migrate-storage.mjs"
 LOG="$STORAGE/logs/storage-migration-bootstrap-$(date +%Y%m%d-%H%M%S).log"
 COPY_LIMIT="${PP_STORAGE_MAX_NEW:-200}"
@@ -91,7 +91,9 @@ else
 fi
 chmod 600 "$CONFIG"
 
-echo "Récupération de l'utilitaire depuis la branche de préparation..."
+exec > >(tee -a "$LOG") 2>&1
+
+echo "Récupération de l'utilitaire depuis la branche de livraison..."
 curl --fail --location --show-error "$RAW" -o "$SCRIPT"
 chmod 600 "$SCRIPT"
 "$NODE" --check "$SCRIPT"
