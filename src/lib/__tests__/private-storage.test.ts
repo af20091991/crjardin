@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, test } from "bun:test";
-import { mkdtemp, mkdir, readdir, rm, symlink } from "node:fs/promises";
+import { chmod, mkdtemp, mkdir, readdir, rm, symlink } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { randomUUID } from "node:crypto";
 import path from "node:path";
@@ -124,12 +124,32 @@ describe("private filesystem storage", () => {
     );
   });
 
+  test("rejects directories and objects accessible to group or others", async () => {
+    const storage = await setup();
+    const bucketRoot = path.join(testRoot, "chantier-photos");
+    await mkdir(bucketRoot, { mode: 0o755 });
+    const bytes = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10, 0x4a, 0x46]);
+    await expect(
+      storage.putPrivateObject("chantier-photos", "photo.jpg", bytes, "image/jpeg"),
+    ).rejects.toThrow("Private storage directory");
+
+    await rm(bucketRoot, { recursive: true, force: true });
+    await storage.putPrivateObject("chantier-photos", "photo.jpg", bytes, "image/jpeg");
+    await chmod(path.join(bucketRoot, "photo.jpg"), 0o644);
+    await expect(storage.openPrivateObject("chantier-photos", "photo.jpg")).rejects.toThrow(
+      "Private storage file",
+    );
+    await expect(storage.statPrivateObject("chantier-photos", "photo.jpg")).rejects.toThrow(
+      "Private storage file",
+    );
+  });
+
   test("rejects symlinked parent directories and public webroot roots", async () => {
     const storage = await setup();
     const outside = await mkdtemp(path.join(tmpdir(), "pp-storage-outside-"));
     const rootAlias = path.join(tmpdir(), `pp-storage-root-link-${randomUUID()}`);
     try {
-      await mkdir(path.join(testRoot, "chantier-photos"), { recursive: true });
+      await mkdir(path.join(testRoot, "chantier-photos"), { recursive: true, mode: 0o700 });
       await symlink(outside, path.join(testRoot, "chantier-photos", "linked"));
       const bytes = new TextEncoder().encode("image");
       await expect(storage.putPrivateObject("chantier-photos", "linked/nested/escape.jpg", bytes, "image/jpeg")).rejects.toThrow();
