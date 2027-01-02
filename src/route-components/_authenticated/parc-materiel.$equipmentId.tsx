@@ -274,7 +274,12 @@ function EquipmentDetailPage() {
                             {badge.label}
                           </Badge>
                         )}
-                        <CompleteMaintenanceDialog scheduleId={schedule.id} onCompleted={refresh} />
+                        {!equipment.ejumpy_vehicle_id && (
+                          <CompleteMaintenanceDialog
+                            scheduleId={schedule.id}
+                            onCompleted={refresh}
+                          />
+                        )}
                       </div>
                     </div>
                   );
@@ -295,7 +300,9 @@ function EquipmentDetailPage() {
         <Card>
           <CardHeader className="flex flex-row items-center justify-between space-y-0">
             <CardTitle className="text-base">Historique d'entretien</CardTitle>
-            <AddMaintenanceDialog equipmentId={equipmentId} onCreated={refresh} />
+            {!equipment.ejumpy_vehicle_id && (
+              <AddMaintenanceDialog equipmentId={equipmentId} onCreated={refresh} />
+            )}
           </CardHeader>
           <CardContent className="p-0">
             {maintenanceQuery.isLoading ? (

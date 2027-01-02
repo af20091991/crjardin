@@ -21,6 +21,7 @@ import { Route as AuthenticatedAdminRouteImport } from './routes/_authenticated/
 import { Route as AuthenticatedBackendRouteImport } from './routes/_authenticated/backend'
 import { Route as AuthenticatedBackupPpCaRouteImport } from './routes/_authenticated/backup-pp-ca'
 import { Route as AuthenticatedEjumpyAutonomieRouteImport } from './routes/_authenticated/ejumpy-autonomie'
+import { Route as AuthenticatedEjumpyMaintenanceRouteImport } from './routes/_authenticated/ejumpy-maintenance'
 import { Route as AuthenticatedEjumpyTransportRouteImport } from './routes/_authenticated/ejumpy-transport'
 import { Route as AuthenticatedEmailsRouteImport } from './routes/_authenticated/emails'
 import { Route as AuthenticatedModelesRouteImport } from './routes/_authenticated/modeles'
@@ -157,6 +158,12 @@ const AuthenticatedEjumpyAutonomieRoute =
   AuthenticatedEjumpyAutonomieRouteImport.update({
     id: '/ejumpy-autonomie',
     path: '/ejumpy-autonomie',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
+const AuthenticatedEjumpyMaintenanceRoute =
+  AuthenticatedEjumpyMaintenanceRouteImport.update({
+    id: '/ejumpy-maintenance',
+    path: '/ejumpy-maintenance',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
 const AuthenticatedEjumpyTransportRoute =
@@ -607,6 +614,7 @@ export interface FileRoutesByFullPath {
   '/backend': typeof AuthenticatedBackendRoute
   '/backup-pp-ca': typeof AuthenticatedBackupPpCaRoute
   '/ejumpy-autonomie': typeof AuthenticatedEjumpyAutonomieRoute
+  '/ejumpy-maintenance': typeof AuthenticatedEjumpyMaintenanceRoute
   '/ejumpy-transport': typeof AuthenticatedEjumpyTransportRoute
   '/emails': typeof AuthenticatedEmailsRoute
   '/modeles': typeof AuthenticatedModelesRoute
@@ -696,6 +704,7 @@ export interface FileRoutesByTo {
   '/backend': typeof AuthenticatedBackendRoute
   '/backup-pp-ca': typeof AuthenticatedBackupPpCaRoute
   '/ejumpy-autonomie': typeof AuthenticatedEjumpyAutonomieRoute
+  '/ejumpy-maintenance': typeof AuthenticatedEjumpyMaintenanceRoute
   '/ejumpy-transport': typeof AuthenticatedEjumpyTransportRoute
   '/emails': typeof AuthenticatedEmailsRoute
   '/modeles': typeof AuthenticatedModelesRoute
@@ -786,6 +795,7 @@ export interface FileRoutesById {
   '/_authenticated/backend': typeof AuthenticatedBackendRoute
   '/_authenticated/backup-pp-ca': typeof AuthenticatedBackupPpCaRoute
   '/_authenticated/ejumpy-autonomie': typeof AuthenticatedEjumpyAutonomieRoute
+  '/_authenticated/ejumpy-maintenance': typeof AuthenticatedEjumpyMaintenanceRoute
   '/_authenticated/ejumpy-transport': typeof AuthenticatedEjumpyTransportRoute
   '/_authenticated/emails': typeof AuthenticatedEmailsRoute
   '/_authenticated/modeles': typeof AuthenticatedModelesRoute
@@ -879,6 +889,7 @@ export interface FileRouteTypes {
     | '/backend'
     | '/backup-pp-ca'
     | '/ejumpy-autonomie'
+    | '/ejumpy-maintenance'
     | '/ejumpy-transport'
     | '/emails'
     | '/modeles'
@@ -968,6 +979,7 @@ export interface FileRouteTypes {
     | '/backend'
     | '/backup-pp-ca'
     | '/ejumpy-autonomie'
+    | '/ejumpy-maintenance'
     | '/ejumpy-transport'
     | '/emails'
     | '/modeles'
@@ -1057,6 +1069,7 @@ export interface FileRouteTypes {
     | '/_authenticated/backend'
     | '/_authenticated/backup-pp-ca'
     | '/_authenticated/ejumpy-autonomie'
+    | '/_authenticated/ejumpy-maintenance'
     | '/_authenticated/ejumpy-transport'
     | '/_authenticated/emails'
     | '/_authenticated/modeles'
@@ -1245,6 +1258,13 @@ declare module '@tanstack/react-router' {
       path: '/ejumpy-autonomie'
       fullPath: '/ejumpy-autonomie'
       preLoaderRoute: typeof AuthenticatedEjumpyAutonomieRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/ejumpy-maintenance': {
+      id: '/_authenticated/ejumpy-maintenance'
+      path: '/ejumpy-maintenance'
+      fullPath: '/ejumpy-maintenance'
+      preLoaderRoute: typeof AuthenticatedEjumpyMaintenanceRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
     '/_authenticated/ejumpy-transport': {
@@ -1898,6 +1918,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedBackendRoute: typeof AuthenticatedBackendRoute
   AuthenticatedBackupPpCaRoute: typeof AuthenticatedBackupPpCaRoute
   AuthenticatedEjumpyAutonomieRoute: typeof AuthenticatedEjumpyAutonomieRoute
+  AuthenticatedEjumpyMaintenanceRoute: typeof AuthenticatedEjumpyMaintenanceRoute
   AuthenticatedEjumpyTransportRoute: typeof AuthenticatedEjumpyTransportRoute
   AuthenticatedEmailsRoute: typeof AuthenticatedEmailsRoute
   AuthenticatedModelesRoute: typeof AuthenticatedModelesRoute
@@ -1929,6 +1950,7 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedBackendRoute: AuthenticatedBackendRoute,
   AuthenticatedBackupPpCaRoute: AuthenticatedBackupPpCaRoute,
   AuthenticatedEjumpyAutonomieRoute: AuthenticatedEjumpyAutonomieRoute,
+  AuthenticatedEjumpyMaintenanceRoute: AuthenticatedEjumpyMaintenanceRoute,
   AuthenticatedEjumpyTransportRoute: AuthenticatedEjumpyTransportRoute,
   AuthenticatedEmailsRoute: AuthenticatedEmailsRoute,
   AuthenticatedModelesRoute: AuthenticatedModelesRoute,
