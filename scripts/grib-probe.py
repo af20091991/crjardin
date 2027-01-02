@@ -7,7 +7,7 @@ req = urllib.request.Request(
 )
 token = json.load(urllib.request.urlopen(req, timeout=30))["access_token"]
 base = "https://public-api.meteofrance.fr/public/arome/1.0/wcs/MF-NWP-HIGHRES-AROME-0025-FRANCE-WCS"
-url = base + "?service=WCS&version=2.0.1&request=GetCapabilities"
+url = base + "?service=WCS&version=2.0.1"
 xml = urllib.request.urlopen(urllib.request.Request(url, headers={"Authorization": "Bearer " + token}), timeout=120).read().decode()
 ids = re.findall(r"CoverageId>([^<]+)<", xml)
 print("COVERAGES", len(ids))
