@@ -1,0 +1,35 @@
+# E-Jumpy — Vérification du service de routage OpenRouteService (HeiGIT).
+# Lance un itinéraire de test Montpellier → Sète et affiche la forme de la réponse et les quotas.
+# La clé ORS_API_KEY est lue depuis les secrets GitHub et n'est jamais affichée.
+name: ors-check
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Itinéraire de test
+        env:
+          ORS_API_KEY: ${{ secrets.ORS_API_KEY }}
+        run: |
+          if [ -z "$ORS_API_KEY" ]; then
+            echo "Secret ORS_API_KEY absent."
+            exit 1
+          fi
+          curl -sS -D headers.txt -o response.json \
+            -H "Authorization: $ORS_API_KEY" \
+            -H "Content-Type: application/json" \
+            -X POST "https://api.openrouteservice.org/v2/directions/driving-car" \
+            -d '{"coordinates":[[3.8767,43.6108],[3.6970,43.4000]]}'
+          echo "Statut HTTP :"
+          head -1 headers.txt
+          echo "Quotas (en-têtes) :"
+          grep -iE "ratelimit|quota" headers.txt || echo "aucun en-tête de quota"
+          echo "Forme de la réponse :"
+          python3 -c "import json;d=json.load(open('response.json'));print('clés:',list(d.keys()));r=d['routes'][0]['summary'];print('résumé:',r)" || head -c 300 response.json
