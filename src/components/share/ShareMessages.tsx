@@ -4,6 +4,7 @@ import { useEffect, useState, type ChangeEvent } from "react";
 import {
   addClientMessage,
   createSharedPremiumDocumentUpload,
+  createSharedSupabaseUploadFallback,
   finalizeSharedPremiumDocumentUpload,
   type ClientMessage,
   type SharedMessageAttachmentInput,
@@ -42,9 +43,12 @@ export function PremiumDocumentUpload({
       const { tryUploadSharedPrivateFile } = await import("@/lib/private-file-client");
       const storedPrivately = await tryUploadSharedPrivateFile(token, "client-premium", target.path, file);
       if (!storedPrivately) {
+        const fallback = await createSharedSupabaseUploadFallback({
+          data: { token, bucket: "client-premium", path: target.path },
+        });
         const { error: uploadError } = await supabase.storage
           .from("client-premium")
-          .uploadToSignedUrl(target.path, target.token, file);
+          .uploadToSignedUrl(target.path, fallback.token, file);
         if (uploadError) throw new Error(`Envoi impossible : ${uploadError.message}`);
       }
       await finalizeSharedPremiumDocumentUpload({
@@ -141,10 +145,17 @@ export function MessageThread({
       const target = await createSharedPremiumDocumentUpload({
         data: { token, filename: file.name, size: file.size },
       });
-      const { error: uploadError } = await supabase.storage
-        .from("client-premium")
-        .uploadToSignedUrl(target.path, target.token, file);
-      if (uploadError) throw new Error(`Envoi impossible : ${uploadError.message}`);
+      const { tryUploadSharedPrivateFile } = await import("@/lib/private-file-client");
+      const storedPrivately = await tryUploadSharedPrivateFile(token, "client-premium", target.path, file);
+      if (!storedPrivately) {
+        const fallback = await createSharedSupabaseUploadFallback({
+          data: { token, bucket: "client-premium", path: target.path },
+        });
+        const { error: uploadError } = await supabase.storage
+          .from("client-premium")
+          .uploadToSignedUrl(target.path, fallback.token, file);
+        if (uploadError) throw new Error(`Envoi impossible : ${uploadError.message}`);
+      }
       setAttachment({
         path: target.path,
         filename: file.name,
