@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { AppShell } from "@/components/AppShell";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Label } from "@/components/ui/label";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { getEjumpyParameter, getMyEjumpyVehicle } from "@/lib/ejumpy-vehicle";
@@ -104,14 +105,14 @@ export function EjumpyTransportPage() {
                 onChange={(e) => setTrailerKg(e.target.value)}
               />
             </div>
-            <label className="flex items-center gap-2 text-sm">
-              <input
-                type="checkbox"
+            <div className="flex items-center gap-2">
+              <Checkbox
+                id="ej-braked"
                 checked={trailerBraked}
-                onChange={(e) => setTrailerBraked(e.target.checked)}
+                onCheckedChange={(v) => setTrailerBraked(v === true)}
               />
-              Remorque freinée
-            </label>
+              <Label htmlFor="ej-braked">Remorque freinée</Label>
+            </div>
             <div className="space-y-2">
               <Label htmlFor="ej-vertical">Charge verticale à l'attelage (kg)</Label>
               <Input

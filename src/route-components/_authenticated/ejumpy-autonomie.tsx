@@ -4,6 +4,7 @@ import { AppShell } from "@/components/AppShell";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Label } from "@/components/ui/label";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { toast } from "sonner";
@@ -147,14 +148,14 @@ export function EjumpyAutonomiePage() {
                   onChange={(e) => setUsable(e.target.value)}
                 />
               </div>
-              <label className="flex items-center gap-2 text-sm">
-                <input
-                  type="checkbox"
+              <div className="flex items-center gap-2">
+                <Checkbox
+                  id="ej-confirm"
                   checked={confirm}
-                  onChange={(e) => setConfirm(e.target.checked)}
+                  onCheckedChange={(v) => setConfirm(v === true)}
                 />
-                Je confirme cette capacité utile
-              </label>
+                <Label htmlFor="ej-confirm">Je confirme cette capacité utile</Label>
+              </div>
               <Button onClick={handleCreate} disabled={saving}>
                 {saving ? "Enregistrement…" : "Enregistrer le véhicule"}
               </Button>
@@ -307,14 +308,14 @@ function VehicleEditCard({ vehicle }: { vehicle: EjumpyVehicle }) {
                 onChange={(e) => setUsable(e.target.value)}
               />
             </div>
-            <label className="flex items-center gap-2 text-sm">
-              <input
-                type="checkbox"
+            <div className="flex items-center gap-2">
+              <Checkbox
+                id="ej-confirm-edit"
                 checked={confirm}
-                onChange={(e) => setConfirm(e.target.checked)}
+                onCheckedChange={(v) => setConfirm(v === true)}
               />
-              Capacité utile confirmée
-            </label>
+              <Label htmlFor="ej-confirm-edit">Capacité utile confirmée</Label>
+            </div>
             <Button onClick={handleSave} disabled={saving}>
               {saving ? "Enregistrement…" : "Enregistrer les modifications"}
             </Button>
