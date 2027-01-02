@@ -78,16 +78,22 @@ export async function compressImage(file: File, maxDim = 1600, quality = 0.8): P
 // Upload une photo compressée, renvoie le chemin de stockage
 export async function uploadInterventionPhoto(file: File): Promise<string> {
   const blob = await compressImage(file);
+  const mime = blob.type || file.type;
+  const originalExt = file.name.split(".").pop()?.toLowerCase() ?? "jpg";
+  const ext = mime === "image/jpeg" ? "jpg" : mime === "image/png" ? "png" : mime === "image/webp" ? "webp" : mime === "image/gif" ? "gif" : mime === "image/heic" ? "heic" : mime === "image/heif" ? "heif" : originalExt;
+  if (!["jpg", "jpeg", "png", "webp", "gif", "heic", "heif"].includes(ext)) {
+    throw new Error("Format de photo non pris en charge.");
+  }
   const { data: auth } = await supabase.auth.getUser();
   if (!auth.user) throw new Error("Non authentifié");
-  const path = `${auth.user.id}/interventions/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.jpg`;
+  const path = `${auth.user.id}/interventions/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${ext}`;
   const { tryUploadPrivateFile } = await import("@/lib/private-file-client");
-  const storedPrivately = await tryUploadPrivateFile(BUCKET, path, blob, "photo.jpg");
+  const storedPrivately = await tryUploadPrivateFile(BUCKET, path, blob, file.name);
   if (!storedPrivately) {
     const { error } = await supabase.storage.from(BUCKET).upload(path, blob, {
       cacheControl: "3600",
       upsert: false,
-      contentType: "image/jpeg",
+      contentType: mime && mime !== "application/octet-stream" ? mime : undefined,
     });
     if (error) throw error;
   }
