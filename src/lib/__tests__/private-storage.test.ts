@@ -37,7 +37,12 @@ describe("private filesystem storage", () => {
   test("writes atomically and returns matching SHA-256 metadata", async () => {
     const storage = await setup();
     const bytes = new TextEncoder().encode("%PDF-1.7 test");
-    const result = await storage.putPrivateObject("client-plannings", "client-a/plan.pdf", bytes, "application/pdf");
+    const result = await storage.putPrivateObject(
+      "client-plannings",
+      "client-a/plan.pdf",
+      bytes,
+      "application/pdf",
+    );
     expect(result.size).toBe(bytes.byteLength);
     expect(result.sha256).toBe("eddc31937fbdaf708e866af0d20b9fb8c79dd001881c8a11e4c617f2882e779f");
     const stat = await storage.statPrivateObject("client-plannings", "client-a/plan.pdf");
@@ -65,7 +70,12 @@ describe("private filesystem storage", () => {
       yield new Uint8Array(1);
     };
     await expect(
-      storage.putPrivateObjectStream("client-plannings", "client-a/large.pdf", tooLarge(), "application/pdf"),
+      storage.putPrivateObjectStream(
+        "client-plannings",
+        "client-a/large.pdf",
+        tooLarge(),
+        "application/pdf",
+      ),
     ).rejects.toThrow("File exceeds bucket size limit");
   });
 
@@ -85,16 +95,31 @@ describe("private filesystem storage", () => {
     const storage = await setup();
     const bytes = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10, 0x4a, 0x46]);
     await storage.putPrivateObject("chantier-photos", "photo.jpg", bytes, "image/jpeg");
-    await expect(storage.putPrivateObject("chantier-photos", "photo.jpg", bytes, "image/jpeg")).rejects.toThrow();
-    await expect(storage.putPrivateObject("chantier-photos", "../escape.jpg", bytes, "image/jpeg")).rejects.toThrow();
-    await expect(storage.putPrivateObject("chantier-photos", "folder\\escape.jpg", bytes, "image/jpeg")).rejects.toThrow();
+    await expect(
+      storage.putPrivateObject("chantier-photos", "photo.jpg", bytes, "image/jpeg"),
+    ).rejects.toThrow();
+    await expect(
+      storage.putPrivateObject("chantier-photos", "../escape.jpg", bytes, "image/jpeg"),
+    ).rejects.toThrow();
+    await expect(
+      storage.putPrivateObject("chantier-photos", "folder\\escape.jpg", bytes, "image/jpeg"),
+    ).rejects.toThrow();
   });
 
   test("enforces content type and bucket size limits", async () => {
     const storage = await setup();
     const pdf = new Uint8Array(1);
-    await expect(storage.putPrivateObject("client-plannings", "plan.pdf", pdf, "image/jpeg")).rejects.toThrow();
-    await expect(storage.putPrivateObject("client-plannings", "plan.pdf", new Uint8Array(15 * 1024 * 1024 + 1), "application/pdf")).rejects.toThrow();
+    await expect(
+      storage.putPrivateObject("client-plannings", "plan.pdf", pdf, "image/jpeg"),
+    ).rejects.toThrow();
+    await expect(
+      storage.putPrivateObject(
+        "client-plannings",
+        "plan.pdf",
+        new Uint8Array(15 * 1024 * 1024 + 1),
+        "application/pdf",
+      ),
+    ).rejects.toThrow();
     const workbook = new Uint8Array([0x50, 0x4b, 0x03, 0x04, 0x14, 0x00, 0x00, 0x00]);
     const backup = await storage.putPrivateObject(
       "pp-backups",
@@ -152,11 +177,15 @@ describe("private filesystem storage", () => {
       await mkdir(path.join(testRoot, "chantier-photos"), { recursive: true, mode: 0o700 });
       await symlink(outside, path.join(testRoot, "chantier-photos", "linked"));
       const bytes = new TextEncoder().encode("image");
-      await expect(storage.putPrivateObject("chantier-photos", "linked/nested/escape.jpg", bytes, "image/jpeg")).rejects.toThrow();
+      await expect(
+        storage.putPrivateObject("chantier-photos", "linked/nested/escape.jpg", bytes, "image/jpeg"),
+      ).rejects.toThrow();
       expect(await readdir(outside)).toEqual([]);
       await symlink(outside, rootAlias);
       process.env.PP_PRIVATE_STORAGE_ROOT = rootAlias;
-      await expect(storage.putPrivateObject("chantier-photos", "blocked.jpg", bytes, "image/jpeg")).rejects.toThrow();
+      await expect(
+        storage.putPrivateObject("chantier-photos", "blocked.jpg", bytes, "image/jpeg"),
+      ).rejects.toThrow();
       await expect(storage.statPrivateObject("chantier-photos", "blocked.jpg")).rejects.toThrow();
       await expect(storage.openPrivateObject("chantier-photos", "blocked.jpg")).rejects.toThrow();
       await expect(storage.removePrivateObject("chantier-photos", "blocked.jpg")).rejects.toThrow();
