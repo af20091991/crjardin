@@ -55,6 +55,7 @@ jobs:
           with open("out/indicators.txt", "w") as f:
               f.write("\n".join(names))
           print(f"{len(names)} indicateurs disponibles.")
+          print("\n".join(names))
 
           if os.environ["MODE"] == "forecast":
               wanted = [
@@ -75,6 +76,7 @@ jobs:
               if frames:
                   pd.concat(frames).to_csv("out/montpellier_forecast.csv", index=False)
                   print("Prévisions enregistrées.")
+                  print(pd.concat(frames).to_string(max_rows=200))
           PY
 
       - uses: actions/upload-artifact@v4
