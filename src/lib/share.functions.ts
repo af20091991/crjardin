@@ -1125,7 +1125,11 @@ export const finalizeSharedPremiumPhotoUpload = createServerFn({ method: "POST" 
     assertNotApercu();
     const { supabaseAdmin, client } = await requireSharedClientByToken(data.token);
     const pathParts = data.path.split("/");
-    if (pathParts.length !== 2 || pathParts[0] !== client.id || !/^client-[a-z0-9-]+\.[a-z0-9]{2,8}$/i.test(pathParts[1])) {
+    if (
+      pathParts.length !== 2 ||
+      pathParts[0] !== client.id ||
+      !/^client-[a-z0-9-]+\.[a-z0-9]{2,8}$/i.test(pathParts[1])
+    ) {
       throw new Error("Chemin de fichier invalide");
     }
     const filename = pathParts[1];
@@ -1151,7 +1155,12 @@ export const finalizeSharedPremiumPhotoUpload = createServerFn({ method: "POST" 
       actualSize = Number(stored.metadata?.size ?? data.size);
       mime = String(stored.metadata?.mimetype ?? "");
     }
-    if (!Number.isFinite(actualSize) || actualSize <= 0 || actualSize > PREMIUM_DOC_MAX_BYTES || actualSize !== data.size) {
+    if (
+      !Number.isFinite(actualSize) ||
+      actualSize <= 0 ||
+      actualSize > PREMIUM_DOC_MAX_BYTES ||
+      actualSize !== data.size
+    ) {
       throw new Error("La photo enregistrée est invalide ou sa taille ne correspond pas");
     }
     if (mime && !mime.startsWith("image/")) {
@@ -1341,7 +1350,11 @@ export const finalizeSharedPremiumDocumentUpload = createServerFn({ method: "POS
     assertNotApercu();
     const { supabaseAdmin, client } = await requireEnabledPremiumClient(data.token);
     const pathParts = data.path.split("/");
-    if (pathParts.length !== 2 || pathParts[0] !== client.id || !/^client-[a-z0-9-]+\.[a-z0-9]{2,8}$/i.test(pathParts[1])) {
+    if (
+      pathParts.length !== 2 ||
+      pathParts[0] !== client.id ||
+      !/^client-[a-z0-9-]+\.[a-z0-9]{2,8}$/i.test(pathParts[1])
+    ) {
       throw new Error("Chemin de fichier invalide");
     }
     const filename = pathParts[1];
@@ -1367,7 +1380,12 @@ export const finalizeSharedPremiumDocumentUpload = createServerFn({ method: "POS
       actualSize = Number(stored.metadata?.size ?? data.size);
     }
 
-    if (!Number.isFinite(actualSize) || actualSize <= 0 || actualSize > PREMIUM_DOC_MAX_BYTES || actualSize !== data.size) {
+    if (
+      !Number.isFinite(actualSize) ||
+      actualSize <= 0 ||
+      actualSize > PREMIUM_DOC_MAX_BYTES ||
+      actualSize !== data.size
+    ) {
       throw new Error("La taille du fichier reçu ne correspond pas à celle annoncée");
     }
 
