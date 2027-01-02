@@ -1,0 +1,33 @@
+# Météo-France AROME — vérification de l'accès API (jeton puis requêtes de contrôle).
+# Le secret METEOFRANCE_APPLICATION_ID n'est jamais affiché ; seules les formes de réponse sont imprimées.
+name: meteo-api-check
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Jeton puis requêtes de contrôle
+        env:
+          MF_APP_ID: ${{ secrets.METEOFRANCE_APPLICATION_ID }}
+        run: |
+          if [ -z "$MF_APP_ID" ]; then echo "Secret absent."; exit 1; fi
+          curl -sS -o token.json -w "Jeton, statut HTTP : %{http_code}\n" \
+            -X POST "https://portail-api.meteofrance.fr/token?grant_type=client_credentials" \
+            -H "Authorization: Basic $MF_APP_ID"
+          TOKEN=$(python3 -c "import json;print(json.load(open('token.json'))['access_token'])")
+          BASE="https://public-api.meteofrance.fr/public/arome/1.0/wcs/MF-NWP-HIGHRES-AROME-001-FRANCE-WCS"
+          for q in "service=WCS&version=2.0.1&request=GetCapabilities" "service=WCS&request=GetCapabilities"; do
+            code=$(curl -sS -o caps.xml -w "%{http_code}" -H "Authorization: Bearer $TOKEN" "$BASE?$q")
+            echo "Requête [$q] statut HTTP : $code, taille $(wc -c < caps.xml) octets"
+            grep -oE "CoverageId>[^<]*<|coverageId=\"[^\"]*\"" caps.xml | head -8 || true
+            head -c 300 caps.xml | sed -E 's/[A-Za-z0-9_-]{30,}/<masque>/g'; echo
+          done
+          curl -sS -o desc.xml -w "DescribeCoverage statut HTTP : %{http_code}\n" -H "Authorization: Bearer $TOKEN" "$BASE?service=WCS&version=2.0.1&request=DescribeCoverage"
+          head -c 300 desc.xml | sed -E 's/[A-Za-z0-9_-]{30,}/<masque>/g'; echo
