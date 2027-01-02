@@ -1,4 +1,4 @@
-# Diagnostic d'une requête GetCoverage AROME (le secret n'est jamais affiché).
+# Relance de la bibliothèque officielle meteole avec espion sur l'adresse envoyée (secret jamais affiché).
 name: meteo-api-check
 
 on:
@@ -12,23 +12,14 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 8
     steps:
-      - name: Diagnostic GetCoverage
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Sonde meteole
         env:
           MF_APP_ID: ${{ secrets.METEOFRANCE_APPLICATION_ID }}
         run: |
-          if [ -z "$MF_APP_ID" ]; then echo "Secret absent."; exit 1; fi
-          C="--retry 4 --retry-delay 5 --retry-all-errors -sS"
-          curl $C -o token.json -X POST "https://portail-api.meteofrance.fr/token?grant_type=client_credentials" -H "Authorization: Basic $MF_APP_ID"
-          TOKEN=$(python3 -c "import json;print(json.load(open('token.json'))['access_token'])")
-          W="https://public-api.meteofrance.fr/public/arome/1.0/wcs/MF-NWP-HIGHRES-AROME-001-FRANCE-WCS"
-          curl $C -o caps.xml -H "Authorization: Bearer $TOKEN" "$W/GetCapabilities?service=WCS&version=2.0.1"
-          ID=$(grep -oE "<wcs:CoverageId>TEMPERATURE__SPECIFIC_HEIGHT_LEVEL_ABOVE_GROUND___[^<]*</wcs:CoverageId>" caps.xml | sed -E 's/<[^>]+>//g' | sort -r | head -1)
-          echo "DIAG couche=$ID"
-          for T in 86400 97200; do
-            code=$(curl $C -o t.bin -w "%{http_code}" -G -H "Authorization: Bearer $TOKEN" "$W/GetCoverage" \
-              --data-urlencode "service=WCS" --data-urlencode "version=2.0.1" --data-urlencode "coverageid=$ID" \
-              --data-urlencode "format=application/wmo-grib" --data-urlencode "subset=time($T)" \
-              --data-urlencode "subset=lat(43.4,43.8)" --data-urlencode "subset=long(3.7,4.1)")
-            echo "DIAG time($T) statut=$code octets=$(wc -c < t.bin) debut=$(head -c 4 t.bin | od -An -c | tr -d ' \n')"
-            if [ "$code" != "200" ]; then echo "DIAG corps=$(head -c 300 t.bin | tr -d '\n' | sed -E 's/<[^>]+>/ /g')"; fi
-          done
+          test -n "$MF_APP_ID" || { echo "Secret absent."; exit 1; }
+          pip install "meteole==0.2.8"
+          python scripts/meteole-probe.py
