@@ -1,4 +1,4 @@
-# Lecture du code public de la bibliothèque meteole (forme exacte des requêtes GetCoverage).
+# Vérification d'une requête GetCoverage AROME avec la forme exacte de la bibliothèque meteole.
 name: meteo-api-check
 
 on:
@@ -10,13 +10,25 @@ permissions:
 jobs:
   check:
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 8
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
-        with:
-          python-version: "3.12"
-      - name: Code source meteole
+      - name: Requête GetCoverage
+        env:
+          MF_APP_ID: ${{ secrets.METEOFRANCE_APPLICATION_ID }}
         run: |
-          pip install "meteole==0.2.8"
-          python scripts/meteole-read.py
+          if [ -z "$MF_APP_ID" ]; then echo "Secret absent."; exit 1; fi
+          C="--retry 4 --retry-delay 5 --retry-all-errors -sS"
+          curl $C -o token.json -X POST "https://portail-api.meteofrance.fr/token?grant_type=client_credentials" -H "Authorization: Basic $MF_APP_ID"
+          TOKEN=$(python3 -c "import json;print(json.load(open('token.json'))['access_token'])")
+          W="https://public-api.meteofrance.fr/public/arome/1.0/wcs/MF-NWP-HIGHRES-AROME-001-FRANCE-WCS"
+          curl $C -o caps.xml -H "Authorization: Bearer $TOKEN" "$W/GetCapabilities?service=WCS&version=2.0.1"
+          grep -oE "<wcs:CoverageId>[^<]*</wcs:CoverageId>" caps.xml | sed -E 's/<[^>]+>//g' > ids.txt
+          ID=$(grep -E "^TEMPERATURE__SPECIFIC_HEIGHT_LEVEL_ABOVE_GROUND___" ids.txt | sort -r | head -1)
+          echo "Couche : $ID"
+          for FMT in "application/wmo-grib" "application/x-netcdf" "image/tiff"; do
+            code=$(curl $C -o gc.bin -w "%{http_code}" -G -H "Authorization: Bearer $TOKEN" "$W/GetCoverage" \
+              --data-urlencode "service=WCS" --data-urlencode "version=2.0.1" --data-urlencode "coverageid=$ID" \
+              --data-urlencode "format=$FMT" --data-urlencode "subset=time(3600)" \
+              --data-urlencode "subset=lat(43.6,43.62)" --data-urlencode "subset=long(3.86,3.88)")
+            echo "Format [$FMT] statut HTTP : $code, $(wc -c < gc.bin) octets, début : $(head -c 4 gc.bin | od -An -c | tr -s ' ')"
+          done
