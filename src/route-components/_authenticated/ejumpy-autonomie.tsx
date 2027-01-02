@@ -12,7 +12,13 @@ import {
   DEFAULT_SAFETY_RESERVE_PCT,
   type SegmentResult,
 } from "@/lib/ejumpy-autonomie";
-import { createEjumpyVehicle, getEjumpyParameter, getMyEjumpyVehicle } from "@/lib/ejumpy-vehicle";
+import {
+  createEjumpyVehicle,
+  type EjumpyVehicle,
+  getEjumpyParameter,
+  getMyEjumpyVehicle,
+  updateEjumpyVehicle,
+} from "@/lib/ejumpy-vehicle";
 
 const CONSUMPTION_KEY = "consumption_wltp_teh_kwh_100km";
 
@@ -171,6 +177,8 @@ export function EjumpyAutonomiePage() {
               </CardContent>
             </Card>
 
+            <VehicleEditCard vehicle={vehicle} />
+
             <Card>
               <CardContent className="space-y-4 p-5">
                 <h2 className="font-serif text-lg font-semibold">Calcul d'un segment</h2>
@@ -235,5 +243,84 @@ export function EjumpyAutonomiePage() {
         )}
       </div>
     </AppShell>
+  );
+}
+
+function VehicleEditCard({ vehicle }: { vehicle: EjumpyVehicle }) {
+  const queryClient = useQueryClient();
+  const [open, setOpen] = useState(false);
+  const [label, setLabel] = useState(vehicle.label);
+  const [nominal, setNominal] = useState(String(vehicle.nominalBatteryKwh ?? ""));
+  const [usable, setUsable] = useState(String(vehicle.usableBatteryKwh ?? ""));
+  const [confirm, setConfirm] = useState(vehicle.usableBatteryStatus === "confirmee");
+  const [saving, setSaving] = useState(false);
+
+  async function handleSave() {
+    setSaving(true);
+    try {
+      await updateEjumpyVehicle(vehicle.id, {
+        label: label || "Véhicule E-Jumpy",
+        nominalBatteryKwh: parseNumber(nominal),
+        usableBatteryKwh: confirm ? parseNumber(usable) : null,
+        usableBatterySource: confirm ? (vehicle.usableBatterySource ?? DEFAULT_SOURCE) : null,
+      });
+      await queryClient.invalidateQueries({ queryKey: ["ejumpy-vehicle"] });
+      setOpen(false);
+      toast.success("Véhicule mis à jour (et Parc matériel).");
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Mise à jour impossible.");
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return (
+    <Card>
+      <CardContent className="space-y-4 p-5">
+        <div className="flex items-center justify-between">
+          <h2 className="font-serif text-lg font-semibold">Modifier le véhicule</h2>
+          <Button variant="outline" onClick={() => setOpen((v) => !v)}>
+            {open ? "Fermer" : "Modifier"}
+          </Button>
+        </div>
+        {open && (
+          <div className="space-y-4">
+            <div className="space-y-2">
+              <Label htmlFor="ej-edit-label">Nom du véhicule</Label>
+              <Input id="ej-edit-label" value={label} onChange={(e) => setLabel(e.target.value)} />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="ej-edit-nominal">Capacité nominale (kWh)</Label>
+              <Input
+                id="ej-edit-nominal"
+                inputMode="decimal"
+                value={nominal}
+                onChange={(e) => setNominal(e.target.value)}
+              />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="ej-edit-usable">Capacité utile (kWh)</Label>
+              <Input
+                id="ej-edit-usable"
+                inputMode="decimal"
+                value={usable}
+                onChange={(e) => setUsable(e.target.value)}
+              />
+            </div>
+            <label className="flex items-center gap-2 text-sm">
+              <input
+                type="checkbox"
+                checked={confirm}
+                onChange={(e) => setConfirm(e.target.checked)}
+              />
+              Capacité utile confirmée
+            </label>
+            <Button onClick={handleSave} disabled={saving}>
+              {saving ? "Enregistrement…" : "Enregistrer les modifications"}
+            </Button>
+          </div>
+        )}
+      </CardContent>
+    </Card>
   );
 }
