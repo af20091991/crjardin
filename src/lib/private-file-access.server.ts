@@ -27,7 +27,9 @@ type TokenRow = {
 };
 
 type QueryResult<T> = PromiseLike<{ data: T | null; error: { message: string } | null }>;
-type TokenUpdateQuery = QueryResult<unknown> & { eq: (column: string, value: string) => TokenUpdateQuery };
+type TokenUpdateQuery = QueryResult<unknown> & {
+  eq: (column: string, value: string) => TokenUpdateQuery;
+};
 let lastExpiredTokenPruneAt = 0;
 
 type TokenTable = {
@@ -134,7 +136,9 @@ export async function issuePrivateFileToken(input: IssuePrivateFileTokenInput) {
 export async function resolvePrivateFileToken(token: string): Promise<TokenRow> {
   if (!/^[A-Za-z0-9_-]{40,64}$/.test(token)) throw new Error("Lien de fichier invalide");
   const { data, error } = await table()
-    .select("id,bucket,object_path,owner_user_id,audience,requires_premium,resource_type,resource_id,resource_token_hash,purpose,expires_at,revoked_at")
+    .select(
+      "id,bucket,object_path,owner_user_id,audience,requires_premium,resource_type,resource_id,resource_token_hash,purpose,expires_at,revoked_at",
+    )
     .eq("token_hash", digest(token))
     .maybeSingle();
   if (error) throw new Error(`Vérification du lien privé impossible : ${error.message}`);
@@ -247,7 +251,10 @@ export async function tryCreatePrivateFileUrl(
 
 
 /** Revoke every outstanding capability that points at a logical object. */
-export async function revokePrivateFileTokensForObject(bucket: string, objectPath: string): Promise<void> {
+export async function revokePrivateFileTokensForObject(
+  bucket: string,
+  objectPath: string,
+): Promise<void> {
   const { error } = await table()
     .update({ revoked_at: new Date().toISOString() })
     .eq("bucket", bucket)
