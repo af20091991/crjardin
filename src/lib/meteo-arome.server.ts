@@ -41,7 +41,7 @@ async function getToken(): Promise<string> {
 }
 
 /** Une requête GetCoverage → octets GRIB2 (une seule échéance, une seule variable). */
-async function getCoverage(
+export async function getCoverage(
   token: string,
   variable: string,
   run: Date,
