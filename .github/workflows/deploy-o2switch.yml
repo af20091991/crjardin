@@ -3,6 +3,12 @@ name: Deploy O2switch (FTPS)
 on:
   push:
     branches: [main]
+    # Ces dossiers ne font pas partie du site : leur fusion ne redéploie pas l'application.
+    paths-ignore:
+      - "docs/**"
+      - "scripts/**"
+      - "supabase/**"
+      - ".github/workflows/grib-probe.yml"
   workflow_dispatch:
 
 permissions:
