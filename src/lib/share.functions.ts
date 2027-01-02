@@ -1298,6 +1298,13 @@ export const createSharedPremiumDocumentUpload = createServerFn({ method: "POST"
 export const createSharedSupabaseUploadFallback = createServerFn({ method: "POST" })
   .inputValidator((data: { token: string; bucket: "chantier-photos" | "client-premium"; path: string }) => {
     if (!data?.token) throw new Error("Lien invalide");
+    if (
+      (data.bucket !== "chantier-photos" && data.bucket !== "client-premium") ||
+      typeof data.path !== "string" ||
+      data.path.length > 1024
+    ) {
+      throw new Error("Chemin de fichier invalide");
+    }
     const parts = data.path.split("/");
     if (parts.length !== 2 || !/^client-[a-z0-9-]+\.[a-z0-9]{2,8}$/i.test(parts[1])) {
       throw new Error("Chemin de fichier invalide");
