@@ -62,8 +62,18 @@ async function ownsStorageObject(
     );
   }
   if (bucket === "client-premium") {
-    return exists(
+    if (await exists(
       db.from("client_premium_documents").select("id").eq("storage_path", objectPath).eq("user_id", userId),
+    )) return true;
+    const message = await db
+      .from("client_messages")
+      .select("client_id")
+      .eq("attachment_path", objectPath)
+      .limit(1)
+      .maybeSingle();
+    if (message.error || !message.data || typeof message.data.client_id !== "string") return false;
+    return exists(
+      db.from("clients").select("id").eq("id", message.data.client_id).eq("user_id", userId),
     );
   }
   if (bucket === "intervention-reports") {
