@@ -378,16 +378,22 @@ export async function deleteWorksiteSheet(id: string): Promise<void> {
 export async function uploadWorksitePhoto(file: File): Promise<string> {
   const { compressImage } = await import("@/lib/storage");
   const blob = await compressImage(file);
+  const mime = blob.type || file.type;
+  const originalExt = file.name.split(".").pop()?.toLowerCase() ?? "jpg";
+  const ext = mime === "image/jpeg" ? "jpg" : mime === "image/png" ? "png" : mime === "image/webp" ? "webp" : mime === "image/gif" ? "gif" : mime === "image/heic" ? "heic" : mime === "image/heif" ? "heif" : originalExt;
+  if (!["jpg", "jpeg", "png", "webp", "gif", "heic", "heif"].includes(ext)) {
+    throw new Error("Format de photo non pris en charge.");
+  }
   const { data: auth } = await supabase.auth.getUser();
   if (!auth.user) throw new Error("Non authentifié");
-  const path = `${auth.user.id}/fiches/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.jpg`;
+  const path = `${auth.user.id}/fiches/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${ext}`;
   const { tryUploadPrivateFile } = await import("@/lib/private-file-client");
-  const storedPrivately = await tryUploadPrivateFile("chantier-photos", path, blob, "photo.jpg");
+  const storedPrivately = await tryUploadPrivateFile("chantier-photos", path, blob, file.name);
   if (!storedPrivately) {
     const { error } = await supabase.storage.from("chantier-photos").upload(path, blob, {
       cacheControl: "3600",
       upsert: false,
-      contentType: "image/jpeg",
+      contentType: mime && mime !== "application/octet-stream" ? mime : undefined,
     });
     if (error) throw error;
   }
