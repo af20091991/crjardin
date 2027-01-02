@@ -575,6 +575,14 @@ export function AppShell({ children, title }: { children: ReactNode; title?: str
           exact: false,
           primary: false,
         },
+        {
+          to: "/ejumpy-transport",
+          label: "Transport",
+          short: "Transport",
+          icon: BatteryCharging,
+          exact: false,
+          primary: false,
+        },
       ],
     },
     {
