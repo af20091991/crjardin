@@ -222,7 +222,6 @@ export async function statPrivateObject(bucket: string, key: string) {
   const info = await lstat(target);
   if (info.isSymbolicLink() || !info.isFile()) throw new Error("Stored object not found");
   assertPrivatePermissions(info.mode, "file");
-  assertPrivatePermissions(info.mode, "file");
   const resolved = await realpath(target);
   if (!resolved.startsWith(root + path.sep)) throw new Error("Storage path escapes private root");
   const hash = createHash("sha256");
@@ -404,6 +403,7 @@ export async function openPrivateObject(bucket: string, key: string) {
   await assertNoSymlink(root, target);
   const info = await lstat(target);
   if (info.isSymbolicLink() || !info.isFile()) throw new Error("Stored object not found");
+  assertPrivatePermissions(info.mode, "file");
   const resolved = await realpath(target);
   if (!resolved.startsWith(root + path.sep)) throw new Error("Storage path escapes private root");
   return {stream:createReadStream(resolved), size:info.size, contentType:TYPES[path.extname(key).toLowerCase()]};
